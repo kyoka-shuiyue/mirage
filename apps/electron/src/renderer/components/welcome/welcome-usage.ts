@@ -1,0 +1,63 @@
+import type { TokenUsageReport } from '@proma/shared'
+import { heatScale, type HeatLevel } from '../settings/token-usage-calendar'
+import { cacheHitRate, localDateKey, sumBuckets } from '../settings/token-usage-format'
+
+type CalendarDay = TokenUsageReport['calendar'][number]
+
+export interface WelcomeUsageDay extends CalendarDay {
+  level: HeatLevel
+  future: boolean
+}
+
+export interface WelcomeUsage {
+  today: WelcomeUsageDay
+  todayCacheRate: number | null
+  weekTotal: number
+  weekCacheRate: number | null
+  /** 截至今天的连续活跃天数，允许超出网格。 */
+  streak: number
+  /** 网格内有用量的天数。 */
+  activeDays: number
+  /** 过去 52 个完整周和本周，周一到周日依次排列。 */
+  days: WelcomeUsageDay[]
+}
+
+export type WelcomeUsageSource = Pick<TokenUsageReport, 'calendar' | 'daily' | 'generatedAt'>
+
+export function buildWelcomeUsage(report: WelcomeUsageSource): WelcomeUsage {
+  const now = new Date(report.generatedAt)
+  const weekday = (now.getDay() + 6) % 7
+  // 按当地日历移动，不能用固定 24 小时跨越夏令时。
+  const dateAt = (offset: number): string => localDateKey(
+    new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, 12).getTime(),
+  )
+  const today = dateAt(0)
+  const monday = dateAt(-weekday)
+  const totals = new Map(report.calendar.map(day => [day.date, day]))
+  const week = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
+  let todayCacheRate: number | null = null
+  for (const day of report.daily) {
+    if (day.date < monday || day.date > today) continue
+    if (day.date === today) todayCacheRate = cacheHitRate(day) ?? null
+    week.input += day.input
+    week.output += day.output
+    week.cacheRead += day.cacheRead
+    week.cacheWrite += day.cacheWrite
+  }
+
+  const todayIndex = 52 * 7 + weekday
+  const days = Array.from({ length: 53 * 7 }, (_, index): WelcomeUsageDay => {
+    const date = dateAt(index - todayIndex)
+    const future = index > todayIndex
+    const record = future ? undefined : totals.get(date)
+    return { ...record, date, future, total: record?.total ?? 0, level: 0 }
+  })
+  const level = heatScale(days)
+  for (const day of days) day.level = level(day.total)
+  let streak = 0
+  while ((totals.get(dateAt(-streak))?.total ?? 0) > 0) streak++
+  return {
+    today: days[todayIndex]!, todayCacheRate, weekTotal: sumBuckets(week), weekCacheRate: cacheHitRate(week) ?? null,
+    streak, activeDays: days.filter(day => day.total > 0).length, days,
+  }
+}

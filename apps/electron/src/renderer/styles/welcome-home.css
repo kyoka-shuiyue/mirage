@@ -1,0 +1,168 @@
+/* 所有主题的欢迎页共用同一滚动空间和编辑器。材质变化不影响居中、滚动或热力图列数。 */
+:root[data-palette].proma-main-window .conversation-column.welcome-home {
+  container: home / size;
+  --gutter: max(clamp(12px, 3%, 24px), (100% - 46rem) / 2);
+  --home-inset: calc(var(--gutter) + clamp(4px, 2cqi, 18px));
+  --home-muted: hsl(var(--muted-foreground));
+  --home-line: hsl(var(--foreground) / .1);
+  max-width: none;
+  scrollbar-gutter: stable both-edges;
+  &::-webkit-scrollbar { width: 7px; }
+  &::-webkit-scrollbar-thumb { background: hsl(var(--foreground) / .16); border: 2px solid transparent; background-clip: content-box; border-radius: 8px; }
+  &::-webkit-scrollbar-thumb:hover { background-color: hsl(var(--foreground) / .36); border-width: 1px; }
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding-block: clamp(14px, 7vh - 38px, 46px) clamp(14px, 6vh - 33px, 32px);
+  scroll-padding-block: 16px;
+  > * { flex: none; }
+
+  .welcome-empty-state {
+    margin: auto var(--home-inset) clamp(19px, 3.8cqh, 36px);
+    padding: 0;
+    gap: clamp(8px, 1.85cqh, 17px);
+    .welcome-moon { width: clamp(88px, 16cqh, 152px); max-height: none; }
+    h1 {
+      font-size: clamp(22px, min(4.5cqi, 3.4cqh), 29px);
+      line-height: 1.35;
+      font-weight: 550;
+      letter-spacing: -.02em;
+      text-wrap: balance;
+    }
+  }
+
+  > [data-input-mode] {
+    --editor-inset: clamp(16px, 2.7cqi, 23px);
+    padding-bottom: 0;
+    max-height: none;
+    overflow: visible;
+    > div:first-child:not(.border-dashed) { border-radius: 22px; }
+    > div:first-child:not(.plan-mode-border,.border-dashed):not(:where(.dark *)) {
+      border-color: #313e571f;
+      background-color: rgb(255 255 255 / .82) !important;
+      box-shadow: inset 0 1px white, 0 1px 3px #2538550b, 0 7px 15px -8px #22335314, 0 18px 44px -17px #22335320;
+      &:focus-within {
+        border-color: #586c8d5e;
+        box-shadow: inset 0 1px white, 0 1px 2px #2538550d, 0 6px 12px -7px #22335319, 0 20px 44px -16px #263c642b;
+      }
+      .glass-surface::before {
+        background: linear-gradient(transparent 44%, #eef2f844);
+        box-shadow: inset 0 1px white, inset 0 -1px 3px #3d56750a;
+      }
+    }
+    .rich-text-input .ProseMirror {
+      font-size: 15px;
+      min-height: clamp(59px, 10cqh, 93px);
+      padding-top: clamp(15px, 2.55cqh, 22px);
+    }
+    .rich-text-input .ProseMirror p.is-editor-empty:first-child::before { color: var(--home-muted); }
+    .input-toolbar-row { padding: 5px clamp(10px, 2cqi, 16px) 14px; gap: 6px; }
+    .input-toolbar-row :is(.chat-mode-trigger, .agent-thinking-trigger[data-thinking-mode="standard"]:has(.thinking-caption)) {
+      border-radius: 9px;
+      box-shadow: none;
+      background-color: var(--workbench-control);
+      &:hover, &[data-state=open] { background-color: var(--workbench-control-hover); }
+    }
+  }
+
+  .welcome-usage {
+    margin: clamp(27px, 6cqh, 60px) var(--home-inset) auto;
+    font-variant-numeric: tabular-nums;
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 28px;
+      h2 { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 580; letter-spacing: -.012em; }
+      h2 svg { color: hsl(var(--primary)); }
+    }
+    button { cursor: pointer; }
+    button:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: 1px; }
+    header button, .welcome-load-state button {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--home-muted);
+      font-size: 12px;
+      padding: 5px 7px;
+      margin-right: -7px;
+      border-radius: 7px;
+      &:hover { color: hsl(var(--foreground)); background: var(--workbench-control); }
+      &:active { background: var(--workbench-control-hover); }
+    }
+  }
+  .welcome-usage[aria-busy="true"]:not(:has(.welcome-calendar)) { min-height: 264px; }
+  .welcome-load-state {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 76px;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--home-muted);
+    button { text-decoration: underline; text-underline-offset: 3px; }
+  }
+  .welcome-metrics {
+    margin: 17px 0 21px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    > div {
+      padding-left: clamp(12px, 4.7cqi, 48px);
+      position: relative;
+      &:first-child { padding-left: 0; }
+      &:not(:first-child)::before {
+        content: '';
+        position: absolute;
+        inset: 7px auto 7px 0;
+        border-left: 1px solid var(--home-line);
+      }
+    }
+    dt { font-size: 12px; line-height: 18px; color: var(--home-muted); }
+    dd { margin-top: 3px; font-size: clamp(21px, 3.2cqi, 25px); font-weight: 540; line-height: 1.2; letter-spacing: -.035em; }
+    small { margin-left: 5px; font-weight: 450; font-size: 13px; color: var(--home-muted); }
+  }
+  .welcome-heat { color: var(--home-muted); }
+  .welcome-usage-detail[data-inspecting="true"] { color: hsl(var(--foreground)); }
+  .welcome-metrics .welcome-week-hint { font-size: 10px; margin-left: 6px; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .moon-phase, .moon-reflection {
+      transform-origin: center;
+      transform-box: fill-box;
+      transition: transform .65s cubic-bezier(.2,.75,.22,1);
+    }
+    .welcome-moon:hover .moon-phase { transform: translateY(-3px) rotate(-4deg); }
+    .welcome-moon:hover .moon-reflection { transform: scaleX(1.15); }
+    .welcome-usage-more svg { transition: translate 150ms ease; }
+    .welcome-usage-more:hover svg { translate: 1px -1px; }
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+    > [data-input-mode] > div:first-child:not(.plan-mode-border,.border-dashed) {
+      background-color: hsl(var(--input-surface)) !important;
+      border-color: hsl(var(--muted-foreground));
+      box-shadow: none;
+    }
+  }
+  @container home (height < 650px) {
+    .welcome-empty-state { margin-bottom: 17px; gap: 6px; }
+    .welcome-empty-state .welcome-moon { width: 82px; }
+    > [data-input-mode] .input-toolbar-row { padding-bottom: 10px; }
+    .welcome-usage { margin-top: 24px; }
+    .welcome-metrics { margin: 10px 0 13px; }
+    .welcome-metrics dd { font-size: 21px; }
+  }
+  @container home (width < 635px) {
+    .welcome-week-hint { display: none; }
+    .welcome-metrics > div { padding-left: 2.8cqi; }
+  }
+  @container home (width < 478px) {
+    .welcome-metrics { grid-template-columns: repeat(2,1fr); row-gap: 15px; }
+    .welcome-metrics > div:nth-child(odd) { padding: 0; &::before { display: none; } }
+    .welcome-metrics > div:nth-child(even) { padding-left: 6cqi; }
+    .welcome-usage-detail[data-inspecting="true"] + .usage-heat-scale { display: none; }
+  }
+}
+:root[data-palette].dark .welcome-moon {
+  filter: brightness(1.38) contrast(1.06);
+  .moon-phase circle { opacity: .22; }
+  .moon-phase path:last-child { fill: #bdcee7; }
+}

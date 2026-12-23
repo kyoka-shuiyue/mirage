@@ -1,0 +1,164 @@
+/* 复用壁纸版的布局。折射层不参与排版、拖拽、点击或文字合成。 */
+:root[data-palette]:not(.proma-wallpaper-active) {
+  .mode-switcher-track .mode-slider {
+    background-color: hsl(var(--primary));
+    box-shadow: inset 0 1px 0 #fff3, 0 2px 5px hsl(var(--primary) / .18);
+  }
+  .sidebar-collapse-button { color: hsl(var(--muted-foreground)); }
+  .sidebar-compose > svg, .sidebar-tools button > svg:first-child { color: hsl(var(--primary)); }
+  .sidebar-nav-item:hover { background-color: hsl(var(--selection) / .62); }
+  .workbench-sidebar :focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: -2px; }
+  [data-input-mode] > div:first-child:not(.plan-mode-border,.border-dashed):focus-within {
+    border-color: hsl(var(--primary) / .38);
+  }
+}
+
+:root[data-palette]:not(.dark) {
+  .workbench-sidebar, [data-input-mode] > div:first-child {
+    position: relative;
+    isolation: isolate;
+  }
+}
+
+:root[data-palette]:not(.dark,.proma-wallpaper-active) {
+  --water: var(--wash, var(--tone) 60% 71%);
+  --spark: var(--reflection, var(--tint) 72% 83%);
+  --sky: var(--prism, var(--tint) 64% 74%);
+
+  .workbench-sidebar { background-color: hsl(var(--sidebar-surface)); }
+  .workbench-sidebar > .glass-surface {
+    inset: 3px 3px 3px 4px;
+    border-radius: 19px;
+    box-shadow: 0 1px 3px hsl(var(--shade) / .08);
+  }
+  .workbench-sidebar > .glass-surface:not([data-glass-tint]) {
+    background:
+      radial-gradient(ellipse 110% 39% at 0 2%, hsl(var(--water) / .30), transparent 91%),
+      radial-gradient(ellipse 105% 44% at 104% 28%, hsl(var(--spark) / .31), transparent 74%),
+      radial-gradient(ellipse 95% 45% at 14% 94%, hsl(var(--sky) / .29), transparent 90%),
+      radial-gradient(ellipse 77% 34% at 85% 111%, hsl(var(--water) / .36), transparent),
+      linear-gradient(155deg, #fffb, #ffffff61 70%, #fffa);
+  }
+  .workbench-sidebar > .glass-surface:not([data-glass-tint])::before {
+    mask: linear-gradient(138deg, #000b, #0006 34%, #0004 54%, #0009 76%, #000);
+    box-shadow: inset 0 0 2px 15px #ffffff9c, inset 0 0 5px 18px hsl(var(--water) / .095);
+    background:
+      radial-gradient(ellipse 174% 31% at -66% 23%, transparent 57%, #ffffff70 61%, transparent 64%),
+      radial-gradient(ellipse 99% 48% at 159% 59%, transparent 61%, hsl(var(--sky) / .14) 68%, #ffffff80 71%, transparent 75%),
+      radial-gradient(ellipse 153% 34% at -27% 114%, transparent 66%, hsl(var(--water) / .17) 70%, #fffb 71%, transparent 75%),
+      linear-gradient(113deg, #fff9, transparent 10% 33%, #ffffff5c 44%, transparent 67%, #fffb);
+  }
+  .mode-switcher-track, .sidebar-collapse-button, .sidebar-identity > div {
+    background-color: rgb(255 255 255 / .44);
+    box-shadow: var(--glass-lip), 0 2px 5px hsl(var(--shade) / .075);
+    backdrop-filter: blur(9px) saturate(1.2);
+  }
+  .sidebar-collapse-button:hover, .sidebar-identity > div:hover { background-color: #ffffffbc; }
+  .workbench-sidebar :is(.session-item-selected, .agent-session-item-active:not([data-session-accent="orange"])) {
+    background-image: linear-gradient(112deg, #fffa, transparent 45%, hsl(var(--sky) / .16));
+  }
+
+  [data-input-mode] > div:first-child:not(.plan-mode-border,.border-dashed) {
+    border-radius: 17px;
+    border-color: hsl(var(--tone) 28% 54% / .31);
+    background-color: hsl(var(--input-surface) / .38) !important;
+    backdrop-filter: blur(10px) saturate(1.2);
+    box-shadow: 0 2px 4px hsl(var(--shade) / .05), 0 7px 20px -9px hsl(var(--shade) / .2);
+  }
+  [data-input-mode] .glass-surface:not([data-glass-tint]) {
+    background:
+      radial-gradient(ellipse 36% 105% at 4% 108%, hsl(var(--water) / .25), transparent 85%),
+      radial-gradient(ellipse 33% 93% at 99% -15%, hsl(var(--spark) / .36), transparent),
+      radial-gradient(ellipse 29% 112% at 102% 103%, hsl(var(--sky) / .26), transparent),
+      linear-gradient(170deg, hsl(var(--water) / .12), #ffffff8c 40% 62%, hsl(var(--water) / .14));
+  }
+  [data-input-mode] .glass-surface:not([data-glass-tint])::before {
+    background:
+      radial-gradient(ellipse 54% 121% at -13% 155%, transparent 62%, hsl(var(--sky) / .17) 68%, #fffd 69%, transparent 77%),
+      radial-gradient(ellipse 52% 150% at 112% -77%, transparent 62%, hsl(var(--water) / .14) 66%, #fffd 68%, transparent 74%),
+      linear-gradient(120deg, #fff9 2%, transparent 20% 35%, #fff8 44%, transparent 56% 87%, #fff9);
+  }
+}
+
+/* 明暗交界在弧面上反向取样，中心保留平面。反射光单独合成，指针移动不重建位移图。 */
+.glass-surface {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.glass-surface::before, .glass-surface::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.glass-surface::before {
+  filter: var(--lens, none);
+}
+.glass-surface:not([data-glass-tint])::before {
+  /* 折回来的一束亮光和一束环境色。位移图把这段反射压缩到曲面内侧。 */
+  box-shadow: inset 0 0 2px 14px #ffffffa6, inset 0 0 4px 17px hsl(var(--water) / .14);
+  mask:
+    radial-gradient(ellipse 80% 70% at 0 100%, #000, transparent 61%),
+    radial-gradient(ellipse 76% 77% at 100% 0, #000, transparent 59%),
+    linear-gradient(118deg, #0007, transparent 24%, #0004 41%, transparent 68%, #0008);
+}
+.glass-surface:not([data-glass-tint])::after {
+  padding: 4px;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  background:
+    radial-gradient(ellipse 185px 148px at var(--lit-x, -200px) var(--lit-y, -170px), #fff, #ffffffbf 56%, transparent),
+    linear-gradient(124deg, #fff 1%, transparent 19%, #fff9 29%, transparent 54%, #fffc 74%, transparent 90%, #fff);
+  box-shadow: inset 0 1px 1px #fff, inset 1px 0 1px #fffd, inset -1px -1px 1px #ffffffb0,
+    inset 0 -3px 5px hsl(var(--tone) 42% 45% / .16);
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .glass-surface:not([data-glass-tint])::after { opacity: .72; transition: opacity 180ms ease-out; }
+  :is(:hover,:focus-within) > .glass-surface::after { opacity: 1; }
+}
+
+/* 松间与澄海取环境色做底，中央保持干净。固定光只照到曲面，亮斑由指针带入。 */
+.workbench-sidebar > .glass-surface[data-glass-tint] {
+  background-color: rgb(255 255 255 / .39);
+  backdrop-filter: blur(12px) saturate(1.18);
+}
+.glass-surface[data-glass-tint]::before {
+  background: linear-gradient(114deg, #fff7, transparent 25% 68%, #fff5);
+  box-shadow: inset 0 8px 17px -6px hsl(var(--sky) / .22),
+    inset 0 -12px 22px -12px hsl(var(--water) / .32);
+}
+.workbench-sidebar > .glass-surface[data-glass-tint]::before {
+  background:
+    linear-gradient(116deg, hsl(var(--water) / .13), transparent 26% 77%, hsl(var(--sky) / .11)),
+    linear-gradient(169deg, transparent 17%, #ffffff66 43%, transparent 62%);
+  box-shadow: inset 7px 0 21px -10px hsl(var(--water) / .36),
+    inset -12px 0 24px -10px hsl(var(--spark) / .32);
+}
+.glass-surface[data-glass-tint]::after {
+  box-shadow: inset 0 1px 1px #fffffff0, inset 1px 0 1px #ffffffb0,
+    inset -1px -1px 1px #fffa, inset 0 -3px 6px hsl(var(--shade) / .045);
+}
+.glass-light {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  max-width: none;
+  opacity: 0;
+  transition: opacity 150ms ease-out;
+}
+@media (prefers-reduced-motion: reduce), (hover: none), (pointer: coarse) {
+  .glass-light { display: none; }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .glass-surface { display: none; }
+  :root[data-palette]:not(.proma-wallpaper-active,.dark) [data-input-mode] > div:first-child {
+    background-color: hsl(var(--input-surface)) !important;
+  }
+}

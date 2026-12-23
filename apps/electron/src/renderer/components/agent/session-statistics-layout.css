@@ -1,0 +1,13 @@
+/* 全部统计同排作为一组居中；窄面板仅收紧字号和内部间距。 */
+@container session-statistics (max-width: 420px) {
+  [data-session-statistics] > * { font-size: 10px; column-gap: 4px; }
+  [data-session-statistics-item="metrics"] > svg { display: none; }
+}
+
+/* 分栏宽度受拖动影响，窗口宽度断点无法反映实际可用空间。 */
+@container session-statistics (max-width: 360px) {
+  [data-session-statistics] .session-token-cache { display: none; }
+}
+@container session-statistics (max-width: 305px) {
+  [data-session-statistics-item="metrics"] > .session-average-speed { display: none; }
+}

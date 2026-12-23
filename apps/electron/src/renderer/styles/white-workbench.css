@@ -1,0 +1,436 @@
+/* 澄海浅色。普通工作台和设置里的白色小样共用色值，深色与壁纸沿用各自材质。 */
+:root[data-palette="tide"]:not(.dark):not(.proma-wallpaper-active),
+:root.proma-wallpaper-active[data-wallpaper-palette="tide"]:not(.dark),
+:root:not(.dark) .palette-choices [data-palette="tide"] {
+  --foreground: 224 11% 14%;
+  --muted-foreground: 225 6% 40%;
+  --primary: 225 5% 12%;
+  --tab-indicator: 220 4% 32%;
+  --sidebar-surface: 222 14% 95%;
+  --sidebar-primary-foreground: 224 9% 21%;
+  --selection: 220 5% 91%;
+  --selection-ink: 230 5% 10%;
+  --user-bubble: 224 23% 95%;
+  --muted: 220 6% 94%;
+  --accent: 220 5% 92%;
+  --accent-foreground: var(--foreground);
+  --border: 220 5% 89%;
+  --input: 220 4% 81%;
+  --shade: 225 7% 14%;
+}
+
+/* 主窗口只维护一套排版。配色来自当前主题，壁纸另行叠加材质，不改变控件尺寸。 */
+:root[data-palette].proma-main-window {
+  --radius-control: 7px;
+  --radius-cap: 10px;
+  --paper-hover: hsl(var(--foreground) / .055);
+  --workbench-control: hsl(var(--foreground) / .052);
+  --workbench-control-hover: hsl(var(--foreground) / .095);
+  --workbench-raised: hsl(var(--card));
+  --workbench-action: linear-gradient(176deg, color-mix(in srgb, hsl(var(--primary)), white 10%), hsl(var(--primary)));
+  &.dark {
+    --workbench-control: hsl(var(--foreground) / .085);
+    --workbench-control-hover: hsl(var(--foreground) / .145);
+    --workbench-raised: hsl(var(--selection));
+  }
+
+  /* 品牌只出现在主窗口的 Windows 拖动条上，不占用系统按钮、拖动热区或 macOS 红绿灯。 */
+  .window-titlebar:has(+ .shell-bg)::before {
+    content: "Mirage" / "";
+    pointer-events: none;
+    margin-left: 17px;
+    padding-left: 25px;
+    display: flex;
+    align-items: center;
+    background: url("../assets/mirage-icon.png") no-repeat left center / 18px 18px;
+    color: hsl(var(--foreground));
+    font-size: 14px;
+    font-weight: 620;
+    letter-spacing: -.02em;
+  }
+  .proma-alpha-chat {
+    border-top-left-radius: 17px;
+    overflow: clip;
+    box-shadow: 0 0 0 1px #1c2b440a, 0 3px 16px #1c2b4409;
+  }
+  .proma-alpha-sidebar + div[aria-hidden] { background: transparent; }
+
+  .workbench-sidebar {
+    .sidebar-toolbar { padding-inline: 14px 10px; gap: 8px; }
+    .mode-switcher-track {
+      padding: 3px;
+      background: var(--workbench-control-hover);
+      border-radius: 12px;
+      box-shadow: inset 0 1px 1px #19213008;
+      backdrop-filter: none;
+    }
+    .mode-switcher-track .mode-slider {
+      inset-block: 3px;
+      width: calc(50% - 3px);
+      background: var(--workbench-raised);
+      border-radius: 9px;
+      box-shadow: 0 1px 3px #1118271a, 0 1px 1px #11182709;
+      transition-timing-function: cubic-bezier(.2,.8,.2,1);
+      transition-duration: 180ms;
+    }
+    .mode-btn {
+      height: 30px;
+      min-width: 0;
+      padding-inline: 4px;
+      font-size: 13px;
+      font-weight: 520;
+    }
+    .mode-btn-selected { color: hsl(var(--foreground)); font-weight: 610; }
+    .sidebar-collapse-button, .sidebar-identity > div {
+      background: transparent;
+      box-shadow: none;
+      backdrop-filter: none;
+    }
+    .sidebar-collapse-button { width: 32px; height: 36px; }
+    .sidebar-collapse-button svg { width: 16px; height: 16px; }
+    .sidebar-commands { padding: 15px 12px 8px 14px; gap: 5px; }
+    .sidebar-tools { margin-inline: 13px; padding: 0 0 10px; }
+    .sidebar-tools > * { margin-top: 0; }
+    .sidebar-nav-item {
+      min-height: 36px;
+      height: 36px;
+      padding: 0 9px;
+      border-radius: 7px;
+      font-size: 13.5px;
+      font-weight: 480;
+      box-shadow: none;
+    }
+    .sidebar-nav-item:not(.sidebar-compose,[aria-pressed=true]) > svg:first-child,
+    .sidebar-nav-label > span:first-child { color: hsl(var(--foreground) / .78); }
+    .sidebar-nav-item svg:not(.lucide-chevron-right) { stroke-width: 1.75; }
+    .sidebar-nav-item, .sidebar-nav-label { gap: 10px; }
+    .sidebar-nav-label > span:first-child { width: 16px; }
+    .sidebar-compose {
+      background: var(--workbench-action);
+      box-shadow: inset 0 1px 1px #ffffff2b, 0 2px 3px #151f321f, 0 1px 1px #151f3217;
+      color: hsl(var(--primary-foreground));
+      border-radius: 11px;
+      gap: 9px;
+      padding-inline: 13px;
+      font-weight: 560;
+      transition-property: filter, transform;
+    }
+    .sidebar-compose > svg { color: inherit; }
+    .sidebar-compose:hover { filter: brightness(1.15); color: hsl(var(--primary-foreground)); }
+    .sidebar-compose:focus-visible { outline-offset: 2px; }
+    @container (max-width: 215px) {
+      .sidebar-commands { gap: 2px; padding-inline: 10px; }
+      .sidebar-compose { padding-inline: 9px; gap: 6px; }
+    }
+    .sidebar-collapse-button:hover,
+    .sidebar-nav-item:not(.sidebar-compose):hover, .session-quick-switch-row:not([aria-current],[data-session-accent]):hover {
+      background-color: var(--paper-hover);
+    }
+    .sidebar-heading, .sidebar-heading > span, .sidebar-date {
+      font-size: 12px;
+      font-weight: 520;
+      color: hsl(var(--muted-foreground));
+    }
+    .workspace-selected-triangle {
+      margin-left: 2px;
+      width: 4px;
+      height: 4px;
+      border: 0;
+      background: currentColor;
+      border-radius: 50%;
+      opacity: .55;
+    }
+    .sidebar-project-toggle[aria-current=true] { color: hsl(var(--foreground)); }
+    .sidebar-star[aria-pressed=true] { color: #ab834b; }
+    .sidebar-heading { margin-top: 5px; }
+
+    .sidebar-tree .sidebar-heading { padding-left: 5px; }
+    .sidebar-project-toggle { padding-left: 13px; }
+    .sidebar-collapse-button:hover { color: hsl(var(--foreground)); }
+    .session-quick-switch-row {
+      border-radius: 9px;
+      --sidebar-primary-foreground: var(--foreground);
+      div.truncate { font-size: 13.5px; }
+    }
+    .session-item-actions > span[title] { color: hsl(var(--muted-foreground)); font-weight: 400; font-variant-numeric: tabular-nums; }
+    :is(.session-item-selected,.agent-session-item-active:not([data-session-accent="orange"])) {
+      --sidebar-primary-foreground: var(--selection-ink);
+      background: var(--workbench-raised);
+      box-shadow: 0 2px 4px #181f340e, 0 1px 1px #181f3409, 0 0 0 1px #11182705;
+      font-weight: 570;
+    }
+    .sidebar-identity { padding: 8px 14px; }
+    .sidebar-identity > div {
+      padding: 14px 6px 5px;
+      &:hover { background: transparent; }
+      > button {
+        border-radius: 12px;
+        &:first-child { padding: 5px 6px; margin: -5px -2px -5px -6px; }
+        &:last-child { width: 34px; height: 34px; margin: -3px; }
+        &:hover, &:focus-visible {
+          background-color: var(--workbench-control);
+          box-shadow: inset 0 1px hsl(var(--card) / .45), inset 0 0 0 1px hsl(var(--foreground) / .07);
+        }
+      }
+    }
+    .sidebar-identity svg { color: hsl(var(--muted-foreground)); }
+  }
+
+  .conversation-header { height: 52px; border-bottom: 0; }
+  .conversation-title { font-size: 16px; font-weight: 580; }
+  .conversation-header :is(.proma-token-usage-trigger,button) { border-radius: 7px; }
+  .conversation-header .proma-token-usage-trigger { color: hsl(var(--muted-foreground)); }
+  .main-tabbar .app-tab-active::after { height: 2px; box-shadow: none; }
+  .agent-thinking-panel { border-radius: 14px; background: hsl(var(--popover) / .96); }
+  /* 欢迎页按所在会话的实际视口居中，内容超过可用高度时仍可滚动。 */
+  .mirage-conversation-content:has(> .welcome-empty-state) { min-height: 100%; justify-content: center; }
+  .welcome-empty-state {
+    flex: none;
+    height: auto;
+    gap: 13px;
+    padding: 14px 0;
+    text-align: center;
+    h1 { font-weight: 580; font-size: clamp(21px, 5cqi, 29px); letter-spacing: -.025em; overflow-wrap: anywhere; }
+  }
+  .welcome-moon { width: 112px; max-height: 19vh; overflow: visible; }
+  .conversation-navigation:not(:hover,:focus-within) { opacity: .45; }
+  .conversation-navigation .scroll-progress-thumb { scale: .65 1; }
+  .conversation-navigation .minimap-visible-indicator { transform: scaleX(.76); transform-origin: right; }
+
+  /* 回复正文和草稿共用左缘，提问贴右。按所在栏计算留白和气泡最大宽度。 */
+  .conversation-column {
+    --gutter: clamp(10px, 3%, 28px);
+    --editor-inset: 19px;
+    --underlap: 44px;
+    max-width: 55rem;
+    margin-inline: auto;
+  }
+  .conversation-column .mirage-conversation-content {
+    padding-inline: calc(var(--gutter) + var(--editor-inset) + 1px);
+    gap: 0;
+  }
+  .conversation-column .message-item {
+    padding: 12px 0 7px;
+    border: 0;
+    gap: 0;
+  }
+  .message-identity {
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 9px;
+  }
+  .message-identity > :first-child:not(.message-byline) {
+    /* 沿用用户和模型原生 35px，仅在窄分栏覆盖 UserAvatar 的行内尺寸。 */
+    border-radius: 25%;
+    @container transcript (width < 35rem) {
+      width: 30px !important;
+      height: 30px !important;
+      font-size: 16px !important;
+    }
+  }
+  .message-identity > div > img { width: 100%; height: 100%; }
+  &.dark .message-identity > :first-child:not(.message-byline) {
+    outline: 1px solid hsl(var(--foreground) / .14);
+    outline-offset: -1px;
+  }
+  .message-byline {
+    min-width: 0;
+    height: auto;
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+  .message-byline > span:first-child {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    font-size: 13.5px;
+    line-height: 18px;
+    color: hsl(var(--foreground) / .92);
+    font-weight: 580;
+  }
+  .message-time { font-size: 11px; color: hsl(var(--muted-foreground)); }
+  @media (hover: hover) and (pointer: fine) {
+    .message-item:has(.message-tools button):not(:hover,:focus-within) .message-time { opacity: 0; }
+  }
+  /* 历史操作和署名同排，保留最新回复末尾的命令。窄栏沿用上下排列。 */
+  .mirage-conversation-content { container: transcript / inline-size; }
+  @container transcript (min-width: 30rem) {
+    .message-item.is-user {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) fit-content(65%);
+      align-items: center;
+      padding-block: 8px 19px;
+      .message-identity { grid-area: 1 / 2; min-width: 0; min-height: 26px; margin: 0; }
+      .message-tools { grid-area: 1 / 1; flex-wrap: wrap; justify-content: flex-end; margin: 0 12px 0 0; }
+      .message-body { grid-column: 1 / -1; padding-top: 6px; }
+    }
+    .transcript-row:not(:last-child) .message-item.is-assistant:has(> .message-identity) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      padding-block: 10px 12px;
+      .message-identity { margin-bottom: 0; min-height: 28px; }
+      .message-tools { grid-area: 1 / 2; margin-block: 0; flex-wrap: wrap; justify-content: end; }
+      .message-summary { grid-column: 1 / -1; }
+      .message-body { grid-column: 1 / -1; padding-top: 6px; }
+    }
+  }
+  .message-item.is-user {
+    .message-identity, .message-byline { flex-direction: row-reverse; }
+    .message-body { align-items: flex-end; }
+    .message-body > .flex-wrap { justify-content: flex-end; }
+    @container transcript (width < 30rem) {
+      .message-tools { justify-content: flex-end; flex-wrap: wrap; }
+    }
+  }
+  .message-body, .message-summary, .message-tools, .agent-running-line { padding-left: 0; }
+  .message-body .prose > ul { margin-block: .7em; }
+  .message-body .prose > ul:last-child { margin-bottom: 0; }
+  .message-body .prose {
+    font-size: calc(var(--md-preview-font-size, 15px) + .5px);
+    --tw-prose-body: hsl(var(--foreground));
+    --tw-prose-bold: hsl(var(--foreground));
+    --tw-prose-headings: hsl(var(--foreground));
+    --tw-prose-bullets: hsl(var(--muted-foreground) / .7);
+  }
+  .message-body .prose :where(p, li) { line-height: 1.78; }
+  .user-message-bubble {
+    max-width: min(100%, max(84%, 24rem));
+    border-radius: 18px 6px 18px 18px;
+    padding: 10px 17px;
+    background: hsl(var(--user-bubble));
+  }
+  .message-tools {
+    gap: 4px;
+    margin-top: 5px;
+    margin-left: -5px;
+    color: hsl(var(--muted-foreground));
+  }
+  .message-tools button { border-radius: 6px; }
+  .message-tools button:hover { background: var(--paper-hover); color: hsl(var(--foreground)); }
+  .message-tools button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+  @media (hover: hover) and (pointer: fine) {
+    .transcript-row:not(:last-child) .message-item:not(:hover,:focus-within) .message-tools > button {
+      opacity: 0;
+    }
+  }
+
+  /* 占用量不变，只把实际滚动层延伸到玻璃后面，跳转按钮仍锚定原来的视口。
+     错误提示、权限卡或并排会话打断相邻关系时，不叠放。 */
+  .conversation-column > .agent-history:has(+ [data-input-mode="agent"]) > [role="log"],
+  .conversation-column > [role="log"]:has(+ [data-input-mode="chat"]) {
+    overflow: visible;
+    > .conversation-scroll {
+      min-height: calc(100% + var(--underlap));
+      scroll-padding-bottom: var(--underlap);
+      mask-image: linear-gradient(black calc(100% - var(--underlap) - 6px), transparent);
+      > .mirage-conversation-content { padding-bottom: calc(16px + var(--underlap)); }
+    }
+  }
+
+  .conversation-column > [data-input-mode] {
+    position: relative;
+    padding-inline: var(--gutter);
+    padding-bottom: 8px;
+    &[data-input-mode="chat"] { padding-bottom: 20px; }
+    > div:first-child:not(.border-dashed) { border-radius: 23px; }
+    > div:first-child:not(.plan-mode-border,.border-dashed) {
+      border: 1px solid hsl(var(--foreground) / .16);
+      background-color: hsl(var(--input-surface) / .67) !important;
+      backdrop-filter: blur(10px) saturate(1.18);
+      box-shadow: inset 0 1px #fff, 0 0 0 3px #f4f5f880, 0 2px 3px #232f460b, 0 6px 15px -5px #19253d14, 0 16px 32px -11px #15223a1a;
+      &:focus-within {
+        border-color: #5b647451;
+        box-shadow: 0 0 0 3px #dfe4ed63, 0 2px 4px #26334f11, 0 10px 20px -8px #27335221, 0 17px 34px -10px #16203b17;
+      }
+      /* 只让曲面位移图折射反光层。直接对整块背景采样，在部分宽度会切出贯穿发送键的接缝。 */
+      .glass-surface { backdrop-filter: none; }
+      .glass-surface::before {
+        filter: var(--lens, none);
+        background: linear-gradient(175deg, #fff7 10%, #fff0 54%, #dfe6f326);
+        box-shadow: inset 0 1px 2px white, inset 0 -2px 4px #465a6d0a;
+      }
+      .glass-light { filter: saturate(.38); }
+    }
+    .rich-text-input .ProseMirror {
+      min-height: 55px;
+      padding: 16px var(--editor-inset) 4px;
+      color: hsl(var(--foreground));
+      line-height: 1.6;
+    }
+    .rich-text-input .ProseMirror p.is-editor-empty:first-child::before { color: hsl(var(--muted-foreground)); opacity: 1; }
+    .input-toolbar-row { min-height: 46px; padding-block: 4px 12px; }
+    .composer-enter { display: none; }
+    .composer-arrow { display: block; }
+    .composer-send, .composer-send-idle {
+      border-radius: 50%;
+      color: hsl(var(--primary-foreground));
+      background-color: hsl(var(--foreground));
+    }
+    .composer-send-idle { opacity: 1; color: hsl(var(--muted-foreground)); background-color: var(--workbench-control); }
+    .composer-send {
+      background: var(--workbench-action);
+      box-shadow: 0 2px 4px #10182720, inset 0 1px 1px #fff4;
+    }
+    .composer-send:hover { filter: brightness(1.18); }
+    .composer-send:active { transform: scale(.93); }
+    .input-toolbar-row :is(.chat-mode-trigger,.model-selector-trigger) { color: hsl(var(--foreground) / .85); }
+    .chat-mode-trigger, .agent-thinking-trigger[data-thinking-mode="standard"]:has(.thinking-caption) {
+      border-radius: 17px;
+      background: var(--workbench-control);
+      box-shadow: inset 0 0 0 1px #353f4f07;
+      &:hover, &[data-state=open] { background: var(--workbench-control-hover); }
+    }
+    .agent-thinking-trigger[data-thinking-mode="standard"] .thinking-brain { color: hsl(var(--foreground) / .85); }
+    [data-session-statistics]:not(:empty) {
+      padding-top: 9px;
+      justify-content: center;
+      column-gap: clamp(10px, 3%, 24px);
+      color: hsl(var(--muted-foreground));
+    }
+  }
+  &.dark .conversation-column > [data-input-mode] > div:first-child:not(.plan-mode-border,.border-dashed) {
+    background-color: hsl(var(--input-surface)) !important;
+    border-color: hsl(var(--foreground) / .2);
+    box-shadow: inset 0 1px #ffffff0d, 0 6px 24px #0004;
+    &:focus-within {
+      border-color: hsl(var(--primary) / .56);
+      box-shadow: 0 0 0 3px hsl(var(--primary) / .11);
+    }
+  }
+  @container mirage-composer (min-width: 28rem) {
+    .input-toolbar-row { padding-inline: 13px; gap: 8px; }
+    .input-toolbar-trailing { gap: 10px; }
+    .model-selector-trigger { font-size: 12.5px; }
+    .input-toolbar-row:not(:has([data-fusion])) .agent-thinking-trigger[data-thinking-mode="standard"]:has(.thinking-caption) {
+      width: auto;
+      padding-inline: 7px;
+      gap: 6px;
+      color: hsl(var(--foreground) / .85) !important;
+      .thinking-caption { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; }
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .conversation-navigation, .message-tools > button, .message-time { transition: opacity 130ms ease-out, background-color 120ms; }
+    .composer-send { transition: filter 140ms, transform 110ms; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mode-switcher-track .mode-slider, .workbench-sidebar .sidebar-compose, .message-tools > button, .welcome-empty-state > div:last-child > div, [data-input-mode] > div:first-child {
+      transition: none;
+    }
+    .composer-send:active, .workbench-sidebar .sidebar-compose:active { transform: none; scale: none; }
+  }
+  @media (forced-colors: active) {
+    .workbench-sidebar .sidebar-compose, .composer-send, .composer-send-idle { outline: 1px solid ButtonText; }
+    .workbench-sidebar .session-quick-switch-row[aria-current=true] { outline: 2px solid Highlight; outline-offset: -2px; }
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+    .conversation-column { --underlap: 0px; }
+    .conversation-column > [data-input-mode] > div:first-child:not(.plan-mode-border,.border-dashed) {
+      background-color: hsl(var(--input-surface)) !important;
+      border-color: hsl(var(--muted-foreground));
+    }
+  }
+}

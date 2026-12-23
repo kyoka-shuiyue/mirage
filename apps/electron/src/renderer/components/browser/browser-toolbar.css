@@ -1,0 +1,89 @@
+.right-workspace-tabs {
+  container: workspace-tabs / inline-size;
+}
+
+@container workspace-tabs (max-width: 419px) {
+  .browser-pick-label-detail {
+    display: none;
+  }
+}
+
+.browser-toolbar {
+  container: browser-tools / inline-size;
+}
+
+.browser-slot-placeholder { display: none; }
+[data-suspended] > .browser-slot-placeholder {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+  user-select: none;
+  pointer-events: none;
+}
+
+.browser-toolbar-label {
+  display: none;
+}
+
+@container browser-tools (min-width: 254px) {
+  .browser-toolbar-external .browser-toolbar-label {
+    display: inline;
+    white-space: nowrap;
+  }
+}
+
+@container browser-tools (max-width: 253px) {
+  .browser-toolbar-navigation button {
+    min-width: 22px;
+    padding-inline: 2px;
+  }
+}
+
+@container browser-tools (min-width: 395px) {
+  .browser-toolbar-label {
+    display: inline;
+    white-space: nowrap;
+  }
+}
+
+.browser-review-strip {
+  container: browser-review-strip / inline-size;
+}
+
+.browser-review-canvas {
+  container: browser-review-canvas / inline-size;
+}
+
+.browser-review-pair {
+  display: flex;
+}
+
+@container browser-review-strip (max-width: 310px) {
+  .browser-review-save-label { display: none; }
+}
+
+@container browser-review-canvas (max-width: 355px) {
+  .browser-review-refresh-label { display: none; }
+}
+
+@container browser-review-canvas (max-width: 639px) {
+  .browser-review-pair[data-before="true"] > figure:last-child,
+  .browser-review-pair[data-before="false"] > figure:first-child {
+    display: none;
+  }
+}
+
+@container browser-review-canvas (min-width: 640px) {
+  .browser-review-canvas .browser-review-hold {
+    display: none;
+  }
+
+  .browser-review-pair > figure + figure {
+    border-inline-start: 1px solid var(--border);
+  }
+}

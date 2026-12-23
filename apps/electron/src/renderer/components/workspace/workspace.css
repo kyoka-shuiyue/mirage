@@ -1,0 +1,188 @@
+/* 分屏沿用当前主题和背景材质。边界、焦点与拖放各自只有一层，不生成新的工作台外壳。 */
+.mirage-workspace-viewport {
+  position: relative;
+  flex: 1 1 0%;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  -webkit-app-region: no-drag;
+}
+.mirage-workspace-stage { position: relative; width: 100%; }
+.mirage-workspace-pane {
+  position: absolute;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.mirage-pane-body { flex: 1 1 0%; min-height: 0; min-width: 0; overflow: hidden; }
+.mirage-workspace-pane[data-split=true] .mirage-pane-body { container: mirage-pane / size; }
+@container mirage-pane (max-width: 530px) {
+  .mirage-pane-body .mirage-conversation-content { padding-inline: 12px; }
+}
+@container mirage-pane (max-height: 550px) {
+  [data-workspace-composer] .rich-text-input .ProseMirror {
+    min-height: clamp(38px, 12cqh, 65px);
+    padding: 7px 12px 0;
+  }
+  [data-workspace-composer] .rich-text-input { max-height: min(108px, 25cqh); }
+}
+.mirage-pane-cap {
+  container: workspace-tabs / inline-size;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 5px 3px 8px;
+  height: 40px;
+  flex-shrink: 0;
+  border-bottom: 1px solid color-mix(in srgb, hsl(var(--border)) 70%, transparent);
+  background: color-mix(in srgb, hsl(var(--foreground)) 2%, transparent);
+  user-select: none;
+  -webkit-app-region: no-drag;
+}
+.mirage-pane-tabs {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+  height: 100%;
+  overflow-x: auto;
+}
+.mirage-pane-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  flex: 0 0 auto;
+  max-width: min(100%, 260px);
+  min-width: 0;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  color: hsl(var(--muted-foreground));
+  cursor: grab;
+  white-space: nowrap;
+}
+.mirage-pane-tab:active { cursor: grabbing; }
+.mirage-pane-tab[aria-selected=true] {
+  color: hsl(var(--foreground));
+  background-color: color-mix(in srgb, hsl(var(--foreground)) 5%, transparent);
+}
+.mirage-workspace-pane[data-focused=true] .mirage-pane-tab[aria-selected=true] {
+  background-color: color-mix(in srgb, hsl(var(--primary)) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, hsl(var(--primary)) 12%, transparent);
+}
+.mirage-workspace-pane[data-focused=true] .mirage-pane-tab[aria-selected=true] > svg { color: hsl(var(--primary)); }
+.mirage-workspace-pane[data-focused=true] .mirage-pane-tab[aria-selected=true]::after {
+  content: '';
+  position: absolute;
+  inset: auto 8px -2px;
+  height: 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, hsl(var(--primary)) 65%, transparent);
+}
+.mirage-pane-actions { display: flex; align-items: center; flex: none; gap: 1px; }
+.mirage-pane-action, .mirage-empty-action, .mirage-layout-preset, .mirage-layout-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 450;
+  color: hsl(var(--foreground));
+  -webkit-app-region: no-drag;
+}
+.mirage-pane-action {
+  width: 27px;
+  height: 27px;
+  flex-shrink: 0;
+  justify-content: center;
+  color: hsl(var(--muted-foreground));
+}
+.mirage-layout-popover {
+  max-height: min(460px, var(--radix-popover-content-available-height));
+  overflow-y: auto;
+  border-radius: 13px;
+}
+.mirage-layout-preset { flex-direction: column; gap: 7px; padding: 9px 4px 7px; }
+.mirage-layout-tile {
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, hsl(var(--foreground)) 22%, transparent);
+  background: color-mix(in srgb, hsl(var(--foreground)) 6%, transparent);
+}
+.mirage-layout-preset:hover .mirage-layout-tile, .mirage-layout-preset:focus-visible .mirage-layout-tile {
+  background: color-mix(in srgb, hsl(var(--primary)) 17%, transparent);
+  border-color: color-mix(in srgb, hsl(var(--primary)) 55%, transparent);
+}
+.mirage-layout-option { width: 100%; padding: 7px 9px; }
+.mirage-layout-option svg { width: 15px; height: 15px; flex-shrink: 0; color: hsl(var(--muted-foreground)); }
+.mirage-empty-action {
+  padding: 9px 14px;
+  border: 1px solid hsl(var(--border));
+  background-color: color-mix(in srgb, hsl(var(--background)) 72%, transparent);
+  font-size: 13px;
+}
+.mirage-pane-tab:hover, .mirage-pane-action:hover, .mirage-pane-action[data-state=open],
+.mirage-layout-preset:hover, .mirage-layout-option:hover, .mirage-empty-action:hover {
+  color: hsl(var(--foreground));
+  background-color: color-mix(in srgb, hsl(var(--foreground)) 7%, transparent);
+}
+:is(.mirage-pane-tab, .mirage-pane-action, .mirage-empty-action, .mirage-layout-preset, .mirage-layout-option):focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: -2px;
+}
+.mirage-workspace-divider {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  outline: none;
+  z-index: 3;
+  -webkit-app-region: no-drag;
+}
+.mirage-workspace-divider::before, .mirage-workspace-divider::after {
+  content: '';
+  position: absolute;
+  border-radius: 999px;
+  background: hsl(var(--border));
+}
+.mirage-workspace-divider::after { background: color-mix(in srgb, hsl(var(--foreground)) 22%, transparent); }
+.mirage-workspace-divider[aria-orientation=vertical] { cursor: col-resize; }
+.mirage-workspace-divider[aria-orientation=horizontal] { cursor: row-resize; }
+.mirage-workspace-divider[aria-orientation=vertical]::before { height: 100%; width: 1px; }
+.mirage-workspace-divider[aria-orientation=horizontal]::before { height: 1px; width: 100%; }
+.mirage-workspace-divider[aria-orientation=vertical]::after { height: 32px; width: 3px; }
+.mirage-workspace-divider[aria-orientation=horizontal]::after { height: 3px; width: 32px; }
+.mirage-workspace-divider:is(:hover, :focus-visible, [data-dragging])::before { background: hsl(var(--primary)); }
+.mirage-workspace-divider:is(:hover, :focus-visible, [data-dragging])::after { background: hsl(var(--primary)); }
+.mirage-drop-hint {
+  position: absolute;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  border: 2px solid color-mix(in srgb, hsl(var(--primary)) 72%, transparent);
+  background: color-mix(in srgb, hsl(var(--primary)) 11%, transparent);
+  z-index: 75;
+}
+.mirage-drop-hint span {
+  padding: 4px 12px;
+  border-radius: 7px;
+  color: hsl(var(--primary-foreground));
+  background: hsl(var(--primary));
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: 0 3px 12px rgb(0 0 0 / 12%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mirage-pane-action, .mirage-pane-tab, .mirage-layout-tile, .mirage-workspace-divider::before {
+    transition: color 100ms, background-color 100ms, border-color 100ms;
+  }
+}

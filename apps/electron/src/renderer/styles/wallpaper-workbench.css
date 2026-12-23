@@ -1,0 +1,413 @@
+/* 工具、子会话浮层跨到消息上方，隔开底下的文字，保留壁纸的色调。 */
+:root.proma-wallpaper-active .sidebar-hover-panel {
+  background-color: hsl(var(--popover) / calc(.54 + .46 * var(--surface-alpha, 1)));
+  backdrop-filter: blur(18px) saturate(112%);
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+    background-color: hsl(var(--popover));
+    backdrop-filter: none;
+  }
+}
+
+/* 账户区沿用侧栏本身的透光。姓名和齿轮分开接光，分隔线和父行不再叠色。 */
+:root[data-palette].proma-wallpaper-active[data-wallpaper-surface] .workbench-sidebar .sidebar-identity {
+  > div, > div:hover {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  > div > button {
+    position: relative;
+    isolation: isolate;
+    color: hsl(var(--foreground));
+    &:hover, &:focus-visible { background: transparent; box-shadow: none; }
+    &:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: 3px; }
+    .glass-surface {
+      opacity: 0;
+      background: rgb(255 255 255 / .08);
+      backdrop-filter: blur(3px) saturate(120%);
+    }
+    .glass-light { filter: saturate(.65) opacity(.63); }
+    &:last-child .glass-light { filter: saturate(.48) opacity(.36); }
+    .glass-surface::before {
+      background: linear-gradient(132deg, #ffffff4d, transparent 32% 73%, #ffffff2b);
+      box-shadow: inset 0 2px 5px #ffffff40, inset 0 -2px 5px #a6ceeb2b;
+    }
+    .glass-surface::after {
+      box-shadow: inset 0 1px 0 #ffffff8c, inset 1px 0 1px #ffffff30, inset -1px -1px 1px #ffffff47;
+    }
+    &:is(:hover,:focus-visible) > .glass-surface { opacity: 1; }
+    &:active > .glass-surface { background-color: #ffffff32; }
+    @media (prefers-reduced-motion: no-preference) {
+      .glass-surface { transition: opacity 150ms ease-out, background-color 110ms; }
+    }
+    @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+      &:is(:hover,:focus-visible) { background: hsl(var(--accent)); }
+    }
+  }
+}
+@media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) and (forced-colors: none) {
+  :root.dark[data-palette].proma-wallpaper-active[data-wallpaper-surface] .workbench-sidebar {
+    .sidebar-identity > div > button:is(:hover,:focus-visible) {
+      background: linear-gradient(136deg, #ffffff1c, #ffffff08 55%, #ffffff10);
+      backdrop-filter: blur(6px) saturate(112%);
+      box-shadow: inset 0 1px 0 #ffffff3d, inset 1px 0 1px #ffffff1a;
+    }
+    .mode-switcher-track, .sidebar-collapse-button {
+      background: hsl(var(--card) / .24);
+      backdrop-filter: blur(9px) saturate(110%);
+      box-shadow: inset 0 1px 0 #ffffff1c, inset 0 -1px 1px #ffffff0c;
+    }
+    .mode-switcher-track .mode-slider {
+      background: hsl(var(--primary) / .3) !important;
+      box-shadow: inset 0 1px 0 #ffffff45, 0 1px 3px #0b121d30;
+    }
+    .mode-btn-selected { color: white; }
+    .sidebar-collapse-button:hover { background: rgb(255 255 255 / .12); }
+    .sidebar-compose, .sidebar-compose > svg:first-child { color: white; }
+    .sidebar-compose {
+      background: color-mix(in srgb, hsl(var(--primary) / .45), rgb(12 23 36 / .68) 46%);
+      box-shadow: inset 0 1px 0 #ffffff30;
+      backdrop-filter: blur(8px) saturate(112%);
+    }
+    .sidebar-compose:hover { background: hsl(var(--primary) / .46); }
+    .sidebar-heading, .sidebar-heading > span, .sidebar-date,
+    .session-item-actions > span[title] { color: hsl(var(--foreground) / .85); }
+    .sidebar-identity > div > button > div { color: hsl(var(--foreground) / .83); }
+  }
+  :root.dark.proma-wallpaper-active .conversation-column .message-item {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+  :root.dark[data-palette].proma-wallpaper-active .conversation-column .user-message-bubble {
+    background-color: hsl(var(--user-bubble, var(--primary)) / .42);
+    box-shadow: inset 0 1px 0 #ffffff21;
+  }
+  :root.dark.proma-wallpaper-active .proma-alpha-chat .conversation-column > [data-input-mode] {
+    .chat-mode-trigger, .model-selector-trigger, .rich-text-input .ProseMirror p.is-editor-empty:first-child::before {
+      color: #e3edf7 !important;
+    }
+    > div:first-child:not(.border-dashed) {
+      border-color: #ffffff24;
+      box-shadow: inset 0 1px 0 #ffffff26, 0 7px 21px -12px #101c3154;
+    }
+  }
+}
+
+/* 明暗两种壁纸共享统计区的柔化范围，只改变透过来的光线。 */
+:root[data-palette].proma-wallpaper-active .conversation-column.welcome-home {
+  .welcome-usage { isolation: isolate; position: relative; }
+  /* 只在统计文字和日历背后柔化图像，边缘随可用留白收窄，不能撑大滚动区。 */
+  .welcome-usage::before {
+    content: "";
+    position: absolute;
+    inset: -52px clamp(-96px, 350px - 50cqi, -16px) clamp(-65px, 367px - 50cqh, -10px);
+    z-index: -1;
+    pointer-events: none;
+    background: rgb(242 250 255 / var(--wp-usage-wash));
+    backdrop-filter: blur(var(--wp-usage-blur)) saturate(109%);
+    mask-image:
+      linear-gradient(transparent, black 22%, black 76%, transparent),
+      linear-gradient(to right, transparent, black 14%, black 86%, transparent);
+    mask-composite: intersect;
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+    .welcome-usage::before { display: none; }
+  }
+}
+:root[data-palette].dark.proma-wallpaper-active .conversation-column.welcome-home {
+  --home-muted: hsl(var(--foreground) / .9);
+  --home-line: rgb(255 255 255 / .22);
+  .welcome-usage::before { background: rgb(6 13 23 / calc(.11 + var(--wp-usage-wash))); }
+  .welcome-usage h2 svg { color: #dae8fa; }
+}
+
+/* 浅色壁纸共用白色版的组件与网格。分栏透明度仍取自各自的 --surface-alpha。 */
+:root[data-palette].proma-wallpaper-active:not(.dark) {
+  --selection-ink: var(--foreground);
+  --wp-side-hsl: 210 79% 94.5%;
+  --wp-input-hsl: 203 100% 97%;
+  &:not([data-wallpaper-palette]) { --user-bubble: var(--content-area); }
+
+  /* 背景延伸到主栏左上圆角下方，留出 1px 分隔条，不遮挡侧栏拖拽手柄。 */
+  .proma-alpha-sidebar::before {
+    content: "";
+    background: hsl(var(--background) / var(--surface-alpha));
+    position: absolute;
+    inset: 0 -18px 0 0;
+    z-index: -1;
+    pointer-events: none;
+    mask:
+      radial-gradient(17px at 100% 17px, transparent 16.6px, black 17.5px) top / 100% 17px no-repeat,
+      linear-gradient(black, black) left bottom / calc(100% - 17px) calc(100% - 17px) no-repeat;
+  }
+  .workbench-sidebar {
+    background: none;
+    .mode-switcher-track {
+      background: rgb(45 73 102 / .092);
+      box-shadow: inset 0 1px 2px #152e4a0d;
+    }
+    .mode-switcher-track .mode-slider {
+      background: rgb(255 255 255 / .89) !important;
+      box-shadow: 0 1px 2px #1127441f, inset 0 1px 0 #ffffffa3;
+    }
+    .mode-btn-selected { color: hsl(var(--selection-ink)) !important; }
+    :is(.session-item-selected, .agent-session-item-active:not([data-session-accent="orange"])) {
+      background: rgb(255 255 255 / .73) !important;
+      box-shadow: inset 0 1px #ffffff8a, 0 1px 3px #1c405c0d;
+    }
+    .session-item-actions > span[title] { color: hsl(var(--muted-foreground)); }
+  }
+
+  /* 对话区的底色只由 MainArea 的内容层绘制。空白、流式和历史会话不切换滤镜。 */
+  .proma-alpha-chat {
+    box-shadow: 0 0 0 1px #2d52700b, 0 2px 12px #20385605;
+  }
+  .conversation-column .message-item { background: transparent; }
+  .user-message-bubble {
+    background: hsl(var(--user-bubble) / .82);
+    box-shadow: inset 0 1px #fff6, 0 1px 1px #163c5c0a;
+  }
+  .message-tools { color: hsl(var(--muted-foreground)); }
+  .conversation-column.welcome-home {
+    --home-muted: hsl(var(--muted-foreground));
+    --home-line: #6d839f40;
+    .welcome-moon { filter: saturate(1.16) contrast(1.12); }
+  }
+
+}
+
+/* 同一套材质分别取当前配色的操作色、气泡和阅读底色。 */
+:root[data-palette].proma-wallpaper-active[data-wallpaper-palette]:not(.dark) {
+  --wp-side-hsl: var(--tone) 42% 94%;
+  --wp-input-hsl: var(--tone) 64% 97%;
+  .workbench-sidebar {
+    .mode-btn-selected { color: hsl(var(--primary)) !important; }
+    .sidebar-compose {
+      background: linear-gradient(176deg, color-mix(in srgb, hsl(var(--primary)), white 10%), hsl(var(--primary)));
+      color: hsl(var(--primary-foreground));
+    }
+  }
+  .conversation-column > [data-input-mode] .composer-send {
+    background: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+  }
+  .conversation-column.welcome-home {
+    .welcome-usage h2 svg { color: hsl(var(--primary)); }
+  }
+}
+
+/* 普通经典蓝与壁纸经典蓝共用强调色，保留各自的表面与布局。 */
+:root[data-palette]:not(.dark):is(.proma-wallpaper-active.theme-ocean-light, [data-palette="ocean"]:not(.proma-wallpaper-active)) {
+  --foreground: 217 32% 15%;
+  --muted-foreground: 215 19% 33%;
+  --sidebar-primary-foreground: 216 30% 19%;
+  --selection-ink: 211 71% 25%;
+  --content-area: 212 60% 99%;
+  --user-bubble: 208 85% 94%;
+  --sidebar-surface: 211 41% 95%;
+  --paper-hover: rgb(34 78 111 / .075);
+
+  .workbench-sidebar {
+    .mode-btn-selected { color: #225780 !important; }
+    .sidebar-compose {
+      background: linear-gradient(177deg, #377bad, #225b8b);
+      box-shadow: inset 0 1px 0 #ffffff47, inset 0 0 0 1px #13467123, 0 1px 2px #193e661f, 0 2px 5px -2px #183c6259;
+    }
+    .session-quick-switch-row { --sidebar-primary-foreground: 216 27% 20%; }
+    :is(.session-item-selected, .agent-session-item-active:not([data-session-accent="orange"])) {
+      --sidebar-primary-foreground: 213 64% 25%;
+    }
+    .session-item-actions > span[title] { color: #45596e; }
+    .sidebar-nav-item:not(.sidebar-compose,[aria-pressed=true]) > svg:first-child,
+    .sidebar-nav-label > span:first-child { color: #415166; }
+  }
+  .user-message-bubble { background: rgb(221 237 251 / .82); }
+  .message-body .prose { --tw-prose-body: #172432; --tw-prose-bullets: #65839e; --tw-prose-bold: #121d28; }
+  .message-tools { color: #4e6075; }
+  .conversation-column.welcome-home {
+    --home-muted: #3e5167;
+    .welcome-empty-state h1 { color: var(--wp-shell-ink, #162535); }
+    .welcome-usage h2 svg { color: #275c89; }
+  }
+  .conversation-column > [data-input-mode] {
+    .rich-text-input .ProseMirror p.is-editor-empty:first-child::before { color: #576a7d; }
+    .composer-send-idle { background: #406c9c1a; color: #566f89; }
+    .composer-send { background: #28689e; color: white; }
+  }
+}
+
+/* 预设的磨砂局限在控件上，不覆盖正文或正文之间的留白。 */
+[data-wallpaper-surface="clear"] {
+  --wp-side-power: 1.5; --wp-side-blur: 4.5px;
+  --wp-usage-blur: 8px; --wp-usage-wash: .24;
+  --wp-edit-base: .065; --wp-edit-weight: .5; --wp-edit-blur: 6px;
+  --wp-bubble: .66;
+}
+[data-wallpaper-surface="vivid"] {
+  --wp-side-power: 2; --wp-side-blur: 2.25px;
+  --wp-usage-blur: 5px; --wp-usage-wash: .19;
+  --wp-edit-base: .05; --wp-edit-weight: .48; --wp-edit-blur: 3px;
+  --wp-bubble: .55;
+}
+[data-wallpaper-surface="frosted"] {
+  --wp-side-power: 1; --wp-side-blur: 11px;
+  --wp-usage-blur: 13px; --wp-usage-wash: .3;
+  --wp-edit-base: .17; --wp-edit-weight: .56; --wp-edit-blur: 14px;
+  --wp-bubble: .74;
+}
+
+/* 根节点和每张小样各自计算。手调时，小样跟随当前滑杆。 */
+[data-wallpaper-surface] {
+  --wp-left: var(--surface-alpha-sidebar, var(--surface-alpha-master));
+  --wp-page: var(--surface-alpha-chat, var(--surface-alpha-master));
+  --wp-input: var(--surface-alpha-input, var(--wp-page));
+  --wp-side-alpha: max(.11 + .33 * var(--wp-left), pow(var(--wp-left), var(--wp-side-power)));
+  --wp-edit-alpha: max(var(--wp-edit-base) + var(--wp-input) * var(--wp-edit-weight), 1.75 * var(--wp-input) - .75);
+  --wp-title-alpha: calc(.11 + .78 * var(--surface-alpha-master));
+  --wp-icon: #163550;
+}
+:root.dark[data-wallpaper-surface], :root.dark .wallpaper-sample {
+  --wp-side-alpha: max(.23 + .34 * var(--wp-left), pow(var(--wp-left), var(--wp-side-power)));
+  --wp-edit-alpha: max(.2 + var(--wp-edit-base) + var(--wp-input) * var(--wp-edit-weight), var(--wp-input));
+  --wp-side-hsl: var(--sidebar-surface);
+  --wp-title-alpha: var(--surface-alpha-master);
+  --wp-icon: #eef6ff;
+}
+
+/* 深色只限制高透时的最低底色，清透与相同手调值保持一致。 */
+:root.dark[data-wallpaper-surface]:not([data-wallpaper-custom]),
+:root.dark:not([data-wallpaper-custom]) .wallpaper-sample {
+  --wp-page: max(.34, var(--surface-alpha-chat, var(--surface-alpha-master)));
+}
+
+.reply-glass { display: none; }
+@media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) and (forced-colors: none) {
+  :root[data-palette].proma-wallpaper-active[data-wallpaper-surface] {
+    --wp-shell-ink: color-mix(in srgb, hsl(var(--foreground)) 95%, hsl(var(--content-area)));
+    /* 滚动层有底部淡出遮罩。把行间磨砂放在它背后，只柔化壁纸，保留原色字形。 */
+    [role="log"]:has(> .reply-glass) { isolation: isolate; }
+    .reply-glass {
+      display: block;
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      &[data-active] { backdrop-filter: blur(5px) contrast(.95) saturate(.93); }
+    }
+    .message-item.is-assistant .message-body .prose {
+      --tw-prose-headings: var(--tw-prose-body);
+      --tw-prose-quotes: var(--tw-prose-body);
+      --tw-prose-counters: var(--wp-icon);
+      --tw-prose-bullets: var(--wp-icon);
+      text-shadow: none;
+    }
+    /* 只收敛界面文字的明暗，不给字形描边或降低整块内容的不透明度。 */
+    .conversation-header .conversation-title,
+    .conversation-column.welcome-home :is(.welcome-empty-state h1, .welcome-usage),
+    .settings-shell, .settings-shell .settings-content .text-foreground {
+      color: var(--wp-shell-ink);
+    }
+    .conversation-column .message-tools,
+    .conversation-column .message-byline > span:first-child { color: var(--wp-icon); }
+  }
+  :root[data-palette].proma-wallpaper-active[data-wallpaper-surface]:not(.dark) {
+    .window-titlebar, .proma-alpha-sidebar::before {
+      background-color: hsl(var(--wp-side-hsl) / var(--wp-side-alpha));
+      backdrop-filter: blur(var(--wp-side-blur)) saturate(112%);
+    }
+    .window-titlebar {
+      background-color: hsl(var(--wp-side-hsl) / var(--wp-title-alpha));
+    }
+    .workbench-sidebar {
+      --sidebar-primary-foreground: 215 53% 13%;
+      --muted-foreground: 213 47% 19%;
+      .mode-btn:not(.mode-btn-selected), .sidebar-nav-item:not(.sidebar-compose,[aria-pressed=true]) { color: #132b43 !important; }
+      .sidebar-heading, .sidebar-heading > span, .sidebar-date { color: #1a344d !important; }
+      .session-item-actions > span[title] { color: #152d44 !important; }
+      .session-quick-switch-row:not([aria-current=true],[data-session-accent]) { --sidebar-primary-foreground: 214 54% 13% !important; }
+      .sidebar-identity :is(.truncate,.shrink-0) { color: #152d41 !important; }
+      .mode-switcher-track { background-color: rgb(218 237 255 / .20) !important; }
+      .mode-switcher-track .mode-slider { background-color: rgb(249 253 255 / .79) !important; }
+      :is(.session-item-selected, .agent-session-item-active:not([data-session-accent="orange"])) {
+        background-color: rgb(250 253 255 / .59) !important;
+      }
+      .sidebar-nav-item:not(.sidebar-compose,[aria-pressed=true]) > svg:first-child,
+      .sidebar-nav-label > span:first-child { color: #203d56 !important; }
+    }
+    .conversation-header {
+      --muted-foreground: 212 53% 18%;
+      background-image: linear-gradient(#deefff30, #deefff1f 63%, transparent);
+    }
+    .main-tabbar {
+      background-color: rgb(229 242 252 / var(--wp-page)) !important;
+      backdrop-filter: blur(var(--wp-side-blur));
+    }
+    .conversation-column .user-message-bubble {
+      background-color: hsl(var(--user-bubble) / var(--wp-bubble));
+    }
+    .conversation-column.welcome-home {
+      --home-muted: #253c52 !important;
+      --home-line: #3d58744a !important;
+      .welcome-metrics small { color: #223d53; }
+      .usage-weekdays, .usage-heat-footer { color: var(--home-muted); }
+    }
+    .proma-alpha-chat .conversation-column > [data-input-mode] {
+      --muted-foreground: 212 48% 21%;
+      > div:first-child:not(.border-dashed) {
+        background-color: hsl(var(--wp-input-hsl) / var(--wp-edit-alpha)) !important;
+        backdrop-filter: blur(var(--wp-edit-blur)) saturate(121%);
+        border-color: #ffffff8f;
+        box-shadow: inset 0 1px 0 #ffffff8c, inset 0 -1px 0 #33597714, 0 0 0 1px #163b611a, 0 5px 17px -8px #153c6945;
+        .glass-surface::before {
+          background: none !important;
+          box-shadow: inset 0 1px 2px #ffffff91, inset 0 -1px 3px #2045600f;
+        }
+        .glass-surface::after { opacity: .64; }
+        &:focus-within {
+          border-color: #ffffffb5;
+          box-shadow: inset 0 1px 0 #ffffffc9, 0 0 0 1px #195a998f, 0 0 0 3px #deeffc38, 0 7px 20px -9px #183d6752;
+        }
+      }
+      .rich-text-input .ProseMirror p.is-editor-empty:first-child::before { color: #20374c !important; }
+      .input-toolbar-row {
+        :is(.chat-mode-trigger,.model-selector-trigger,.agent-thinking-trigger[data-thinking-mode="standard"]:has(.thinking-caption)) { color: #162f47 !important; }
+        :is(.chat-mode-trigger,.agent-thinking-trigger[data-thinking-mode="standard"]:has(.thinking-caption)) {
+          background-color: #f5faff4a;
+          box-shadow: inset 0 0 0 1px #ffffff38;
+          &:hover, &[data-state=open] { background-color: #f8fbff8c; }
+        }
+        .agent-thinking-trigger[data-thinking-mode="standard"] .thinking-brain { color: inherit; }
+      }
+      .composer-send-idle { color: #2b4965; }
+    }
+  }
+
+  /* 深色仅在启用壁纸时调整材质，纯黑仍用普通配色。 */
+  :root.dark.proma-wallpaper-active[data-wallpaper-surface] {
+    .proma-alpha-sidebar, .proma-alpha-chat { --muted-foreground: 210 17% 86%; }
+    .proma-alpha-chat > .bg-content-area { background-color: hsl(var(--content-area) / var(--wp-page)); }
+    .proma-alpha-sidebar {
+      --sidebar-surface-painted: hsl(var(--sidebar-surface) / var(--wp-side-alpha));
+      backdrop-filter: blur(var(--wp-side-blur));
+    }
+    .proma-alpha-chat .conversation-column > [data-input-mode] > div:first-child:not(.border-dashed) {
+      background-color: hsl(var(--input-surface) / var(--wp-edit-alpha)) !important;
+      backdrop-filter: blur(var(--wp-edit-blur));
+    }
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  :root[data-palette].proma-wallpaper-active {
+    .proma-alpha-chat, .proma-alpha-sidebar, .proma-alpha-right, .window-titlebar { --surface-alpha: 1; }
+    .main-tabbar { background-color: hsl(var(--background)) !important; }
+    .proma-alpha-chat .conversation-column > [data-input-mode] > div:first-child:not(.border-dashed) {
+      background-color: hsl(var(--input-surface)) !important;
+      border-color: hsl(var(--muted-foreground));
+      backdrop-filter: none;
+      box-shadow: none;
+    }
+  }
+}

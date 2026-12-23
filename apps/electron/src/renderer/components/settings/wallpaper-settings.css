@@ -1,0 +1,166 @@
+/* 与聊天共用同一份壁纸、明暗和分区值。每个区域只铺一层底色，避免标题、侧栏和卡片叠白。 */
+:root.proma-wallpaper-active[data-wallpaper-surface] .settings-shell {
+  background: transparent;
+  .settings-content {
+    background-color: hsl(var(--content-area) / calc(var(--wp-page) + .04));
+  }
+  .settings-titlebar, .settings-nav {
+    background-color: hsl(var(--wp-side-hsl) / calc(var(--wp-side-alpha) + .05));
+    backdrop-filter: blur(calc(var(--wp-side-blur) * 1.05)) saturate(112%);
+  }
+  .settings-titlebar {
+    background-color: hsl(var(--wp-side-hsl) / var(--wp-title-alpha));
+  }
+  .settings-content .settings-card {
+    /* 内容底色多 4 个百分点，卡片叠加后约多 5 个百分点。仅柔化控件背后的图像。 */
+    background-color: hsl(var(--card) / .02);
+    backdrop-filter: blur(calc(var(--wp-usage-blur) * 1.05));
+    --surface-alpha: .94;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .settings-nav, .settings-content, .settings-titlebar {
+      transition: background-color 160ms ease-out;
+    }
+  }
+}
+:root.dark.proma-wallpaper-active[data-wallpaper-surface] .settings-shell {
+  --muted-foreground: 210 20% 83%;
+  .settings-titlebar { background-color: hsl(var(--background) / var(--wp-title-alpha)); }
+  .settings-nav { backdrop-filter: blur(calc(var(--wp-side-blur) * 1.05)); }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  :root.proma-wallpaper-active[data-wallpaper-surface] .settings-shell {
+    --surface-alpha: 1;
+    background: hsl(var(--content-area));
+    .settings-content, .settings-titlebar, .settings-nav, .settings-content .settings-card {
+      background: hsl(var(--card));
+      backdrop-filter: none;
+    }
+  }
+}
+.proma-wallpaper-active:not(.dark) .appearance-settings {
+  .wallpaper-sliders button, .wallpaper-options svg { color: hsl(var(--accent-foreground)); }
+  .wallpaper-sliders [role=slider] {
+    background: white;
+    box-shadow: 0 1px 3px hsl(var(--foreground) / .17);
+  }
+}
+
+/* 缩略图直接复用当前文件和各栏的 CSS 变量，不创建额外图片或画布。 */
+.wallpaper-settings { container-type: inline-size; }
+.wallpaper-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+
+  > button {
+    padding: 5px;
+    border: 1px solid hsl(var(--border));
+    border-radius: 11px;
+    background-color: hsl(var(--card) / .91);
+    &:hover { border-color: hsl(var(--primary) / .68); }
+    &[aria-pressed=true] { outline: 2px solid hsl(var(--primary)); outline-offset: 1px; }
+    &:focus-visible { outline: 2px solid hsl(var(--foreground)); outline-offset: 3px; }
+  }
+  .sample-caption {
+    display: flex;
+    padding: 7px 7px 3px;
+    align-items: center;
+    gap: 7px;
+    font-size: 13px;
+    font-weight: 550;
+    > span { font-size: 12px; color: hsl(var(--muted-foreground)); font-weight: 400; }
+  }
+}
+.wallpaper-sample {
+  --sample-fill: var(--content-area);
+  --sample-ink: hsl(var(--foreground) / .45);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  height: clamp(56px, 13cqi, 104px);
+  grid-template-columns: 25% 61% 14%;
+  border-radius: 6px;
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -4px;
+    background: var(--wallpaper-image) center / cover;
+    filter: blur(calc(var(--wallpaper-blur) * .22)) brightness(var(--wallpaper-brightness));
+  }
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 8%;
+    background: hsl(var(--sidebar-surface) / var(--surface-alpha-master));
+  }
+  .sample-sidebar {
+    background: hsl(var(--wp-side-hsl, var(--sidebar-surface)) / var(--wp-side-alpha));
+    backdrop-filter: blur(calc(var(--wp-side-blur) * .32));
+    position: relative;
+    &::before, &::after {
+      content: "";
+      position: absolute;
+      left: 14%;
+      right: 14%;
+      top: 13%;
+      height: 10%;
+      border-radius: 3px;
+      background: hsl(var(--primary));
+    }
+    &::after {
+      top: 36%;
+      height: 2px;
+      right: 26%;
+      background: var(--sample-ink);
+      box-shadow: 0 8px var(--sample-ink), 0 16px var(--sample-ink);
+    }
+  }
+  .sample-chat {
+    position: relative;
+    background: hsl(var(--sample-fill) / var(--wp-page));
+    > span {
+      display: block;
+      position: absolute;
+      inset: 59% 8% 10%;
+      border-radius: 5px;
+      border: 1px solid hsl(var(--card) / .8);
+      background: hsl(var(--wp-input-hsl, var(--input-surface)) / var(--wp-edit-alpha));
+      backdrop-filter: blur(calc(var(--wp-edit-blur) * .32));
+      box-shadow: 0 1px 3px #15283b1c;
+      &::after {
+        content: "";
+        position: absolute;
+        width: 7px;
+        height: 7px;
+        border-radius: 100%;
+        right: 5px;
+        bottom: 4px;
+        background: hsl(var(--primary));
+      }
+    }
+  }
+  .sample-right { background: hsl(var(--sample-fill) / var(--surface-alpha-right, var(--surface-alpha-master))); }
+}
+.wallpaper-sliders {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 28px;
+  > div:first-child { grid-column: 1 / -1; }
+}
+@container (width < 540px) {
+  .wallpaper-options { gap: 8px; }
+  .wallpaper-options .sample-caption { padding-inline: 3px; }
+  .wallpaper-options .sample-caption > span { display: none; }
+  .wallpaper-sliders { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wallpaper-options > button { transition: background-color 140ms, border-color 140ms; }
+}
+@media (forced-colors: active) {
+  .wallpaper-options > button[aria-pressed=true] { outline-color: Highlight; }
+}

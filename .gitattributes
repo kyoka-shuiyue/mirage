@@ -1,0 +1,14 @@
+# 本机交接、操作权限和临时评估数据不随源码归档分发。
+/AGENTS.md export-ignore
+/docs/mirage-local.md export-ignore
+/docs/proactive-scheduler-monitor-design.md export-ignore
+/docs/assets/screenshots export-ignore
+/docs/assets/screenshots/** export-ignore
+/work export-ignore
+/work/** export-ignore
+/.cursor export-ignore
+/.cursor/** export-ignore
+/gate.json export-ignore
+
+# Linux 和 macOS 的脚本在 Windows 导出后仍需使用 LF。
+*.sh text eol=lf
