@@ -1,0 +1,977 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="application-version" content="1.0.1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>霁峰冰川 · 三维航测</title>
+<style>*{box-sizing:border-box}
+body,main,#scene{margin:0;width:100%;height:100%;overflow:hidden;display:block}
+html{height:100%;background:#112133;color:#fff;font:14px "Segoe UI","Microsoft YaHei",sans-serif}
+[hidden]{display:none!important}
+:root{--edge:clamp(30px,4vw,96px);--warm:#ffd193;--number:"Bahnschrift","Segoe UI",Arial,sans-serif}
+body{user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent;color:#fff}
+#scene{cursor:grab;touch-action:none}
+#scene:active{cursor:grabbing}
+html.clean #scene{cursor:default}
+html.clean #interface{visibility:hidden}
+#loading .mount{margin-bottom:11px;color:#ffcf8f}
+#loading,#error{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;width:min(80%,380px);line-height:1.85}
+#loading{font-size:13px;letter-spacing:.12em}
+#interface,.veil,#overlay,#map,#landmarks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#interface{text-shadow:0 1px 12px #06101d70}
+.veil{background:linear-gradient(180deg,#0514266e,transparent 20%,transparent 59%,#0717291f 66%,#08182c96 80%,#061221e8)}
+button,input{pointer-events:auto;cursor:pointer;touch-action:manipulation}
+button{display:inline-flex;justify-content:center;align-items:center;appearance:none;border:none;color:inherit;font:inherit;line-height:1;background:none;padding:0;text-shadow:inherit;outline-offset:3px;white-space:nowrap}
+button:focus-visible,input:focus-visible{outline:2px solid var(--warm);outline-offset:3px}
+button:active{transform:scale(.965)}
+button svg,.mount{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.58;stroke-linecap:round;stroke-linejoin:round}
+header,.brand,nav,.tabs,.tools,.simulation,.readings,.telemetry,.stage,.label,.digits,.transport,.interval{display:flex;align-items:center}
+header,.foot{position:absolute;left:var(--edge);right:var(--edge)}
+header{top:clamp(22px,4.7vh,64px);justify-content:space-between}
+.brand{gap:14px}
+.mount{width:46px;height:41px;stroke-width:1.73;filter:drop-shadow(0 1px 4px #11284947)}
+.name{font-size:21px;font-weight:600;line-height:1.15;letter-spacing:.103em}
+.latin{margin-top:5px;font:9px/1 var(--number);letter-spacing:.202em}
+.simulation{gap:8px;font-size:12px;letter-spacing:.08em;border-left:1px solid #ffffff50;padding-left:23px;margin-left:8px;line-height:20px;color:#f2f5f8}
+.simulation i{height:6px;width:6px;border-radius:50%;background:var(--warm)}
+nav{gap:18px;font-size:14px;letter-spacing:.04em}
+.tabs{gap:24px}
+.tabs button,.tools button{min-height:40px;min-width:36px;padding:0 5px;font-weight:500;letter-spacing:.06em;position:relative;gap:8px}
+.tabs button[aria-pressed=false]{color:#f9fbffd4}
+.tabs button[aria-pressed=true]:after{content:"";position:absolute;bottom:0;left:6px;right:7px;height:2px;background:var(--warm)}
+.tools{gap:16px;padding-left:19px;position:relative}
+.tools:before{content:"";width:1px;height:18px;background:#ffffff5c;position:absolute;left:0}
+.tools button[aria-pressed=true],.tools button:hover,.tabs button:hover,.reset:hover{color:var(--warm)}
+#hide svg{width:22px;height:22px}
+.interval{position:absolute;top:calc(clamp(22px,4.7vh,64px) + 47px);right:calc(var(--edge) + 58px);font:12px var(--number);color:#fff6e6;letter-spacing:.03em;gap:8px}
+.interval i,.stage i{width:23px;height:1px;background:var(--warm)}
+.foot{bottom:clamp(21px,4.8vh,63px)}
+.readings{align-items:end;justify-content:space-between;margin-bottom:clamp(17px,3.3vh,48px);gap:17px}
+h1{font-family:"Microsoft YaHei Light","DengXian","PingFang SC","Microsoft YaHei",sans-serif;font-size:clamp(37px,3.68vw,69px);line-height:1.15;font-weight:400;letter-spacing:.123em;margin:0 0 0 -.04em}
+.stage{margin-bottom:11px;gap:10px;font-size:13px;letter-spacing:.11em}
+.stage i{width:29px}
+#number{color:var(--warm);font:500 14px var(--number);letter-spacing:.07em;transform:translateY(1px)}
+.telemetry{gap:clamp(34px,4vw,86px);margin-bottom:1px}
+.metric{display:flex;flex-direction:column;gap:9px}
+.label{gap:7px;font-size:13px;letter-spacing:.06em;color:#e7eef6}
+.key{display:inline-block;flex:none;width:14px;height:1px;background:#bed5e9}
+.key.alt{background:var(--warm);height:2px}
+.digits{line-height:1;gap:7px;align-items:baseline;font-family:var(--number);font-variant-numeric:tabular-nums}
+.digits output{font-size:clamp(27px,2.4vw,43px);font-weight:350;letter-spacing:-.015em}
+.digits span{font-size:16px;color:#d7e2ef;font-weight:350}
+.transport{gap:clamp(21px,2.27vw,43px)}
+#play,#reset{border-radius:50%;width:49px;height:49px;flex:0 0 auto;margin-top:-18px}
+#play{background:#f2f6fb;color:#0f1d2b}
+#play:hover{background:var(--warm)}
+#play svg{width:25px;height:25px;stroke:none;fill:currentColor}
+#play:not(.playing) .pause,#play.playing .go{display:none}
+#reset{width:39px;height:39px;border:1px solid #ffffff6b}
+#reset:hover{background:#ffffff1c;border-color:#fff}
+.profile{min-width:0;flex:1}
+#trace{position:relative;height:clamp(58px,8.2vh,114px)}
+#chart{display:block;width:100%;height:100%;overflow:visible}
+#chart path,#map path{fill:none;stroke-linejoin:round;stroke-linecap:round}
+#chart #area{fill:url(#snowField)}
+#chart #activeArea{fill:url(#sunlit)}
+#grid{stroke:#dbe7f233;stroke-width:.8;stroke-dasharray:2 5}
+#scale{stroke:#dbe7f27a;stroke-width:.8}
+#profileSnow{stroke:#c5def0bf;stroke-width:1.05}
+#profileAir{stroke:#fcefdae6;stroke-width:1.18;stroke-dasharray:3 4}
+#profileLit,#guide{stroke:var(--warm);stroke-width:1.74}
+#guide{stroke-width:1.1}
+#dotSnow,#dotAir{fill:var(--warm);stroke:#332514;stroke-width:.8}
+#dotSnow{fill:#f6f6ef}
+#progress{appearance:none;opacity:0;position:absolute;inset:-8px 0;width:calc(100% + 18px);height:calc(100% + 16px);margin:0 -9px;background:transparent;touch-action:none;cursor:ew-resize}
+#progress::-webkit-slider-thumb{appearance:none;background:#fff;width:18px;height:40px}
+#progress::-moz-range-thumb{background:#fff;border:none;width:18px;height:40px}
+#trace:focus-within:has(:focus-visible){outline:1px solid #ffd69a;outline-offset:4px}
+#points{position:relative;height:25px;margin-top:5px}
+#points button{position:absolute;top:0;height:30px;transform:translateX(-50%);color:#e5edf6;gap:8px;letter-spacing:.04em;font-size:12px}
+#points button:first-child{transform:none}
+#points button:last-child{transform:translateX(-100%)}
+#points button[aria-current=true],#points button:hover{color:var(--warm)}
+#points b{font:12px var(--number);font-weight:400;color:inherit;opacity:.90}
+#map{overflow:visible}
+#map #lineShadow{stroke:#0f233cea;stroke-width:5.2}
+#map #line{stroke:#eff5f9;stroke-width:2.1;stroke-dasharray:5 5}
+#map #lineActive{stroke:#ffca73;stroke-width:3.1}
+#map #drop{stroke:#fff0d5;stroke-width:1;stroke-dasharray:3 3}
+#map circle{stroke:#253135;stroke-width:1.4;fill:#ffcb76}
+#map #airHalo{stroke:#fff2dc;stroke-width:1.4;fill:#ffbb4b42}
+#map #ground{fill:#fff}
+.mark{position:absolute;transform:translate(-50%,-50%);width:33px;height:33px;border-radius:50%;background:#102136bd;border:1px solid #ffffff9c;font:13px var(--number);box-shadow:0 2px 5px #0003}
+.mark:hover,.mark[aria-current=true]{color:#192737;background:var(--warm);border-color:#fff1dd}
+.mark:active{transform:translate(-50%,-50%) scale(.96)}
+@media(max-width:860px){
+  :root{--edge:26px}
+  .brand{gap:11px}.name{font-size:19px}.latin{font-size:8px}.mount{width:38px}
+  .tabs{gap:15px}nav{gap:13px}.tools{gap:12px;padding-left:15px}
+  .telemetry{gap:26px}.label{font-size:12px}.digits output{font-size:25px}.digits span{font-size:14px}
+  h1{font-size:34px}.stage{margin-bottom:7px}
+  .simulation{margin-left:3px;padding-left:16px}
+  .transport{gap:19px}#play{width:43px;height:43px}#reset{width:36px;height:36px}
+  #points button{gap:5px}
+}
+@media(max-width:700px){
+  :root{--edge:22px}
+  .simulation{position:absolute;margin:0;padding:0;top:44px;left:2px;border:none;font-size:11px;gap:6px}
+  .simulation i{height:5px;width:5px}
+  .tools span{display:none}.tools{gap:3px}
+  .interval{right:var(--edge);font-size:11px}
+  #points b{display:none}
+  .label{font-size:11px}.digits output{font-size:22px}.digits{gap:5px}
+  .telemetry{gap:21px}.metric{gap:7px}
+  .brand{gap:9px}.mount{width:35px}.name{font-size:17px}.latin{font-size:7px}
+  .tabs{gap:13px}nav{gap:13px;font-size:13px}
+  .key{width:10px}.label{gap:5px}
+  .stage{font-size:12px;gap:8px}.stage i{width:23px}h1{font-size:31px}
+}
+@media(max-width:530px){
+  :root{--edge:20px}
+  header{top:max(21px,env(safe-area-inset-top))}
+  .foot{bottom:max(24px,env(safe-area-inset-bottom))}
+  .readings{flex-direction:column;align-items:start;gap:23px;margin-bottom:18px}
+  .telemetry{width:100%;justify-content:space-between;padding-right:8px}
+  .digits output{font-size:25px}.label{font-size:12px}
+  .title{display:flex;flex-direction:column}
+  .stage{font-size:12px;margin-bottom:9px}
+  h1{font-size:36px}
+  .transport{gap:15px}
+  #trace{height:60px}
+  #play{width:38px;height:38px}#play svg{width:21px;height:21px}
+  #reset{width:31px;height:31px}#reset svg{width:18px;height:18px}
+  #points{margin-top:3px}#points button{font-size:11px}
+  #points button span{letter-spacing:0}
+  .tabs{gap:7px}nav{gap:8px}.tools{padding-left:8px}
+  .veil{background:linear-gradient(#06182c69,transparent 21%,transparent 49%,#07172841 59%,#061526b0 77%,#051120eb)}
+  .interval{top:68px}
+  .mark{width:28px;height:28px;font-size:12px}
+}
+@media(max-width:355px){
+  :root{--edge:15px}
+  .mount{width:28px}.name{font-size:15px}.latin{font-size:6.5px}
+  .tabs{gap:3px}.tools{padding-left:2px;gap:0}.tools:before{display:none}
+  .tabs button,.tools button{min-width:32px;padding:0 2px}.tools button svg{width:19px}
+  #play{width:36px;height:36px}.transport{gap:12px}
+  .digits output{font-size:21px}
+}
+@media(max-height:630px){
+  header{top:14px}.foot{bottom:17px}.readings{margin-bottom:10px;gap:12px}
+  .interval{top:56px}
+  h1{font-size:29px}.stage{margin-bottom:3px}
+  #trace{height:48px}#points{height:22px}
+  .veil{background:linear-gradient(#06182c6e,transparent 25%,transparent 45%,#07172845 55%,#061526a1 75%,#051120eb)}
+}
+@media(max-height:440px){
+  header{top:8px}.foot{bottom:12px}.readings{flex-direction:row;align-items:end}
+  #trace{height:36px}.simulation,.interval,.latin,.stage{display:none}
+  h1{font-size:24px}.telemetry{width:auto;gap:15px}.digits output{font-size:19px}
+  .metric{gap:4px}.label{font-size:10px}.digits span{font-size:11px}
+  #play{height:35px;width:35px}#reset{height:30px;width:30px}
+  #points button{height:22px}
+}
+</style>
+</head>
+<body>
+<main>
+  <canvas id="scene" role="img" aria-label="霁峰冰川模拟三维地貌"></canvas>
+  <div id="interface" hidden>
+    <div class="veil"></div>
+    <header>
+      <div class="brand">
+        <svg class="mount" viewBox="0 0 48 42" aria-hidden="true">
+          <path d="M1 35 18 8l5 8 7-12 17 31H1ZM9 35l9-14 4 7 8-14 11 21M17 35l1-2 1 2m6 0 5-9 5 9M3 39h42"/>
+        </svg>
+        <div><div class="name">冰川航测</div><div class="latin">GLACIER SURVEY</div></div>
+        <span class="simulation"><i></i>模拟地形</span>
+      </div>
+      <nav aria-label="取景与图层">
+        <div class="tabs">
+          <button data-view="0" aria-pressed="true" title="沿航线飞行（1）">航拍</button>
+          <button data-view="1" aria-pressed="false" title="查看航线全貌（2）">航线</button>
+        </div>
+        <div class="tools">
+          <button id="contours" aria-label="等高线" aria-pressed="false" title="每 100 米绘制等高线，每 500 米加粗（C）">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4c4.4-3.5 14-2.3 14 3.8 0 4.6-2.8 4.6-2.8 8.8 0 4.3-5.9 6.4-10.2 4C1.5 17 1 8.9 7 4Z M8.8 6.8c3.6-3.4 11.4-1.3 8.1 3.6-1.5 2.1-1.8 3.1-2 5.3-.4 4.9-7.2 2.8-8.5-1.4-.9-3-.2-5.6 2.4-7.5Z M10.2 9.4c1.4-1.9 4.5-.3 3.2 1.5l-1.3 2.8c-1.5 2.9-4.2-1.1-1.9-4.3Z"/></svg>
+            <span>等高线</span>
+          </button>
+          <button id="hide" title="隐藏界面，点击画面或按 Esc 恢复（H）" aria-label="隐藏界面">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
+          </button>
+        </div>
+      </nav>
+    </header>
+    <div id="overlay" hidden>
+      <svg id="map" preserveAspectRatio="none" aria-hidden="true">
+        <path id="lineShadow"/><path id="line"/><path id="lineActive"/>
+        <path id="drop"/><circle id="ground" r="3"/>
+        <circle id="airHalo" r="10"/><circle id="air" r="5"/>
+      </svg>
+      <div id="landmarks"></div>
+    </div>
+    <div class="interval" hidden><i></i>等高距 100 m</div>
+    <section class="foot" aria-label="航线与高程">
+      <div class="readings">
+        <div class="title">
+          <div class="stage"><i></i><span id="number">01</span> <span id="section">西岭</span></div>
+          <h1>霁峰冰川</h1>
+        </div>
+        <div class="telemetry">
+          <div class="metric"><div class="label">航程</div><div class="digits"><output id="distance">0.00</output><span>km</span></div></div>
+          <div class="metric"><div class="label"><i class="key alt"></i>飞行海拔</div><div class="digits"><output id="altitude">0</output><span>m</span></div></div>
+          <div class="metric"><div class="label"><i class="key"></i>地表高程</div><div class="digits"><output id="elevation">0</output><span>m</span></div></div>
+        </div>
+      </div>
+      <div class="transport">
+        <button id="play" aria-label="播放航线" title="播放航线（空格）">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="go" d="M8 4.8a1 1 0 0 0-1.5.9v12.6a1 1 0 0 0 1.5.9l10.2-6.3a1 1 0 0 0 0-1.8Z"/><path class="pause" d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+        </button>
+        <div class="profile">
+          <div id="trace">
+            <svg id="chart" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="snowField" x2="0" y2="1">
+                  <stop stop-color="#e0f3ff" stop-opacity=".34"/>
+                  <stop offset="1" stop-color="#b2d8ff" stop-opacity=".018"/>
+                </linearGradient>
+                <linearGradient id="sunlit" x2="0" y2="1">
+                  <stop stop-color="#ffcf85" stop-opacity=".31"/>
+                  <stop offset="1" stop-color="#ffb270" stop-opacity=".06"/>
+                </linearGradient>
+                <clipPath id="travelled"><rect id="fillSection"/></clipPath>
+              </defs>
+              <path id="grid"/><path id="area" fill="url(#snowField)"/>
+              <path id="activeArea" clip-path="url(#travelled)"/>
+              <path id="profileSnow"/><path id="profileAir"/>
+              <path id="profileLit" clip-path="url(#travelled)"/>
+              <path id="scale"/><path id="guide"/>
+              <circle id="dotSnow" r="3"/><circle id="dotAir" r="4.2"/>
+            </svg>
+            <input id="progress" type="range" min="0" max="10000" step="1" aria-label="沿航线查看高程剖面">
+          </div>
+          <div id="points" aria-label="选择航段"></div>
+        </div>
+        <button id="reset" title="重置航线和取景（R）" aria-label="重置航线和取景">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8.5 8.5 0 1 1 .6 7M4 4v5h5"/></svg>
+        </button>
+      </div>
+    </section>
+  </div>
+  <div id="loading" role="status">
+    <svg viewBox="0 0 48 42" class="mount" aria-hidden="true"><path d="M1 35 18 8l5 8 7-12 17 31H1ZM9 35l9-14 4 7 8-14 11 21M17 35l1-2 1 2m6 0 5-9 5 9M3 39h42"/></svg>
+    <div>正在生成模拟地形…</div>
+  </div>
+  <div role="alert" id="error" hidden>无法绘制冰川。请启用图形加速并使用支持 WebGL 2 的浏览器重新打开页面。</div>
+</main>
+<script>const GLSL={"base":"#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\nuniform sampler2D field;\nuniform sampler2D horizon;\nuniform sampler2D detail;\nuniform float texel;\nuniform float phase;\nuniform vec3 eye;\nuniform vec3 front;\nuniform vec3 rightAxis;\nuniform vec3 vertical;\nuniform vec2 lens;\nuniform vec2 viewport;\nuniform float detailLevel;\nuniform float survey;\nuniform float plan;\nconst float SIZE=32.;\nconst vec2 ORIGIN=vec2(16.,10.5);\nconst float rise=.348;\nconst vec3 SUN=vec3(-.9011,.3136,.30038);\nconst mat2 ROT=mat2(.8,.6,-.6,.8);\nvec2 fromUV(vec2 v){return v*SIZE-ORIGIN;}\nvec2 toUV(vec2 p){\n  vec2 q=(p+ORIGIN)/SIZE;\n  return plan>.5?1.-abs(mod(q,2.)-1.):q;\n}\nvec2 packH(float h){\n  float n=clamp(h*.125,0.,.99998)*255.;\n  return vec2(floor(n)/255.,fract(n));\n}\nfloat unpackH(vec2 v){return dot(v,vec2(8.,8./255.));}\nfloat height(vec2 v){return unpackH(textureLod(field,v,0.).rg);}\nfloat levelH(vec2 v,float level){return unpackH(textureLod(field,v,level).rg);}\nfloat shadowH(vec2 v){return unpackH(textureLod(horizon,v,0.).rg);}\nfloat hash(vec2 p){\n  vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));\n  q+=dot(q,q.yzx+33.33);\n  return fract((q.x+q.y)*q.z);\n}\nfloat noise(vec2 p){\n  vec2 i=floor(p), u=fract(p);\n  u=u*u*(3.-2.*u);\n  return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y)*2.-1.;\n}\nfloat fb(vec2 p){\n  float h=.56*noise(p);p=ROT*p*2.05+2.4;\n  h+=.28*noise(p);p=ROT*p*2.13+2.4;\n  h+=.14*noise(p);p=ROT*p*2.03+2.4;\n  return h+.07*noise(p);\n}\nfloat ridge(vec2 p){\n  float h=1.-abs(noise(p));\n  return h*h;\n}\n","relief":"// 以 km 为单位的合成高程。向前为 +z，横轴为 x。峰体与刃脊相交后再切入冰蚀槽。\nfloat crest(vec2 p, vec3 a, vec3 b, float flank){\n  vec2 ab=b.xy-a.xy;\n  float t=clamp(dot(p-a.xy,ab)/dot(ab,ab),0.,1.);\n  vec2 d=p-a.xy-ab*t;\n  return mix(a.z,b.z,t)-flank*sqrt(dot(d,d)+.00008);\n}\nfloat spine(vec2 p){\n  vec3 A=vec3(1.18,8.75,5.57), B=vec3(-.72,9.95,4.14), C=vec3(3.76,9.95,4.68);\n  float h=crest(p,A,B,1.18);\n  h=max(h,crest(p,A,vec3(2.32,7.09,4.43),1.52));\n  h=max(h,crest(p,A,C,1.09));\n  h=max(h,crest(p,A,vec3(-.65,6.62,3.34),1.08));\n  h=max(h,crest(p,vec3(2.32,7.09,4.43),vec3(1.06,5.84,3.39),1.22));\n  h=max(h,crest(p,C,vec3(4.62,6.56,4.15),1.12));\n  h=max(h,crest(p,vec3(4.09,8.42,4.26),vec3(2.82,5.18,3.27),1.16));\n  h=max(h,crest(p,vec3(-1.3,12.94,4.18),B,.93));\n  h=max(h,crest(p,vec3(-3.95,8.05,4.32),B,1.18));\n  h=max(h,crest(p,vec3(-3.95,8.05,4.32),vec3(-1.36,6.08,3.34),1.39));\n  h=max(h,crest(p,vec3(-3.95,8.05,4.32),vec3(-5.42,4.8,3.77),1.11));\n  h=max(h,crest(p,vec3(-3.46,5.50,3.62),vec3(-2.23,4.25,2.71),1.16));\n  h=max(h,crest(p,vec3(5.04,4.64,4.22),vec3(2.5,3.71,3.25),1.21));\n  h=max(h,crest(p,vec3(3.32,3.81,3.50),vec3(1.82,1.68,2.76),1.27));\n  h=max(h,crest(p,vec3(5.04,4.64,4.22),vec3(3.11,.74,3.48),1.08));\n  h=max(h,crest(p,vec3(-4.69,3.46,3.49),vec3(-2.35,2.93,3.06),1.15));\n  h=max(h,crest(p,vec3(-2.35,2.93,3.06),vec3(-1.68,.15,2.58),1.30));\n  h=max(h,crest(p,vec3(-4.69,3.46,3.49),vec3(-2.51,-.54,3.65),1.08));\n  return h;\n}\nfloat shape(vec2 p){\n  float base=2.42+.68*fb(p*.26+19.5)+.52*ridge(p*.5);\n  base+=smoothstep(4.,9.,abs(p.x)+max(0.,p.y-10.))*(.62+.82*ridge(p*.56));\n  return max(base,spine(p));\n}\nvoid main(){\n  vec2 p=fromUV(uv);\n  vec2 warp=.28*vec2(fb(p*.69+3.2),fb(p*.71+21.39))+.085*vec2(fb(p*2.17-6.9),fb(p*2.48+14.6));\n  vec2 q=p+warp;\n  float h=shape(q);\n  h-=.51*smoothstep(.92,4.22,-p.x)*smoothstep(3.2,7.7,p.y);\n  h+=.32*smoothstep(3.,3.85,-p.x)*smoothstep(6.2,8.,p.y);\n  float bank=(.7+.25*sin(.86*p.y)) * sin(p.y*.91+.29)-.14-.55*smoothstep(3.,6.2,p.y);\n  float x=p.x-bank;\n  float z=p.y;\n  float floorH=1.88+.106*z+.103*fb(p*.59-31.)+.55*smoothstep(3.75,6.3,z);\n  float d=abs(x+warp.x*.35);\n  float width=.49+.095*sin(2.33*z-.6)+.10*noise(p*1.4);\n  float gutter=abs(x+warp.x*.77)+1.14*max(0.,z-5.8);\n  float floorCut=floorH-.06+max(0.,gutter-width*.96)*1.19;\n  h=min(h,floorCut);\n  float rug=clamp((h-floorH+.12)*3.,.12,1.);\n  float r1=ridge(q*.99+21.4),r2=ridge(q*2.12+39.3),r3=ridge(q*4.68);\n  h+=(.211*(r1-.36)+.096*(r2-.4)+.054*(r3-.4)+.174*fb(q*.75-12.3))*mix(.42,1.,rug);\n  float slopeSnow=floorH+.34*max(0.,d-width)+.59*max(.0,z-6.48)+.17*fb(p*1.8);\n  h=mix(h,max(h,slopeSnow),1.-smoothstep(1.42,2.84,d+max(0.,z-6.2)));\n  float shrink=1.-smoothstep(5.2,6.97,z);\n  float trough=floorH+.032*(1.-(d*d)/(.64+.17*sin(2.1*z)))+.026*fb(p*2.8-41.);\n  trough+=.011*ridge(vec2(x*17.,z*1.7)+warp*.92);\n  float glacier=shrink*(1.-smoothstep(width*.71,width+.24,d))*(1.-smoothstep(trough-.11,trough+.13,h));\n  h=mix(h,max(h,trough),smoothstep(0.,.53,glacier));\n  h=mix(h,trough,.89*glacier);\n  h=max(h,.56);\n  frag=vec4(packH(h),glacier,clamp(rug,0.,1.));\n}\n","erode":"// 在低频坡面上梳理下坡方向的支沟。每次用前一级高程重求坡向，再细分雪槽和岩棱。\nfloat striations(vec2 p,vec2 direction){\n  vec2 i=floor(p), f=fract(p);\n  float sum=0., weight=.0;\n  for(int y=-1;y<=1;y++){\n    for(int x=-1;x<=1;x++){\n      vec2 k=vec2(x,y);\n      vec2 d=f-k-.19-.62*vec2(hash(i+k),hash(i+k+93.7));\n      float w=max(0.,exp(-2.8*dot(d,d))-.016);\n      float wave=dot(d,direction)*8.5+hash(i+k-325.7)*6.283;\n      sum+=w*cos(wave); weight+=w;\n    }\n  }\n  return sum/(weight+.13);\n}\nvoid main(){\n  vec4 data=texture(field,uv);\n  float h=unpackH(data.rg);\n  vec2 d=vec2(max(texel,phase*.19/SIZE),0.);\n  vec2 grad=vec2(height(uv+d.xy)-height(uv-d.xy),height(uv+d.yx)-height(uv-d.yx))/(2.*d.x*SIZE);\n  vec2 p=fromUV(uv);\n  float g=length(grad);\n  vec2 dir=vec2(-grad.y,grad.x)/max(.01,g);\n  float e=striations((p+.06*phase*noise(p*3.4/phase))/phase,dir);\n  float b=clamp(.36+g*.64,0.,1.)*(1.-.96*data.b);\n  float high=clamp((h-3.8)*.73,.0,.6);\n  h+=phase*(.144*e+.061*noise(p*2.1/phase))*b*(1.-high*.59);\n  frag=vec4(packH(h),data.ba);\n}\n","sun":"// 计算沿阳光方向的最高遮挡面。步长倍增，相同资料同时用于接收面和沿观察射线的散射。\nvoid main(){\n  vec4 a=textureLod(field,uv,0.);\n  vec2 q=uv+vec2(-3.,1.)*phase*texel;\n  vec4 b=textureLod(field,q,0.);\n  float ht=unpackH(b.rg)-3.*phase*texel*SIZE*rise;\n  float farBlock=3.*phase*texel*SIZE+((phase>1.01)?b.b*22.:0.);\n  float localBlock=(phase>1.01)?a.b*22.:0.;\n  if(q.x<.0||q.y>1.||ht<unpackH(a.rg)){frag=vec4(a.rg,localBlock/22.,1.);}\n  else frag=vec4(packH(ht),farBlock/22.,1.);\n}\n","bake":"void main(){\n  vec4 base=textureLod(field,uv,0.);\n  float h=unpackH(base.rg);\n  vec2 u=vec2(texel,0.);\n  vec2 grad=vec2(height(uv+u.xy)-height(uv-u.xy),height(uv+u.yx)-height(uv-u.yx))/(2.*texel*SIZE);\n  float occ=0., relief=0.;\n  for(int i=1;i<=7;i++){\n    float d=float(i);\n    float diff=(h-levelH(uv,d))/(exp2(d)*texel*SIZE);\n    occ+=clamp(diff,-.34,.32)*(.95-.049*d);\n    relief+=clamp(diff,-.31,.31)*max(0.,1.-d*.23);\n  }\n  vec3 n=normalize(vec3(-grad.x,1.,-grad.y));\n  frag=vec4(n.xz*.5+.5,.55+.36*occ,.5+.65*relief);\n}\n","sky":"// 用同一太阳方向处理暖色气溶胶、冷色天顶与高空卷云。\nvec3 skyColor(vec3 ray) {\n  float facing=clamp(dot(ray,SUN),0.,1.);\n  float east=pow(clamp(.35-.87*ray.x+.19*ray.z,0.,1.),2.);\n  float h=max(ray.y+.025,0.);\n  vec3 low=mix(vec3(.966,.842,.77),vec3(1.24,.873,.54),east);\n  vec3 high=mix(vec3(.049,.221,.395),vec3(.247,.417,.542),east);\n  vec3 col=mix(high,low,exp(-4.8*h));\n  col+=vec3(.50,.286,.119)*pow(east,3.)*exp(-1.35*h)+vec3(.99,.83,.55)*pow(facing,50.);\n  vec2 p=ray.xz/max(.024,ray.y+.053);\n  p=ROT*p*1.3;\n  p.y*=2.8;\n  float clouds=fb(p+vec2(0.,1.58*fb(p*.77))-.5)*.5+.5;\n  clouds+=.119*fb(ROT*p*3.46+39.2)+.056*fb(p*15.72)+.039*fb(p*45.3);\n  clouds=smoothstep(.42,.97,clouds)*smoothstep(.0,.19,h);\n  col=mix(col,vec3(.99,.88,.83),clouds*.31);\n  return col;\n}\nfloat grain(vec2 p){return (fract(52.982*fract(dot(p,vec2(.06711056,.00583715))))-.5)/124.;}\nvec3 lensFinish(vec3 col) {\n  vec2 uvn=gl_FragCoord.xy/viewport-.5;\n  col=max(vec3(0.),(col-.24)*1.06+.228);\n  col*=1.057-.425*dot(uvn,uvn);\n  col=min(col,vec3(.83))+.177*(1.-exp(-max(col-.83,vec3(.0))*5.7));\n  return col+grain(gl_FragCoord.xy);\n}\n","air":"void main(){\n  vec2 xy=(uv*2.-1.)*lens;\n  vec3 ray=normalize(front+rightAxis*xy.x+vertical*xy.y);\n  vec3 col=skyColor(ray);\n  frag=vec4(lensFinish(col),1.);\n}\n","surface":"in vec3 world;\nout vec4 frag;\nvec3 alpine(vec3 ray,float distance){\n  vec2 coord=toUV(world.xz);\n  vec4 face=texture(detail,coord);\n  vec2 n2=(face.rg-.5)*2.;\n  vec3 n=normalize(vec3(n2.x,sqrt(max(.003,1.-dot(n2,n2))),n2.y));\n  float ice=textureLod(field,coord,0.).b;\n  vec4 casts=textureLod(horizon,coord,0.);\n  float diff=unpackH(casts.rg)-height(coord);\n  float light=1.-smoothstep(.001,.004+casts.b*.12,diff);\n  vec2 rockUV=vec2(world.x-.78*world.z+.16*world.y,world.y-.31*world.x-.17*world.z);\n  float breakUp=fb(rockUV*6.34+201.3)*.57+fb(world.xz*12.46)*.43;\n  rockUV.y+=breakUp*.013;\n  rockUV.x+=breakUp*.006;\n  float octave=fb(rockUV*24.+37.);\n  float mineral=fb(rockUV*106.+octave*.63);\n  float snowStreak=fb((world.xz+world.y*.042)*29.+mineral*.05);\n  float grit=noise(rockUV*356.);\n  float spread=clamp(.68+(world.y-2.9)*.32,.1,1.);\n  float drift=smoothstep(.08,.88,-n.x*.68+n.z*.23+fb(world.xz*2.1)*.43);\n  float slope=n.y+-(face.a-.5)*.58+(snowStreak*.099+mineral*.115+octave*.15+grit*.056)+drift*.13;\n  float snow=smoothstep(.79-spread*.359,.887-spread*.358,slope);\n  snow=max(snow,smoothstep(.05,.51,ice));\n  float strat=sin((rockUV.y+octave*.014+mineral*.008)*439.)*.237+.67*mineral+.36*octave+.43*breakUp;\n  vec3 rough=vec3(mineral+.42*grit,octave*.48,snowStreak+strat*.48);\n  vec3 rN=normalize(n+rough*mix(.43,.095,snow));\n  float direct=clamp(dot(rN,SUN)+.037,0.,1.);\n  float ao=clamp(.88+(face.b-.54)*.94+(face.a-.5)*.44,.26,1.05);\n  float bounce=.5+.5*rN.y;\n  vec3 stone=vec3(.263,.268,.292)*(.81+.47*strat+octave*.46+grit*.238);\n  vec3 powder=vec3(.978,.989,1.)*(.985+.036*snowStreak+.039*mineral+.017*grit);\n  powder=mix(powder,vec3(.693,.865,.93),ice*(.63+snowStreak*.6));\n  vec3 surface=mix(stone,powder,snow);\n  vec3 ambient=mix(vec3(.046,.127,.225),vec3(.292,.471,.691),bounce*bounce);\n  ambient+=vec3(.168,.172,.175)*max(0.,rN.x*-.54+rN.z*.2)*.59;\n  vec3 sky=surface*ambient*ao;\n  vec3 sun=vec3(1.235,.806,.491)*pow(direct,.57)*light*surface;\n  vec3 col=sky*(1.-.81*pow(direct,.57)*light)+sun;\n  col+=vec3(.08,.098,.128)*(.4+snow*.6)*(1.-ao)*bounce;\n  col+=vec3(.14,.077,.04)*light*pow(max(0.,dot(normalize(SUN-ray),rN)),24.)*snow;\n  if(plan>.5){\n    float key=max(.0,dot(n,normalize(vec3(-.7,.78,.48))));\n    vec3 slates=mix(vec3(.076,.189,.248),vec3(.565,.721,.749),smoothstep(1.85,4.61,world.y));\n    vec3 base=mix(slates,vec3(.515,.777,.816),.78*ice);\n    col=base*(.33+.58*key+.17*snow)*(.77+.26*ao)+vec3(.034,.066,.105);\n    col+=pow(key,3.)*(.035+.068*snow)+vec3(.026,.023,.025)*breakUp;\n  }\n  if(survey>.0001){\n    float unitH=world.y*10.;\n    float major=unitH*.2;\n    float ink=1.-smoothstep(.0,max(.003,fwidth(unitH)),abs(fract(unitH+.5)-.5));\n    ink*=1.-smoothstep(.19,.47,fwidth(unitH));\n    float indexH=1.-smoothstep(.0,max(.003,1.42*fwidth(major)),abs(fract(major+.5)-.5));\n    indexH*=1.-smoothstep(.18,.45,fwidth(major));\n    float weight=plan>.5?.185:.415;\n    col=mix(col,vec3(.974,.958,.887),weight*ink*survey);\n    col=mix(col,plan>.5?vec3(.728,.841,.885):vec3(1.,.738,.322),(plan>.5?.44:.75)*indexH*survey);\n  }\n  return col;\n}\nvec3 aerial(vec3 col,vec3 ray,float distance){\n  float warm=pow(clamp(.41-ray.x*.65+ray.z*.197,0.,1.),1.8);\n  float mist=0., shaft=0.,veil=0.,wisps=0.;\n  float start=grain(gl_FragCoord.xy)*116.+.5;\n  int count=detailLevel>.5?24:10;\n  float atmosphere=0.;\n  for(int i=0;i<24;i++){\n    if(i>=count)break;\n    vec3 p=eye+ray*distance*((float(i)+start)/float(count));\n    vec2 uv=toUV(p.xz);\n    float d=shadowH(uv);\n    float sun=smoothstep(-.038,.048,p.y-d);\n    float density=max(.15,exp(clamp((2.86-p.y)*1.16,-2.,1.4)));\n    // 层云只出现在谷内和低鞍部。沿视线的细雾接受同一张山体遮蔽图。\n    float elevation=3.25+.31*sin(.72*p.z+.88*p.x)-p.y;\n    float damp=exp(-6.4*elevation*elevation);\n    float humidity=noise(p.xz*.78+19.4)+.42*noise(p.xz*2.05+19.8+p.y*.94);\n    float moisture=damp*smoothstep(.12,1.08,humidity)*smoothstep(1.,6.,distance);\n    veil+=moisture;\n    wisps+=moisture*sun;\n    atmosphere+=density;\n    shaft+=sun*density;\n    mist+=sun;\n  }\n  float depth=distance/float(count);\n  float a=1.-exp(-.023*distance-.082*atmosphere*depth);\n  vec3 haze=mix(vec3(.58,.706,.863),vec3(1.,.763,.573),warm);\n  vec3 fog=mix(vec3(.415,.585,.774),haze,clamp(mist/float(count)*1.21,0.,1.));\n  col=mix(col,fog,a);\n  col+=vec3(.39,.197,.079)*(1.-exp(-.126*shaft*depth))*(.38+.81*warm);\n  float moistureAlpha=1.-exp(-.235*veil*depth);\n  col=mix(col,mix(vec3(.362,.522,.71),vec3(1.06,.837,.677),wisps/max(.0001,veil)),moistureAlpha);\n  vec3 remote=mix(vec3(.496,.632,.799),vec3(1.042,.754,.521),warm);\n  col=mix(col,remote,smoothstep(8.,24.,distance)*.84);\n  col=mix(col,skyColor(ray),smoothstep(15.,33.,distance)*.72);\n  return col;\n}\nvoid main(){\n  vec3 delta=world-eye;\n  float distance=length(delta);\n  vec3 ray=delta/distance;\n  vec3 col=alpine(ray,distance);\n  if(plan<.5)col=aerial(col,ray,distance);\n  frag=vec4(lensFinish(col),1.);\n}\n","terrain":"layout(location=0) in vec2 mesh;\nout vec3 world;\nvoid main(){\n  if(plan>.5){\n    vec2 p=vec2(mesh.x*22.,mesh.y*48.-19.);\n    world=vec3(p.x,height(toUV(p)),p.y);\n    vec3 delta=world-eye;\n    gl_Position=vec4(dot(delta,rightAxis)/lens.x,dot(delta,vertical)/lens.y,dot(delta,front)*.014,1.);\n    return;\n  }\n  float t=mesh.y;\n  float d=.027+t*.85+29.*pow(t,2.22);\n  vec2 forwardXZ=normalize(front.xz);\n  float halfWidth=lens.x/(length(front.xz)-abs(front.y)*lens.y);\n  vec2 p=eye.xz+(forwardXZ+rightAxis.xz*mesh.x*halfWidth*1.025)*d;\n  vec2 q=toUV(p);\n  float h=height(q);\n  h*=1.-smoothstep(.484,.50,max(abs(q.x-.5),abs(q.y-.5)));\n  world=vec3(p.x,h,p.y);\n  vec3 delta=world-eye;\n  float z=dot(delta,front);\n  gl_Position=vec4(dot(delta,rightAxis)/lens.x,dot(delta,vertical)/lens.y,z*1.00008-.016,z);\n}\n","distance":"layout(location=0) in vec2 mesh;\nout vec3 world;\nvoid main(){\n  float t=mesh.y;\n  float d=4.5+86.*t*t+15.*t;\n  vec2 forwardXZ=normalize(front.xz);\n  float halfWidth=lens.x/(length(front.xz)-abs(front.y)*lens.y);\n  vec2 p=eye.xz+(forwardXZ+rightAxis.xz*mesh.x*halfWidth*1.04)*d;\n  vec2 warp=vec2(fb(.21*p),fb(.248*p+493.34));\n  vec2 q=p+warp*1.14;\n  float h=3.03+1.82*fb(q*.12-23.4)+1.22*ridge(q*.101+17.4);\n  h+=1.26*ridge(ROT*q*.194+73.24)+.67*ridge(q*.405)+.35*ridge(q*.929)+.19*ridge(ROT*q*2.34);\n  float xz=max(abs(p.x),abs(p.y-12.));\n  h-=.82;\n  h*=smoothstep(13.6,22.8,xz);\n  h*=1.-smoothstep(78.,93.,d);\n  world=vec3(p.x,h,p.y);\n  vec3 delta=world-eye;\n  float z=dot(delta,front);\n  gl_Position=vec4(dot(delta,rightAxis)/lens.x,dot(delta,vertical)/lens.y,z*1.00008-.016,z);\n}\n","remote":"in vec3 world;\nout vec4 frag;\nvoid main(){\n  vec3 delta=world-eye;\n  float d=length(delta);\n  vec3 ray=delta/d;\n  vec3 n=normalize(cross(dFdx(world),dFdy(world)));\n  n=n.y<0.?-n:n;\n  float sun=dot(n,SUN);\n  float f=fb(world.xz*2.1);\n  float snow=smoothstep(.42,.81,n.y+.44*f);\n  float light=min(1.,pow(max(.0,sun),.68))+.16*f;\n  vec3 base=mix(vec3(.073,.131,.211),vec3(.36,.543,.725),snow);\n  vec3 lit=mix(base,vec3(1.,.733,.46)*(.42+.57*snow),light);\n  float east=smoothstep(-.21,.71,-ray.x);\n  vec3 haze=mix(vec3(.594,.698,.834),vec3(1.08,.792,.513),east);\n  float occlusion=exp(-.036*d-.83*max(0.,4.5-world.y));\n  vec3 col=mix(haze,lit,.47*occlusion);\n  col=mix(col,skyColor(ray),(.2+.8*smoothstep(16.,71.,d))*.98);\n  frag=vec4(lensFinish(col),1.);\n}\n"};
+(() => {
+  // world.js
+  var dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  var sub = (a, b) => a.map((v, i) => v - b[i]);
+  var unit = (a) => a.map((x) => x / Math.hypot(...a));
+  var cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  var quad = `#version 300 es
+  precision highp float;
+  out vec2 uv;
+  void main(){
+    vec2 c=vec2(gl_VertexID==1?2.:.0,gl_VertexID==2?2.:.0);
+    uv=c;gl_Position=vec4(c*2.-1.,1.,1.);
+  }`;
+  var output = `
+in vec2 uv;out vec4 frag;
+`;
+  var stations = [
+    [-2.43, 3.83, -2.76, 0.704, 0.34, 0.361],
+    [-1.81, 3.88, -1.03, 0.675, 0.31, 0.373],
+    [-0.66, 3.75, 0.36, 0.629, 0.268, 0.379],
+    [0.39, 3.62, 1.95, 0.603, 0.225, 0.389],
+    [0.5, 3.87, 3.48, 0.626, 0.228, 0.422],
+    [-1.25, 4.17, 4.93, 0.646, 0.236, 0.407],
+    [-2.82, 4.53, 6.49, 0.656, 0.261, 0.387],
+    [-3.71, 4.88, 8.02, 0.676, 0.305, 0.358],
+    [-3.36, 5.54, 10.05, 0.72, 0.354, 0.338]
+  ];
+  function rail(t) {
+    const p = t * (stations.length - 1), i = Math.min(stations.length - 2, Math.floor(p)), s = p - i;
+    const b = stations[i], c = stations[i + 1], a = stations[i - 1] || b.map((v, j) => 2 * v - c[j]), d = stations[i + 2] || c.map((v, j) => 2 * v - b[j]);
+    return b.map((v, j) => v + 0.5 * s * (c[j] - a[j] + s * (2 * a[j] - 5 * v + 4 * c[j] - d[j] + s * (3 * v - a[j] - 3 * c[j] + d[j]))));
+  }
+  function flight(p) {
+    return rail(p).slice(0, 3);
+  }
+  function axes(eye, yaw, pitch, lens) {
+    const front = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
+    const right = unit(cross([0, 1, 0], front)), up = unit(cross(front, right));
+    const project = (position) => {
+      const delta = sub(position, eye), z = dot(delta, front);
+      return [0.5 + 0.5 * dot(delta, right) / z / lens[0], 0.5 - 0.5 * dot(delta, up) / z / lens[1], z];
+    };
+    return { eye, front, right, up, lens, project };
+  }
+  function camera(state, aspect) {
+    if (state.view === 1) {
+      const landscape = aspect >= 0.78;
+      const yaw2 = landscape ? -1.716 : -0.117, pitch2 = landscape ? -1.185 : -1.07;
+      const { front, right, up } = axes([0, 0, 0], yaw2, pitch2, [1, 1]);
+      const samples = Array.from({ length: 80 }, (_, i) => flight(i / 79));
+      const span = (axis) => {
+        const values = samples.map((v) => dot(v, axis));
+        const a = Math.min(...values), b = Math.max(...values);
+        return { mid: (a + b) / 2, size: b - a };
+      };
+      const horiz = span(right), vert = span(up);
+      const safeTop = Math.min(0.31, (innerWidth < 530 ? 118 : 138) / innerHeight);
+      const panel = document.querySelector(".readings").getBoundingClientRect().top;
+      const safeBottom = panel > 0 ? (panel - 32) / innerHeight : innerWidth < 530 ? 0.63 : 0.64;
+      const freeHeight = Math.max(0.21, safeBottom - safeTop);
+      const wide = Math.max(horiz.size / 1.48, vert.size * aspect / (2 * freeHeight));
+      const lens2 = [wide, wide / aspect];
+      const centerY = vert.mid + (safeBottom + safeTop - 1) * lens2[1];
+      const eye2 = right.map((v, i) => v * horiz.mid + up[i] * centerY - front[i] * 33);
+      const project = (world) => {
+        const delta = sub(world, eye2);
+        return [0.5 + 0.5 * dot(delta, right) / lens2[0], 0.5 - 0.5 * dot(delta, up) / lens2[1], dot(delta, front)];
+      };
+      return { eye: eye2, front, right, up, lens: lens2, project };
+    }
+    const [x, y, z, sx, sy, lensY] = rail(state.progress);
+    const eye = [x, y, z];
+    const fovy = lensY * Math.max(1, Math.pow(1.44 / aspect, 0.55)) / state.zoom;
+    const lens = [fovy * aspect, fovy];
+    const ax = 1.12 - x, az = 8.77 - z;
+    const pitch = Math.atan2(5.58 - y, Math.hypot(ax, az)) - Math.atan((1 - 2 * sy) * lensY);
+    const yaw = Math.atan2(ax, az) - Math.atan((sx - 0.5) * 2 * lens[0] * Math.min(1, aspect));
+    return axes(eye, yaw + state.yaw, pitch + state.pitch, lens);
+  }
+  function createWorld(canvas, gl) {
+    const size = Math.min(3072, gl.getParameter(gl.MAX_TEXTURE_SIZE));
+    const shaders = new Map;
+    function shader(src, type) {
+      if (shaders.has(src))
+        return shaders.get(src);
+      const obj = gl.createShader(type);
+      gl.shaderSource(obj, src);
+      gl.compileShader(obj);
+      if (!gl.getShaderParameter(obj, gl.COMPILE_STATUS))
+        throw new Error(gl.getShaderInfoLog(obj));
+      shaders.set(src, obj);
+      return obj;
+    }
+    function program(frag, vert) {
+      const p = gl.createProgram();
+      gl.attachShader(p, shader(vert ? GLSL.base + `
+` + vert : quad, gl.VERTEX_SHADER));
+      gl.attachShader(p, shader(GLSL.base + (vert ? `
+` : output) + frag, gl.FRAGMENT_SHADER));
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS))
+        throw new Error(gl.getProgramInfoLog(p));
+      const un = new Map;
+      const loc = (name) => {
+        if (!un.has(name))
+          un.set(name, gl.getUniformLocation(p, name));
+        return un.get(name);
+      };
+      gl.useProgram(p);
+      gl.uniform1i(loc("field"), 0);
+      gl.uniform1i(loc("horizon"), 1);
+      gl.uniform1i(loc("detail"), 2);
+      gl.uniform1f(loc("texel"), 1 / size);
+      return { p, loc };
+    }
+    function mesh(nx, ny) {
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      const verts = new Float32Array((nx + 1) * (ny + 1) * 2);
+      const faces = new Uint32Array(ny * ((nx + 1) * 2 + 1));
+      let v = 0, k = 0;
+      for (let row = 0;row <= ny; row++) {
+        for (let col = 0;col <= nx; col++) {
+          verts[v++] = 2 * col / nx - 1;
+          verts[v++] = row / ny;
+          if (row < ny) {
+            faces[k++] = row * (nx + 1) + col;
+            faces[k++] = (row + 1) * (nx + 1) + col;
+          }
+        }
+        if (row < ny)
+          faces[k++] = 4294967295;
+      }
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, faces, gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+      return { vao, count: k };
+    }
+    const tex = (t, i = 0) => {
+      gl.activeTexture(gl.TEXTURE0 + i);
+      gl.bindTexture(gl.TEXTURE_2D, t);
+    };
+    function texture() {
+      const t = gl.createTexture();
+      tex(t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
+        gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE);
+      for (const filter of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
+        gl.texParameteri(gl.TEXTURE_2D, filter, gl.LINEAR);
+      return t;
+    }
+    const framebuffer = gl.createFramebuffer();
+    function target(write) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, write, 0);
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+        throw Error("高程缓冲区不可用");
+      gl.viewport(0, 0, size, size);
+    }
+    function pass({ p, loc }, write, read, phase = 1) {
+      target(write);
+      tex(read);
+      gl.useProgram(p);
+      gl.uniform1f(loc("phase"), phase);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    function mipmap(t) {
+      tex(t);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    }
+    gl.disable(gl.DITHER);
+    let a = texture(), b = texture(), c = texture();
+    pass(program(GLSL.relief), a, null);
+    const erode = program(GLSL.erode);
+    for (const scale of [0.76, 0.37, 0.181, 0.095, 0.046]) {
+      pass(erode, b, a, scale);
+      [a, b] = [b, a];
+    }
+    mipmap(a);
+    const shade = program(GLSL.sun);
+    pass(shade, b, a, 1);
+    for (let step = 2;step < size / 3; step *= 2) {
+      pass(shade, c, b, step);
+      [b, c] = [c, b];
+    }
+    pass(program(GLSL.bake), c, a);
+    mipmap(c);
+    const sampleHeights = (positions) => {
+      target(a);
+      const at = (v, min, max) => Math.min(max, Math.max(min, v));
+      const xy = positions.map(([x, z]) => [at((x + 16) / 32 * size - 0.5, 0, size - 2), at((z + 10.5) / 32 * size - 0.5, 0, size - 2)]);
+      const xs = xy.map(([x]) => Math.floor(x)), zs = xy.map(([, z]) => Math.floor(z));
+      const x0 = Math.min(...xs), z0 = Math.min(...zs), w = Math.max(...xs) - x0 + 2, h = Math.max(...zs) - z0 + 2;
+      const block = new Uint8Array(4 * w * h);
+      gl.readPixels(x0, z0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, block);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      const sample = (x, z) => {
+        const i = 4 * ((z - z0) * w + (x - x0));
+        return (block[i] + block[i + 1] / 255) * 8 / 255;
+      };
+      return xy.map(([x, z]) => {
+        const i = Math.floor(x), j = Math.floor(z), dx = x - i, dz = z - j;
+        const lo = sample(i, j) * (1 - dx) + sample(i + 1, j) * dx;
+        const hi = sample(i, j + 1) * (1 - dx) + sample(i + 1, j + 1) * dx;
+        return lo * (1 - dz) + hi * dz;
+      });
+    };
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const sky = program(GLSL.sky + `
+` + GLSL.air), land = program(GLSL.sky + `
+` + GLSL.surface, GLSL.terrain);
+    const remote = program(GLSL.sky + `
+` + GLSL.remote, GLSL.distance);
+    const full = mesh(1456, 1152), fast = mesh(768, 572), back = mesh(778, 396);
+    const render = (state, quick = false) => {
+      const ratio = Math.min(quick ? 1 : 1.75, window.devicePixelRatio || 1, Math.sqrt((quick ? 725000 : 3750000) / (innerWidth * innerHeight)));
+      const w = Math.round(innerWidth * ratio), h = Math.round(innerHeight * ratio);
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      const cam = camera(state, w / h);
+      const setup = ({ p, loc }) => {
+        gl.useProgram(p);
+        gl.uniform3fv(loc("eye"), cam.eye);
+        gl.uniform3fv(loc("front"), cam.front);
+        gl.uniform3fv(loc("rightAxis"), cam.right);
+        gl.uniform3fv(loc("vertical"), cam.up);
+        gl.uniform2fv(loc("lens"), cam.lens);
+        gl.uniform2f(loc("viewport"), w, h);
+        gl.uniform1f(loc("detailLevel"), quick ? 0 : 1);
+        gl.uniform1f(loc("survey"), state.clean ? 0 : state.survey);
+        gl.uniform1f(loc("plan"), state.view);
+      };
+      gl.viewport(0, 0, w, h);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.disable(gl.DEPTH_TEST);
+      tex(a);
+      tex(b, 1);
+      tex(c, 2);
+      setup(sky);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.enable(gl.DEPTH_TEST);
+      if (state.view !== 1) {
+        setup(remote);
+        gl.bindVertexArray(back.vao);
+        gl.drawElements(gl.TRIANGLE_STRIP, back.count, gl.UNSIGNED_INT, 0);
+      }
+      setup(land);
+      const grid = quick ? fast : full;
+      gl.bindVertexArray(grid.vao);
+      gl.drawElements(gl.TRIANGLE_STRIP, grid.count, gl.UNSIGNED_INT, 0);
+      gl.bindVertexArray(null);
+      return cam;
+    };
+    return { render, sampleHeights, size };
+  }
+
+  // track.js
+  var clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  var mix = (a, b, t) => a + (b - a) * t;
+  var $ = (s) => document.querySelector(s);
+  var attr = (selector, object) => {
+    const item = $(selector);
+    for (const [key, value] of Object.entries(object))
+      item.setAttribute(key, String(value));
+  };
+  var marks = [
+    { t: 0, title: "西岭", label: "西岭起飞" },
+    { t: 0.302, title: "冰舌", label: "掠过冰舌" },
+    { t: 0.636, title: "冰斗", label: "冰斗爬升" },
+    { t: 1, title: "北坡", label: "北坡回望" }
+  ];
+  var digits = (n) => String(n).padStart(2, "0");
+  var km = (d, n = 2) => d.toFixed(n);
+  var M = 768;
+  function profile(world) {
+    const positions = Array.from({ length: M + 1 }, (_, i) => flight(i / M));
+    const relief = world.sampleHeights(positions.map(([x, , z]) => [x, z]));
+    const lengths = [0];
+    for (let i = 1;i <= M; i++) {
+      const [x, , z] = positions[i], [lx, , lz] = positions[i - 1];
+      lengths.push(lengths.at(-1) + Math.hypot(x - lx, z - lz));
+    }
+    const length = lengths.at(-1);
+    const fromTime = (t) => {
+      const a = clamp(t, 0, 1) * M, b = Math.min(M - 1, Math.floor(a)), s = a - b;
+      const [x, alt, z] = flight(t);
+      const ground = mix(relief[b], relief[b + 1], s);
+      const distance = mix(lengths[b], lengths[b + 1], s);
+      return { t, x, z, alt, ground, distance, s: distance / length };
+    };
+    const fromRatio = (s) => {
+      const d = length * clamp(s, 0, 1);
+      let lo = 0, hi = M;
+      while (lo + 1 < hi) {
+        const mid = lo + hi >> 1;
+        if (lengths[mid] > d)
+          hi = mid;
+        else
+          lo = mid;
+      }
+      return (lo + (d - lengths[lo]) / (lengths[hi] - lengths[lo])) / M;
+    };
+    const samples = positions.map((_, i) => fromTime(i / M));
+    return { length, fromRatio, fromTime, samples };
+  }
+  function createTrack(world, jump) {
+    const data = profile(world);
+    const chart = $("#chart"), slider = $("#progress");
+    const anchors = marks.map((mark) => ({ ...mark, ...data.fromTime(mark.t) }));
+    const lo = Math.min(...data.samples.map((v) => v.ground)) - 0.14;
+    const hi = Math.max(...data.samples.map((v) => v.alt)) + 0.18;
+    let width = 0, height = 0, px, py, projected = [], lastCamera = null;
+    const minDist = Math.min(...data.samples.map((v) => v.alt - v.ground));
+    if (minDist <= 0)
+      throw Error("模拟航线与地表相交");
+    const format = (value) => Math.round(value * 1000).toLocaleString("zh-CN");
+    const controls = anchors.map(({ title, label, t, s, distance }, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.title = label + " · " + km(distance) + " km";
+      b.setAttribute("aria-label", b.title);
+      b.innerHTML = "<span>" + title + "</span><b>" + km(distance, 1) + " km</b>";
+      b.style.left = s * 100 + "%";
+      $("#points").append(b);
+      const pin = document.createElement("button");
+      pin.className = "mark";
+      pin.type = "button";
+      pin.title = b.title;
+      pin.setAttribute("aria-label", "定位到" + b.title);
+      pin.textContent = digits(i + 1);
+      $("#landmarks").append(pin);
+      for (const btn of [b, pin])
+        btn.addEventListener("click", () => jump(t));
+      return { b, pin };
+    });
+    function layout() {
+      const { width: w, height: h } = chart.getBoundingClientRect();
+      if (!w || !h || w === width && h === height)
+        return;
+      width = w;
+      height = h;
+      px = (s) => s * w;
+      py = (hgt) => 4 + (1 - (hgt - lo) / (hi - lo)) * (h - 13);
+      const line = (key) => data.samples.map((v, i) => (i ? "L" : "M") + px(v.s).toFixed(1) + " " + py(v[key]).toFixed(2)).join("");
+      const terrain = line("ground"), air = line("alt");
+      attr("#chart", { viewBox: "0 0 " + w + " " + h });
+      attr("#profileAir", { d: air });
+      attr("#profileLit", { d: air });
+      attr("#profileSnow", { d: terrain });
+      for (const area of ["#area", "#activeArea"])
+        attr(area, { d: terrain + "L" + w + " " + h + "H0Z" });
+      attr("#grid", { d: [0.25, 0.5, 0.75].map((r) => "M0 " + r * h + "H" + w).join("") });
+      let path = "M0 " + h + "H" + w;
+      const n = Math.floor(w / 6.4);
+      for (let i = 0;i <= n; i++)
+        path += "M" + (w * i / n).toFixed(1) + " " + h + "v" + (i % 5 === 0 ? 4 : 2);
+      for (const a of anchors)
+        path += "M" + px(a.s).toFixed(1) + " " + h + "v-7";
+      attr("#scale", { d: path });
+      attr("#fillSection", { height: h + 8, y: -4 });
+    }
+    function overlay(cam, current) {
+      const w = innerWidth, h = innerHeight;
+      const project = (v) => {
+        const [x2, y2] = cam.project([v.x, v.alt, v.z]);
+        return [w * x2, h * y2];
+      };
+      if (lastCamera !== cam) {
+        lastCamera = cam;
+        projected = data.samples.map(project);
+        attr("#map", { viewBox: "0 0 " + w + " " + h });
+        const d = "M" + projected.map((xy) => xy.map((v) => v.toFixed(2)).join(" ")).join("L");
+        attr("#line", { d });
+        attr("#lineShadow", { d });
+        const pins = anchors.map(project);
+        pins.forEach(([x2, y2], i) => {
+          const elem = controls[i].pin;
+          const narrow = w / h < 0.78;
+          elem.style.left = x2 + (narrow ? 29 : 0) + "px";
+          elem.style.top = y2 - (narrow ? 0 : 30) + "px";
+        });
+      }
+      const [x, y] = project(current);
+      const [gx, gy] = project({ ...current, alt: current.ground });
+      const coords = projected.slice(0, 1 + Math.floor(M * current.t));
+      attr("#lineActive", { d: "M" + coords.map((pair) => pair.map((v) => v.toFixed(1)).join(" ")).join("L") + "L" + x + " " + y });
+      attr("#drop", { d: "M" + x + " " + y + "L" + gx + " " + gy });
+      attr("#air", { cx: x, cy: y });
+      attr("#airHalo", { cx: x, cy: y });
+      attr("#ground", { cx: gx, cy: gy });
+    }
+    const nearest = (x, y) => {
+      let best = Infinity, match = 0;
+      for (let i = 0;i < projected.length; i++) {
+        const [u, v] = projected[i], d = (x - u) ** 2 + (y - v) ** 2;
+        if (d < best) {
+          best = d;
+          match = i;
+        }
+      }
+      return { t: match / M, dist: Math.sqrt(best) };
+    };
+    const refresh = (state, cam) => {
+      layout();
+      const current = data.fromTime(state.progress);
+      const { s, alt, ground, distance } = current;
+      let active = 0;
+      for (let i = 1;i < anchors.length; i++)
+        if (Math.abs(s - anchors[i].s) < Math.abs(s - anchors[active].s))
+          active = i;
+      $("#number").textContent = digits(active + 1);
+      $("#section").textContent = anchors[active].label;
+      $("#distance").textContent = km(distance);
+      $("#altitude").textContent = format(alt);
+      $("#elevation").textContent = format(ground);
+      controls.forEach(({ b, pin }, i) => {
+        for (const e of [b, pin])
+          e.setAttribute("aria-current", String(i === active));
+      });
+      slider.value = String(Math.round(s * 1e4));
+      slider.setAttribute("aria-valuetext", km(distance) + " 公里，飞行海拔 " + format(alt) + " 米，地表高程 " + format(ground) + " 米");
+      const x = px(s);
+      attr("#fillSection", { width: x });
+      attr("#guide", { d: "M" + x + " 0V" + height });
+      attr("#dotAir", { cx: x, cy: py(alt) });
+      attr("#dotSnow", { cx: x, cy: py(ground) });
+      $("#overlay").hidden = state.view !== 1;
+      if (state.view === 1)
+        overlay(cam, current);
+    };
+    return { refresh, nearest, data, minDist };
+  }
+
+  // app.js
+  var $2 = (s) => document.querySelector(s);
+  var queryAll = (s) => Array.from(document.querySelectorAll(s));
+  var canvas = $2("#scene");
+  var slider = $2("#progress");
+  var play = $2("#play");
+  var root = document.documentElement;
+  var reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  var defaults = Object.freeze({ progress: 0.157, clean: false, survey: 0, view: 0, zoom: 1, yaw: 0, pitch: 0 });
+  var state = { ...defaults };
+  var world;
+  var track;
+  var raf = 0;
+  var settle = 0;
+  var playing = false;
+  var pointer = null;
+  var clamp2 = (v, a, b) => Math.max(a, Math.min(b, v));
+  var resolveState = (value = {}) => {
+    const next = { ...state };
+    if (!value || typeof value !== "object")
+      return next;
+    for (const [key, min, max] of [["progress", 0, 1], ["view", 0, 1], ["survey", 0, 1], ["zoom", 0.84, 1.8], ["yaw", -0.65, 0.65], ["pitch", -0.29, 0.22]]) {
+      if (Number.isFinite(value[key]))
+        next[key] = clamp2(value[key], min, max);
+    }
+    if (typeof value.clean === "boolean")
+      next.clean = value.clean;
+    if (typeof value.survey === "boolean")
+      next.survey = Number(value.survey);
+    next.view = Math.round(next.view);
+    return next;
+  };
+  function actions() {
+    play.classList.toggle("playing", playing);
+    const label = playing ? "暂停航线" : state.progress >= 1 ? "重播航线" : "播放航线";
+    play.setAttribute("aria-label", label);
+    play.title = label + "（空格）";
+    root.classList.toggle("clean", state.clean);
+    $2("#interface").hidden = false;
+    $2("#interface").inert = state.clean;
+    $2("#contours").setAttribute("aria-pressed", String(!!state.survey));
+    $2(".interval").hidden = !state.survey;
+    for (const b of queryAll("[data-view]"))
+      b.setAttribute("aria-pressed", String(+b.dataset.view === state.view));
+    canvas.style.cursor = state.clean ? "default" : state.view === 1 ? "crosshair" : pointer ? "grabbing" : "grab";
+  }
+  var lastDraw = "";
+  function render(quick = false) {
+    if (!world)
+      return;
+    actions();
+    const key = [state.view, state.view === 1 ? 0 : state.progress, state.yaw, state.pitch, state.zoom, state.clean ? 0 : state.survey, innerWidth, innerHeight, devicePixelRatio, quick].join("/");
+    if (lastDraw !== key) {
+      render.camera = world.render(state, quick);
+      lastDraw = key;
+    }
+    if (!state.clean)
+      track.refresh(state, render.camera);
+  }
+  function stop() {
+    cancelAnimationFrame(raf);
+    clearTimeout(settle);
+    raf = 0;
+    settle = 0;
+    playing = false;
+  }
+  function set(value = {}) {
+    stop();
+    state = resolveState(value);
+    render();
+    return { ...state };
+  }
+  function move(value) {
+    stop();
+    state = resolveState(value);
+    raf = requestAnimationFrame(() => render(state.view === 0));
+    settle = setTimeout(() => render(), 135);
+  }
+  function reset() {
+    return set(defaults);
+  }
+  function jump(dest) {
+    stop();
+    const start = state.progress, delta = dest - start;
+    state = resolveState({ yaw: 0, pitch: 0, zoom: 1 });
+    if (reduced.matches || Math.abs(delta) < 0.005) {
+      set({ progress: dest });
+      return;
+    }
+    const begin = performance.now(), span = 380 + Math.abs(delta) * 1540;
+    function draw(now) {
+      const u = clamp2((now - begin) / span, 0, 1);
+      state.progress = start + delta * u * u * (3 - 2 * u);
+      render(u < 1 && state.view === 0);
+      if (u < 1)
+        raf = requestAnimationFrame(draw);
+      else
+        raf = 0;
+    }
+    raf = requestAnimationFrame(draw);
+  }
+  function toggle() {
+    if (playing) {
+      set();
+      return;
+    }
+    stop();
+    if (state.progress > 0.99999)
+      state.progress = 0;
+    playing = true;
+    actions();
+    const start = performance.now(), from = state.progress;
+    function draw(now) {
+      const p = clamp2(from + (now - start) / 42000, 0, 1);
+      if (p >= 1) {
+        set({ progress: 1 });
+        return;
+      }
+      state.progress = p;
+      render(state.view === 0);
+      raf = requestAnimationFrame(draw);
+    }
+    raf = requestAnimationFrame(draw);
+  }
+  function switchClean(clean) {
+    state.clean = clean;
+    render(playing && state.view === 0);
+  }
+  function updateSlider() {
+    move({ progress: track.data.fromRatio(+slider.value / 1e4) });
+  }
+  function bind() {
+    slider.addEventListener("input", updateSlider);
+    slider.addEventListener("change", () => set());
+    slider.addEventListener("keydown", (e) => {
+      if (!["ArrowLeft", "ArrowRight", "ArrowDown", "ArrowUp", "PageUp", "PageDown", "Home", "End"].includes(e.key))
+        return;
+      e.preventDefault();
+      const s = track.data.fromTime(state.progress).s;
+      const step = (e.key.startsWith("Page") ? 0.08 : e.shiftKey ? 0.025 : 0.005) * (["ArrowLeft", "ArrowDown", "PageDown"].includes(e.key) ? -1 : 1);
+      const next = e.key === "Home" ? 0 : e.key === "End" ? 1 : clamp2(s + step, 0, 1);
+      set({ progress: track.data.fromRatio(next) });
+    });
+    play.addEventListener("click", toggle);
+    $2("#reset").addEventListener("click", reset);
+    $2("#hide").addEventListener("click", () => switchClean(true));
+    $2("#contours").addEventListener("click", () => set({ survey: state.survey ? 0 : 1 }));
+    for (const b of queryAll("[data-view]"))
+      b.addEventListener("click", () => set({ view: +b.dataset.view }));
+    document.addEventListener("keydown", (e) => {
+      if (e.ctrlKey || e.altKey || e.metaKey || e.repeat)
+        return;
+      const k = e.key.toLowerCase();
+      if (k === "h")
+        switchClean(!state.clean);
+      else if (k === "escape" && state.clean)
+        switchClean(false);
+      else if (k === "escape")
+        set({ yaw: 0, pitch: 0, zoom: 1 });
+      else if (k === "1" || k === "2")
+        set({ view: +k - 1 });
+      else if (k === "c")
+        set({ survey: state.survey ? 0 : 1 });
+      else if (k === "r")
+        reset();
+      else if (k === " " && !e.target.closest("button"))
+        toggle();
+      else
+        return;
+      e.preventDefault();
+    });
+    canvas.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0 || pointer)
+        return;
+      if (state.clean) {
+        switchClean(false);
+        return;
+      }
+      const { clientX: x, clientY: y, pointerId: id } = event;
+      if (state.view === 1) {
+        const hit = track.nearest(x, y);
+        if (hit.dist > 58)
+          return;
+        set({ progress: hit.t });
+      }
+      pointer = { x, y, id, yaw: state.yaw, pitch: state.pitch };
+      canvas.setPointerCapture(id);
+    });
+    canvas.addEventListener("pointermove", (event) => {
+      if (!pointer || pointer.id !== event.pointerId)
+        return;
+      const { clientX: x, clientY: y } = event;
+      if (state.view === 1)
+        move({ progress: track.nearest(x, y).t });
+      else
+        move({ yaw: pointer.yaw + (pointer.x - x) / innerHeight * 0.88 / state.zoom, pitch: pointer.pitch + (y - pointer.y) / innerHeight * 0.82 / state.zoom });
+    });
+    const release = (event) => {
+      if (pointer?.id !== event.pointerId)
+        return;
+      pointer = null;
+      set();
+    };
+    canvas.addEventListener("pointerup", release);
+    canvas.addEventListener("pointercancel", release);
+    canvas.addEventListener("lostpointercapture", release);
+    canvas.addEventListener("wheel", (e) => {
+      if (state.clean || state.view === 1 || e.ctrlKey)
+        return;
+      e.preventDefault();
+      move({ zoom: state.zoom * Math.exp(-e.deltaY * 0.00117) });
+    }, { passive: false });
+    window.addEventListener("resize", () => {
+      lastDraw = "";
+      render();
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && playing)
+        set();
+    });
+    reduced.addEventListener("change", () => {
+      if (reduced.matches)
+        set();
+    });
+  }
+  function fail(error) {
+    stop();
+    if (error)
+      console.error(error);
+    $2("#loading").hidden = true;
+    $2("#interface").hidden = true;
+    $2("#error").hidden = false;
+    root.dataset.ready = "false";
+    return false;
+  }
+  async function setup() {
+    try {
+      canvas.addEventListener("webglcontextlost", (e) => {
+        e.preventDefault();
+        fail();
+      });
+      canvas.addEventListener("webglcontextrestored", () => location.reload());
+      const gl = canvas.getContext("webgl2", { alpha: false, antialias: true, preserveDrawingBuffer: true, powerPreference: "high-performance" });
+      if (!gl)
+        return fail();
+      world = createWorld(canvas, gl);
+      track = createTrack(world, jump);
+      bind();
+      render();
+      $2("#loading").hidden = true;
+      await document.fonts.ready;
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      if (gl.isContextLost())
+        return fail();
+      root.dataset.ready = "true";
+      return true;
+    } catch (e) {
+      return fail(e);
+    }
+  }
+  var ready = new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))).then(setup);
+  window.demo = Object.freeze({ ready, set, get: () => ({ ...state }), reset, sample: (p) => track?.data.fromTime(Number.isFinite(p) ? clamp2(p, 0, 1) : state.progress), version: "1.0.1" });
+})();
+</script>
+</body>
+</html>

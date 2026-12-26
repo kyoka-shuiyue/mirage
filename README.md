@@ -4,64 +4,66 @@
 
 <p align="center"><b>简体中文</b> · <a href="./README.en.md">English</a> · <a href="#快速开始">快速开始</a> · <a href="#功能图鉴">功能图鉴</a> · <a href="#动手试试">动手试试</a> · <a href="https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/Mirage-examples.zip">下载示例 ZIP</a></p>
 
-**你来选，哪个模型拿主意，哪个模型动手。** Mirage 把对话、项目文件、终端和浏览器放进同一个桌面窗口。让两个模型搭档做一个能拆开的 3D 镜头，再亲手试一次，看它能不能按原样装回去。
+**选一个模型定方案，再选一个动手实现。** Mirage 是一款本地优先的桌面 AI Agent。对话、项目文件、终端和浏览器都在同一个窗口里。下面用一枚能拆开的 3D 机芯，看看两个模型怎么配合。
 
-## Fusion · 把判断和执行分给两个模型
+> 当前源码为 **mk.126**。界面取自 **mk.132 开发预览**，分工和会话为离线示例。[下载可操作的网页作品](#动手试试)
 
-> 做一个能拆开的 50 mm 镜头。我把光圈调到 ƒ/4，转个角度，再拆开、合上。回来时，角度和光圈都得留着。
+## Fusion · 谁来判断，谁来动手
+
+> 做一枚能分层拆开的机芯。我选了白金，把视角转到 −41°。拆开再合上，材质和角度都得留着。
 
 <p align="center">
-  <img src="./assets/readme/fusion.gif" width="100%" alt="Fusion 分工示例。主模型定验收条件，子 Agent 实现镜头拆解，主模型要求修正光圈重置问题，合拢后再次检查。">
+  <img src="./assets/readme/fusion.gif" width="100%" alt="Fusion 协作示例。主模型定下验收条件，子 Agent 实现五层拆解，主模型合拢机芯后再核对白金和 −41°。">
 </p>
 
-在 Agent 输入栏点 **执行 → Fusion**，分别选主模型和子 Agent。主模型规划、审核和汇总。子 Agent 写代码，哪里没过就接着改。它们可以来自不同渠道，也可以用同一个模型。
+在 Agent 输入栏点 **执行 → Fusion**，分别选主模型和子 Agent。主模型负责规划、判断和审核，子 Agent 负责具体实现。这次示例里，第一次合上机芯，表壳变回了玫瑰金。主模型把问题退给子 Agent，改完再检查一次。
 
-如果实现要反复读文件、改代码，可以让单价较低的模型做这部分工作，把更贵的模型留给关键判断。**到底省了多少，得把返工也算上。** 打开「Token 用量」，按模型查看消耗。设置好单价后，还能看到费用估算。
+要控制费用，可以把反复读文件、改代码的工作交给单价较低的模型，把关键判断留给更强的模型。在「Token 用量」里按模型查看消耗，填好单价就能估算费用。**比较成本时，记得把返工也算上。**
 
-[镜头示例文件](./examples/showcase/optics.html) · [看静态流程](./assets/readme/fusion.svg) · [查看分工规则](./apps/electron/default-skills/fusion/SKILL.md)
+[机芯示例文件](./examples/showcase/calibre.html) · [看静态流程](./assets/readme/fusion.svg) · [查看分工规则](./apps/electron/default-skills/fusion/SKILL.md)
 
 <details>
 <summary><b>看看 Mirage 里怎么选模型、怎么退回修改</b></summary>
 
-打开子 Agent 菜单，选「跟随主模型」，或者指定另一个已配置的模型。
+打开子 Agent 菜单，选「跟随主模型」，或者指定另一个已配置的模型。主模型和子 Agent 可以来自不同渠道。
 
 <p align="center">
   <img src="./assets/readme/choose-models.webp" width="100%" alt="Fusion 子 Agent 菜单，包含跟随主模型和跨渠道的模型选项">
 </p>
 
-左边是主模型的验收记录，右边是同一个子 Agent 两次交回的结果。这里用一段示例会话说明分工。上面的网页可以离线操作。
+左边是主模型的检查记录，右边是同一个子 Agent 两次交回的结果。分工和对话为示例，机芯网页可以离线操作。
 
 <p align="center">
-  <img src="./assets/readme/fusion-review.webp" width="100%" alt="两个并排的 Agent 会话。左边检查视角与光圈，右边修复合拢时的光圈重置。">
+  <img src="./assets/readme/fusion-review.webp" width="100%" alt="左边的主模型要求保留视角和白金材质，右边的子 Agent 修复合拢时材质被重置的问题。">
 </p>
 
 </details>
 
-## Persistent · 给一次目标，接着做，直到验完
+## Persistent · 一个目标，连续做完几轮检查
 
-> 在手机上打开这个壁纸工具。我要能还原画面，换一套颜色，再导出竖屏壁纸。
+> 把《悬潮》展厅做成手机版。先确认能回到全景，再把灯光从暗场切到天光，导出一张竖版海报。
 
 <p align="center">
-  <img src="./assets/readme/persistent.gif" width="100%" alt="叠嶂的手机端实测。还原键从隐藏到可见，点击后山形和颜色复位，再换成霁夜并导出竖图。">
+  <img src="./assets/readme/persistent.gif" width="100%" alt="在手机宽度下操作悬潮展厅，依次恢复全景、切换布光、保存竖版 PNG 和检查尺寸。">
 </p>
 
 在思考面板打开 **Persistent**。任务还没完成，又有明确的下一步时，Agent 会接着做。目标达成、遇到阻塞或需要你授权时会停下。中途可以补充要求，也可以暂停或停止。
 
-这次把页面收窄到 390 像素，才发现「还原」藏起来了。修完重新打开，点还原、切到「霁夜」，最后检查导出的 PNG，尺寸是 **1440 × 2560**。
+把窗口收窄到 390 像素，从侧廊回到全景，切换布光，再打开导出预览。最后打开下载到本机的海报，核对实际尺寸。结果是 **1440 × 2560 像素的竖版 PNG**。
 
-[壁纸工坊示例文件](./examples/showcase/landscape.html) · [看静态流程](./assets/readme/persistent.svg) · [查看续做规则](./apps/electron/default-skills/persistent/SKILL.md)
+[悬潮展厅文件](./examples/showcase/loom.html) · [看静态流程](./assets/readme/persistent.svg) · [查看续做规则](./apps/electron/default-skills/persistent/SKILL.md)
 
 <details>
-<summary><b>对照修改前后、连续执行记录和模式入口</b></summary>
+<summary><b>查看三个操作画面、连续执行记录和模式入口</b></summary>
 
-三个画面都来自同样宽度的浏览器。左边复现旧样式，中间找回了顶部的还原键，右边是导出完成的回执。
+同样的手机宽度，从左到右分别是展厅视角、天光布置和导出结果。下方示例会话用一次按钮遮挡问题，说明 Agent 如何修改、复测，再继续导出。
 
 <p align="center">
-  <img src="./assets/readme/narrow.webp" width="100%" alt="同一手机宽度下的旧版工具栏、修复后的工具栏和竖版 PNG 导出结果">
+  <img src="./assets/readme/narrow.webp" width="100%" alt="悬潮展厅的手机视图、布光控件，以及导出 1440 × 2560 图片后的回执">
 </p>
 
 <p align="center">
-  <img src="./assets/readme/active-goal.webp" width="100%" alt="同一个目标下，依次检查页面、调整工具栏、再次点按和核对尺寸的示例记录">
+  <img src="./assets/readme/active-goal.webp" width="100%" alt="同一目标下检查全景按钮、修改后复测、切换布光和核对海报尺寸的示例会话">
 </p>
 
 <p align="center">
@@ -72,10 +74,10 @@
 
 ## Ultra · 几件独立的事，一起做
 
-镜组结构、光圈交互、手机适配可以分别交给三个子 Agent。主会话等结果回来，再把它们放到同一页验收。下面是三路任务并排打开时的样子。
+做同一枚机芯，五层零件如何分开、白金和玫瑰金如何切换、手机上能不能操作，可以交给三个子 Agent 同时处理。主会话收齐结果，再把它们放在同一页验收。
 
 <p align="center">
-  <img src="./assets/readme/parallel.webp" width="100%" alt="三栏分别显示镜组结构、光圈交互和手机适配的任务结果，内容为示例">
+  <img src="./assets/readme/parallel.webp" width="100%" alt="三个子 Agent 在分屏中分别汇报机芯分层、表壳材质和手机布局，内容为示例">
 </p>
 
 **怎么选？** Fusion 决定谁做什么。事情能拆开并行，用 Ultra。同一个目标还要反复检查，用 Persistent。后两者在思考面板中二选一，都能配合 Fusion 使用，也都可能增加 Token 用量。
@@ -90,43 +92,69 @@
 
 六种布局都能调整比例，双击分隔线均分，排错了可以撤销。「记住当前布局」只保存排法和比例。收起一个栏位，里面的任务还能继续跑。
 
-**想改哪儿，直接圈出来。** 例如，把「定位 Fusion」换成墨黑底、白字，保留图标。点选元素或框选区域后，批注先进入指定 Agent 的草稿，你确认后再发送。「继续修改」只带上已添加、还没完成的批注。
+**改主意了，也不用重新框。** 先框住「定位 Fusion」，在右边写「改成墨黑底、白字，保留图标」。想再补一句「按钮大小不变」，点左侧的「看全图」确认原位置，改好建议，再加入草稿。同一段草稿没被手动改过，就会在原处更新。
 
 <p align="center">
-  <img src="./assets/readme/compare.gif" width="100%" alt="在应用里框出定位 Fusion 按钮，写批注，按住查看浅色原版，松开看到保留图标的深色新版">
+  <img src="./assets/readme/compare.gif" width="100%" alt="框住定位 Fusion，打开亮框标记的原图，补充对按钮大小的要求，按住对照浅色原版和墨黑新版">
 </p>
 
-[源码地图文件](./examples/showcase/atlas.html) · [查看批注编辑器](./assets/readme/annotate.webp) · [查看修改后的页面](./assets/readme/compare.webp)
+点选元素或框选区域都能留下参考图。截图只在本机内存里，文字先进入你选的 Agent 草稿，由你确认发送。「继续修改」只带上已添加、还没完成的批注。
 
-## 工作台换个颜色，东西都在原位
+[源码地图文件](./examples/showcase/atlas.html) · [图文批注](./assets/readme/annotate.webp) · [回看位置](./assets/readme/location.webp) · [改写草稿](./assets/readme/draft.webp) · [修改结果](./assets/readme/compare.webp)
 
-新版预览里，问候下方直接输入任务。用量留在下面，左边是活跃日历，右边能切换近 7 天和 30 天的模型占比。窗口变窄时，日历缩短，常用数字仍然保留。
+## 工作台 · 八种主题，五种壁纸底色
+
+**不用壁纸时，选一个完整的主题。** 云笺是米白底，输入框边缘有一圈淡黄的纸光。切到暖炭微光，亮点落在深色的输入框两侧。八个主题里五浅三深，每款都有自己的明度、配色和纹理。
 
 <p align="center">
   <img src="./assets/readme/court.webp" width="100%" alt="云笺的米白、米黄普通界面。输入框下方是活跃日历、模型占比和四项统计。">
 </p>
 
-打开壁纸，换成自己喜欢的画面。下面的青岚、朱砂和霁夜都出自「叠嶂」。这份预览收录 **6 种普通配色**，以及 **3 张原创壁纸各配 5 种颜色**，每种都能左右拖动比较明暗。
+<p align="center">
+  <img src="./assets/readme/palettes.webp" width="100%" alt="八款主题。澄海、潮汐蓝、白昼冷晶、云笺、陶砂、松间、黑曜深空、暖炭微光。">
+</p>
+
+在问候下方直接输入任务。下方的热力图按天查看用量，右侧可以切换近 7 天和 30 天的模型占比。窗口变窄，日历会缩短，常用数字仍留在首屏。
+
+**打开壁纸后，再选一层单色底。** 澄海白、松枝绿、陶砂杏、经典蓝和石墨灰，都能用当前图片预览。透明度和模糊可以单独调。关掉壁纸会回到之前的主题，再打开，还是上次选的底色。
 
 <p align="center">
   <img src="./assets/readme/paper-day.webp" width="100%" alt="青岚壁纸配经典蓝，日光和山脊透过输入框与侧栏">
 </p>
 
-[工作台对照文件](./examples/showcase/workspaces.html) · [朱砂](./assets/readme/paper-red.webp) · [霁夜](./assets/readme/paper-night.webp) · [青岚原图](./assets/readme/paper-source.webp)
+<details>
+<summary><b>用同一张图挑底色，或看看两款深色主题</b></summary>
+
+<p align="center">
+  <img src="./assets/readme/bases.webp" width="100%" alt="青岚壁纸在五种单色底下的实时小样，下方是透明度与模糊预设">
+</p>
+
+[暖炭微光](./assets/readme/carbon.webp) · [黑曜深空](./assets/readme/obsidian.webp) · [朱砂与陶砂杏](./assets/readme/paper-red.webp) · [霁夜与石墨灰](./assets/readme/paper-night.webp) · [青岚原图](./assets/readme/paper-source.webp)
+
+</details>
+
+[工作台对照文件](./examples/showcase/workspaces.html) 收录 23 张实窗截图。可在八款主题间拖动比较，也能给「叠嶂」制作的三张原创壁纸各试五种底色。
 
 ## 动手试试
 
-**[下载五个离线示例（ZIP）](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/Mirage-examples.zip)**，解压后双击任一 HTML。只想试一个，点下面的文件名，再点 GitHub 右上角的 **Download raw file**。无需账号或 API Key。两个 3D 示例需要支持 WebGL 2 的浏览器。
+**[下载八个离线示例（ZIP）](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/Mirage-examples.zip)**，解压后双击任一 HTML。只想试一个，点下面的文件名，再点 GitHub 右上角的 **Download raw file**。无需账号或 API Key。三维场景请使用支持 WebGL 2 的浏览器。
+
+<p align="center">
+  <img src="./assets/readme/glacier.webp" width="100%" alt="霁峰冰川三维航测，冰脊上叠加等高线，航点与底部剖面联动。地形和航迹为模拟数据。">
+</p>
 
 | 单个文件 | 打开后试一下 |
 | --- | --- |
+| [机芯拆解](./examples/showcase/calibre.html) | 选白金，拖动机芯，再点「分层拆解」和「复原」，看角度和材质是否保留。 |
+| [悬潮](./examples/showcase/loom.html) | 从侧廊回到全景，切换到天光，导出竖版海报。 |
+| [霁峰冰川](./examples/showcase/glacier.html) | 拖动高度剖面，切换等高线，沿模拟航线飞过冰川。 |
 | [栖光庭](./examples/showcase/solarium.html) | 调整时刻和格栅，看影子在庭院里移动。 |
 | [50 mm 镜头](./examples/showcase/optics.html) | 把光圈调到 ƒ/4，转动镜头，拆开再合拢。 |
 | [叠嶂](./examples/showcase/landscape.html) | 拖动日月，调山形和雾气，导出电脑或手机壁纸。 |
 | [Mirage 源码地图](./examples/showcase/atlas.html) | 定位 Fusion，点开三个关键文件。数据取自 [12a8ecd](https://github.com/kyoka-shuiyue/mirage/commit/12a8ecd0525a7d8fbb9c6fe6ed398804c6ed59e6) 的 1,099 个 TypeScript 文件。 |
-| [工作台实窗对照](./examples/showcase/workspaces.html) | 换颜色和壁纸，拖动分界线，用方向键微调。 |
+| [工作台实窗对照](./examples/showcase/workspaces.html) | 切换主题或壁纸，拖动分界线，放大看热力图和输入框。 |
 
-> **演示范围**　这个仓库的应用源码是 mk.126。新版首页、壁纸和部分设置来自本机 mk.127 至 mk.129 的实窗预览。四个作品可直接操作，工作台对照使用截图。会话、协作、用量和价格为示例，未调用在线模型。网页操作和原版对照在本机实测，改色由演示脚本完成。
+> **演示范围**　仓库里的应用源码为 mk.126。本文的界面实拍来自本机 mk.132 开发预览，包含新版外观与图文批注。七个网页作品可直接操作，工作台对照使用实窗截图。会话、分工、用量和费用是离线示例，未调用在线模型。浏览器操作和海报导出已在本机验证，按钮改色使用演示脚本。
 
 ## 功能图鉴
 
@@ -144,7 +172,7 @@
 执行过程按时间列出公开进展、工具调用和命令结果。完成后过程折叠，回复单独保留。展开文件读取记录可以核对引用的内容，也能在侧栏查看改动、编辑文本、预览图片、PDF 和 Office 文件。
 
 <p align="center">
-  <img src="./assets/readme/process.webp" width="100%" alt="栖光庭演示会话里的日照和格栅检查记录">
+  <img src="./assets/readme/process.webp" width="100%" alt="冰川航线示例中的工具调用、进度和最后答复">
 </p>
 
 </details>
@@ -161,7 +189,7 @@
 想试另一套方案，在回复下选择「从此处探索」。新分支保留分叉点以前的上下文，原对话留在原处。选中有用的结论，把它带回主会话草稿。
 
 <p align="center">
-  <img src="./assets/readme/branch.webp" width="100%" alt="左边保留原来的壁纸方案，右边用分支试一版夜色">
+  <img src="./assets/readme/branch.webp" width="100%" alt="左边保留悬潮移动版的验收结果，右边的分支尝试暗场布光">
 </p>
 
 </details>
@@ -236,7 +264,7 @@
 
 ## 快速开始
 
-本次发布提供源码。准备好 Git 和 [Bun](https://bun.sh/) 1.3 或更高版本。
+仓库提供 mk.126 源码。上面的新版外观与图文批注是开发预览，尚未包含在这个版本里。准备好 Git 和 [Bun](https://bun.sh/) 1.3 或更高版本。
 
 ```bash
 git clone https://github.com/kyoka-shuiyue/mirage.git
@@ -275,4 +303,4 @@ Mirage 从 [Proma 社区版](https://github.com/proma-ai/Proma) 衍生而来。�
 
 本项目采用 [GNU AGPL-3.0](./LICENSE)。Proma 部分版权归原作者所有。Mirage 修改与新增部分版权归 [kyoka-shuiyue](https://github.com/kyoka-shuiyue) 所有。第三方组件保留各自的许可与署名。
 
-<!-- README 1.0.3 · Mirage 0.19.126-mk.126 · UI preview 0.19.129-mk.129 · 2026-12-26 -->
+<!-- README 1.0.4 · Mirage 0.19.126-mk.126 · UI preview 0.19.132-mk.132 · 2026-12-26 -->
