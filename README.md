@@ -1,10 +1,12 @@
 <p align="center">
-  <img src="./assets/readme/mirage-signature.png" width="100%" alt="Mirage 镜花水月，湖面上的蓝色月牙与白莲">
+  <a href="https://www.bilibili.com/video/BV1sdSJzgEXs/"><img src="./assets/readme/mirage-signature.png" width="100%" alt="在哔哩哔哩观看 Mirage 产品演示。Mirage 镜花水月，湖面上的蓝色月牙与白莲"></a>
 </p>
 
 <p align="center"><b>Mirage 是本地优先的桌面 AI Agent。</b>让不同模型分工，在同一个窗口里改代码、跑命令、看网页。</p>
 
-<p align="center"><b>简体中文</b> · <a href="./README.en.md">English</a> · <a href="#快速开始">从源码启动</a> · <a href="https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/Lunar-Seas.zip">下载《月面志》（ZIP）</a> · <a href="#功能图鉴">全部功能</a></p>
+<p align="center"><b>简体中文</b> · <a href="./README.en.md">English</a> · <a href="#快速开始">从源码启动</a> · <a href="#功能图鉴">全部功能</a></p>
+
+<p align="center"><b><a href="https://www.bilibili.com/video/BV1sdSJzgEXs/">观看演示 · 2 分 30 秒</a></b>　·　<a href="https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/Lunar-Seas.zip">下载片中的《月面志》（ZIP）</a></p>
 
 <p align="center">
   <img src="./assets/readme/studio-day.webp" width="100%" alt="Mirage 开发版实窗。经典蓝底色透出新月与湖面，输入框里写着制作可旋转月球的要求，下方是示例用量日历。">
@@ -12,7 +14,7 @@
 
 <p align="center">经典蓝 · <a href="./assets/readme/studio-night.webp">看深色效果</a> · <a href="./assets/readme/mirage-daybreak.png">新月湖景壁纸原图</a></p>
 
-> 公开源码为 **0.19.126-mk.126**。实窗截图来自 **mk.132–134 开发版**，使用测试工作区的示例会话和用量。新版主题和带缩略图的网页批注仍在开发中。
+> 公开源码为 **0.19.126-mk.126**。截图和视频取自 **mk.132–135 开发版**，使用示例会话和用量。新版主题、网页批注缩略图等细节与公开版有差异。
 
 ## Fusion · 让两个模型分工
 
@@ -22,7 +24,7 @@
   <img src="./assets/readme/fusion-moon.png" width="100%" alt="Fusion 输入示意。任务是做一个可以转动的 3D 月球，示例搭配为 GPT-6.3 Astra 和 DeepSeek。">
 </p>
 
-上图仅示意模型搭配。以《月面志》为例，主模型可以先定好验收条件，让子 Agent 实现拖动和光照。验收时，转到月球背面再调光，看阴影是否跟着变，视角能否保持不动。发现问题就交回子 Agent 修改。
+[从 00:59 看 Fusion 分工](https://www.bilibili.com/video/BV1sdSJzgEXs/?t=59)。在《月面志》的演示里，GPT 负责定验收条件，DeepSeek 负责写代码。第一次切到月球背面时，莫斯科海的标记偏了。主模型把问题交回去，修改后再放大，确认目标仍在画面正中。
 
 **能不能省钱，取决于两个模型的单价、用量和返工次数。** 在「Token 用量」里填好各自的单价，就能按模型查看估算费用。
 
@@ -57,6 +59,8 @@
 开发版在批注旁保留选区缩略图，点「看全图」能找回原来的位置。截图只暂存在本机内存里。点「加入草稿」后，位置和建议会写入你选的 Agent 输入框，由你确认发送。「继续修改」只带上已添加且未完成的批注。
 
 [看完整分屏](./assets/readme/lunar-split.webp) · [回看框选位置](./assets/readme/lunar-place.webp) · [看浅色界面](./assets/readme/lunar-cream.webp)
+
+[从 02:09 看网页批注](https://www.bilibili.com/video/BV1sdSJzgEXs/?t=129)。框选静海，点开缩略图回看位置，再按住「原版」对照修改前后的标记。演示中的批注留在草稿里，引线画在本地副本上。
 
 六种分屏布局都能调整比例。双击分隔线可以均分，排错了可以撤销。记住布局时只保存排法和比例，收起栏位后，里面的任务还能继续运行。
 
@@ -200,4 +204,4 @@ Mirage 从 [Proma 社区版](https://github.com/proma-ai/Proma) 衍生而来。�
 
 本项目采用 [GNU AGPL-3.0](./LICENSE)。Proma 部分版权归原作者所有。Mirage 修改与新增部分版权归 [kyoka-shuiyue](https://github.com/kyoka-shuiyue) 所有。第三方组件保留各自的许可与署名。
 
-<!-- README 1.0.5 · Mirage 0.19.126-mk.126 · UI previews mk.132–134 · 2026-12-26 -->
+<!-- README 1.0.6 · Mirage 0.19.126-mk.126 · UI previews mk.132–135 · 2026-12-26 -->

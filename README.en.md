@@ -1,10 +1,12 @@
 <p align="center">
-  <img src="./assets/readme/mirage-signature.png" width="100%" alt="Mirage 镜花水月, a blue crescent and a white lotus reflected in a lake">
+  <a href="https://www.bilibili.com/video/BV1sdSJzgEXs/"><img src="./assets/readme/mirage-signature.png" width="100%" alt="Watch the Mirage demo on Bilibili. Mirage 镜花水月, a blue crescent and a white lotus reflected in a lake"></a>
 </p>
 
 <p align="center"><b>Mirage is a local-first desktop AI agent.</b> Split work between models and review the results in one window.</p>
 
-<p align="center"><a href="./README.md">简体中文</a> · <b>English</b> · <a href="#quick-start">Run from source</a> · <a href="https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/Lunar-Seas.zip">Download Lunar Seas (ZIP)</a> · <a href="#feature-guide">All features</a></p>
+<p align="center"><a href="./README.md">简体中文</a> · <b>English</b> · <a href="#quick-start">Run from source</a> · <a href="#feature-guide">All features</a></p>
+
+<p align="center"><b><a href="https://www.bilibili.com/video/BV1sdSJzgEXs/">Watch the demo · 2 min 30 sec (Chinese)</a></b> · <a href="https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/Lunar-Seas.zip">Download Lunar Seas (ZIP)</a></p>
 
 <p align="center">
   <img src="./assets/readme/studio-day.webp" width="100%" alt="Mirage development build in Classic Blue. A request for a rotating Moon sits above a sample usage calendar, with a crescent and lake visible through the window.">
@@ -12,7 +14,7 @@
 
 <p align="center">Classic Blue · <a href="./assets/readme/studio-night.webp">Dark view</a> · <a href="./assets/readme/mirage-daybreak.png">Original lake wallpaper</a></p>
 
-> The public source is **0.19.126-mk.126**. App screenshots show **development builds mk.132–134** with sample conversations and usage in a test workspace. The new themes and thumbnail previews for browser notes are still in development.
+> The public source is **0.19.126-mk.126**. Screenshots and video show **development builds mk.132–135** with sample conversations and usage. The themes and browser note previews differ from the public version.
 
 ## Fusion · Choose a model for each role
 
@@ -22,7 +24,7 @@ In the Agent composer, select **执行 → Fusion**. Pick a strong lead model to
   <img src="./assets/readme/fusion-moon-en.png" width="100%" alt="Illustration of the Fusion composer with GPT-6.3 Astra and DeepSeek selected for a request to build a rotating 3D Moon.">
 </p>
 
-The model pairing above is illustrative. For a project like *Lunar Seas*, the lead could define a test before the worker builds the rotation and lighting controls. Turn the Moon to the far side, then move the light. The shadows should shift and the view should stay put. If the test fails, the lead sends the issue back to the worker.
+[Watch Fusion at 00:59](https://www.bilibili.com/video/BV1sdSJzgEXs/?t=59). In the *Lunar Seas* demo, GPT defines what to check and DeepSeek writes the code. On the first attempt, the marker for the Sea of Moscow drifts off center when the Moon turns. GPT sends the issue back to DeepSeek, then checks that the marker stays centered when the view zooms in.
 
 **Whether this saves money depends on both models’ rates, token usage and the number of revisions.** Enter your rates in Token usage to compare estimates by model.
 
@@ -57,6 +59,8 @@ Drag a conversation in from the left, or a page or terminal from the right. Open
 The development build shows a thumbnail next to your note. Select 看全图 to find the area on the original page. Screenshots stay in local memory. Select 加入草稿 to put the location and suggestion in the chosen agent’s draft. You decide when to send it. 继续修改 includes only notes you’ve added and haven’t marked as done.
 
 [Full split view](./assets/readme/lunar-split.webp) · [Original selection](./assets/readme/lunar-place.webp) · [Light view](./assets/readme/lunar-cream.webp)
+
+[Watch browser notes at 02:09](https://www.bilibili.com/video/BV1sdSJzgEXs/?t=129). Select the Sea of Tranquility, open the thumbnail to see the original selection and hold the comparison button to see the previous marker. The demo keeps the note in a draft and adds the leader line to a local copy.
 
 Resize any of six layouts, double-click a divider to even out the panes or undo a layout change. Saved layouts remember only the arrangement and proportions. Closing a pane leaves its task running.
 
@@ -200,4 +204,4 @@ Mirage is derived from the [Proma community edition](https://github.com/proma-ai
 
 Released under the [GNU AGPL-3.0](./LICENSE). The original authors retain the copyright to Proma. Mirage modifications and additions are copyright [kyoka-shuiyue](https://github.com/kyoka-shuiyue). Third-party components retain their respective licenses and notices.
 
-<!-- README 1.0.5 · Mirage 0.19.126-mk.126 · UI previews mk.132–134 · 2026-12-26 -->
+<!-- README 1.0.6 · Mirage 0.19.126-mk.126 · UI previews mk.132–135 · 2026-12-26 -->
