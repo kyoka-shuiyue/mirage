@@ -1,147 +1,92 @@
 <p align="center">
-  <img src="./assets/readme/mirage-en.svg" width="100%" alt="Mirage · A local-first desktop AI agent">
+  <img src="./assets/readme/mirage-signature.png" width="100%" alt="Mirage 镜花水月, a blue crescent and a white lotus reflected in a lake">
 </p>
 
-<p align="center"><a href="./README.md">简体中文</a> · <b>English</b> · <a href="#quick-start">Quick&nbsp;start</a> · <a href="#feature-guide">Features</a> · <a href="#try-the-examples">Try the examples</a> · <a href="https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/Mirage-examples.zip">Download examples (ZIP)</a></p>
+<p align="center"><b>Mirage is a local-first desktop AI agent.</b> Split work between models and review the results in one window.</p>
 
-**Choose one model to plan and review, and another to build.** Mirage is a local-first desktop AI agent. Conversations, project files, a terminal and a browser share one window. Try the 3D watch movement below to see how two models can work together.
-
-> The source here is **mk.126**. The screenshots show the **mk.132 development preview** with example conversations and assignments. [Try the interactive examples](#try-the-examples)
-
-## Fusion · Choose a lead and a worker
-
-> Make a watch movement I can take apart layer by layer. I chose white gold and rotated it to −41°. Keep both settings when I put it back together.
+<p align="center"><a href="./README.md">简体中文</a> · <b>English</b> · <a href="#quick-start">Run from source</a> · <a href="https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/Lunar-Seas.zip">Download Lunar Seas (ZIP)</a> · <a href="#feature-guide">All features</a></p>
 
 <p align="center">
-  <img src="./assets/readme/fusion-en.gif" width="100%" alt="The lead sets the acceptance criteria. The worker builds a five-layer exploded view. After reassembly the lead checks the white gold finish and the −41° angle.">
+  <img src="./assets/readme/studio-day.webp" width="100%" alt="Mirage development build in Classic Blue. A request for a rotating Moon sits above a sample usage calendar, with a crescent and lake visible through the window.">
 </p>
 
-Open **执行 → Fusion** in the Agent composer. Choose a lead model to plan and review the work, and a worker to implement it. In this example, reassembling the watch brings back the rose gold finish. The lead flags the mismatch, the worker fixes it and the lead checks again.
+<p align="center">Classic Blue · <a href="./assets/readme/studio-night.webp">Dark view</a> · <a href="./assets/readme/mirage-daybreak.png">Original lake wallpaper</a></p>
 
-For repeated file reads and edits, you can use a lower-priced worker and reserve a stronger model for key decisions. In Token usage, enter your prices to estimate costs by model. **Include revisions when comparing costs.**
+> The public source is **0.19.126-mk.126**. App screenshots show **development builds mk.132–134** with sample conversations and usage in a test workspace. The new themes and thumbnail previews for browser notes are still in development.
 
-[Watch movement file](./examples/showcase/calibre.html) · [Static workflow](./assets/readme/fusion-en.svg) · [Delegation rules](./apps/electron/default-skills/fusion/SKILL.md)
+## Fusion · Choose a model for each role
+
+In the Agent composer, select **执行 → Fusion**. Pick a strong lead model to plan and review the work. You can assign a lower-priced model to read files, write code and make revisions. The two agents can use different providers or share the same model.
+
+<p align="center">
+  <img src="./assets/readme/fusion-moon-en.png" width="100%" alt="Illustration of the Fusion composer with GPT-6.3 Astra and DeepSeek selected for a request to build a rotating 3D Moon.">
+</p>
+
+The model pairing above is illustrative. For a project like *Lunar Seas*, the lead could define a test before the worker builds the rotation and lighting controls. Turn the Moon to the far side, then move the light. The shadows should shift and the view should stay put. If the test fails, the lead sends the issue back to the worker.
+
+**Whether this saves money depends on both models’ rates, token usage and the number of revisions.** Enter your rates in Token usage to compare estimates by model.
+
+[See the model picker](./assets/readme/fusion-picker.webp) · [Fusion delegation rules](./apps/electron/default-skills/fusion/SKILL.md)
+
+## Lunar Seas · Explore the far side
+
+Watch the craters near the Sea of Tranquility. In this recording of *Lunar Seas*, the camera stays still as the light moves across the surface.
+
+<p align="center">
+  <img src="./assets/readme/luna-en.webp" width="100%" alt="Lunar Seas in motion. As the light moves across the Sea of Tranquility, shadows shift along the crater rims.">
+</p>
+
+**[Download Lunar Seas (ZIP)](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/Lunar-Seas.zip)** · [View the HTML source](./examples/showcase/lunar-seas.html)
+
+Unzip the archive and open `Lunar-Seas.html` in your browser. It runs offline without Mirage or a model account.
+
+- Drag the Moon to see the far side. Move the **Light angle** slider to see shadows change along ridges and crater walls.
+- Use the arrows to visit five lunar seas, from the Sea of Tranquility to the Sea of Moscow. Switch between English and Chinese at the top right.
+- Choose **Save image** to export the current view and lighting as a **3200 × 2000 PNG**.
+
+Surface maps come from the [NASA SVS CGI Moon Kit](https://science.nasa.gov/svs/cgi-moon-kit/), created by Ernie Wright (USRA) using LRO/LOLA elevation data and LROC WAC imagery (ASU). The [IAU / USGS Gazetteer of Planetary Nomenclature](https://planetarynames.wr.usgs.gov/Feature/3691) provides names and coordinates. The viewer exaggerates slopes and brightens the dark side to show relief. You control the light independently of the Moon’s current phase.
+
+## Mark up a page beside the conversation
+
+Drag a conversation in from the left, or a page or terminal from the right. Open *Lunar Seas* beside the conversation, draw a box around the Moon and add a note like “Change the Sea of Tranquility marker to a thin white ring. Keep it the same size as I zoom.”
+
+<p align="center">
+  <img src="./assets/readme/lunar-note.webp" width="100%" alt="Close-up of the development build. A thumbnail of the selected area, an editable note and the Add to draft button sit below the lighting control.">
+</p>
+
+The development build shows a thumbnail next to your note. Select 看全图 to find the area on the original page. Screenshots stay in local memory. Select 加入草稿 to put the location and suggestion in the chosen agent’s draft. You decide when to send it. 继续修改 includes only notes you’ve added and haven’t marked as done.
+
+[Full split view](./assets/readme/lunar-split.webp) · [Original selection](./assets/readme/lunar-place.webp) · [Light view](./assets/readme/lunar-cream.webp)
+
+Resize any of six layouts, double-click a divider to even out the panes or undo a layout change. Saved layouts remember only the arrangement and proportions. Closing a pane leaves its task running.
+
+## When to use Ultra or Persistent
+
+<p align="center">
+  <img src="./assets/readme/mode-ultra.webp" width="48%" alt="Ultra selected in the reasoning panel">
+  <img src="./assets/readme/mode-persistent.webp" width="48%" alt="Persistent selected in the reasoning panel">
+</p>
+
+<p align="center">Full size · <a href="./assets/readme/mode-ultra.webp">Ultra</a> · <a href="./assets/readme/mode-persistent.webp">Persistent</a></p>
+
+**[Ultra](./apps/electron/default-skills/ultra/SKILL.md) can run independent checks in parallel.** One agent could check the coordinates, another could test the mobile layout and a third could verify the export. The lead reviews their results together.
+
+**[Persistent](./apps/electron/default-skills/persistent/SKILL.md) follows one goal through several steps.** For mobile export, the agent could check for an obstructed button, fix it, save the image and open the file to verify its dimensions. It stops when the goal is met, work is blocked or permission is needed. You can pause or stop it at any time.
+
+Choose one in the reasoning panel. Both work with Fusion and may increase token usage. The figures in the development build are estimates. Actual usage varies by task.
+
+## Eight themes and five wallpaper tints
+
+In the development build, turn off wallpaper to choose from [eight independent themes](./assets/readme/palettes.webp). The five light and three dark themes don’t come in pairs. [Vellum](./assets/readme/court.webp) adds a pale yellow glow around the composer. [Carbon](./assets/readme/carbon.webp) puts small points of light on either side.
+
+With wallpaper on, you have [five tints](./assets/readme/bases.webp) to choose from — Sea White, Pine Green, Apricot, Classic Blue and Graphite. Adjust opacity and blur separately. Mirage remembers your theme and your wallpaper tint independently.
+
+[Download the examples (ZIP)](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/Mirage-examples.zip), unzip the archive and open `workspaces.html` in your browser. The workspace viewer includes 23 screenshots. Drag the divider to compare themes, or try different tints on three wallpapers.
 
 <details>
-<summary><b>Choose a worker and inspect the review conversation</b></summary>
+<summary><b>Try eight more offline examples, individually or as a ZIP</b></summary>
 
-The worker can follow the lead model or use a different model you have configured, including one from another provider.
-
-<p align="center">
-  <img src="./assets/readme/choose-models.webp" width="100%" alt="Fusion worker menu with an option to follow the lead or select another provider">
-</p>
-
-On the left, the lead checks the result. On the right, the same worker returns two revisions. The conversation illustrates the roles. You can try the watch yourself offline.
-
-<p align="center">
-  <img src="./assets/readme/fusion-review.webp" width="100%" alt="The lead asks to keep the angle and finish, and the worker fixes a finish reset during reassembly.">
-</p>
-
-</details>
-
-## Persistent · Follow one goal through several checks
-
-> Get the Suspended Tide installation ready for mobile. Check the full view, change the lighting from dark to daylight, then export a portrait poster.
-
-<p align="center">
-  <img src="./assets/readme/persistent-en.gif" width="100%" alt="In a phone-sized browser, return to the full view, select daylight, save a portrait PNG and verify its dimensions.">
-</p>
-
-Turn on **Persistent** in the reasoning control. When work remains and there is a clear next step, the agent continues. It stops when it reaches the goal, hits a blocker or needs your permission. You can add instructions, pause or stop along the way.
-
-At a width of 390 pixels, we moved from the side gallery to the full view, changed the lighting and opened the export preview. We then checked the downloaded file. It was a **1440 × 2560 portrait PNG**.
-
-[Suspended Tide file](./examples/showcase/loom.html) · [Static workflow](./assets/readme/persistent-en.svg) · [Continuation rules](./apps/electron/default-skills/persistent/SKILL.md)
-
-<details>
-<summary><b>See the mobile controls, the activity log and the Persistent setting</b></summary>
-
-From left to right, the installation, the daylight controls and the saved poster at the same phone width. The sample conversation illustrates how the agent could fix an obscured control, retest it and continue with the export.
-
-<p align="center">
-  <img src="./assets/readme/narrow.webp" width="100%" alt="Suspended Tide in a phone viewport, its lighting controls and a successful 1440 × 2560 export">
-</p>
-
-<p align="center">
-  <img src="./assets/readme/active-goal.webp" width="100%" alt="An example log follows one goal through checking a control, revisiting the page, changing the lighting and verifying poster dimensions.">
-</p>
-
-<p align="center">
-  <img src="./assets/readme/persistent-mode.webp" width="100%" alt="Persistent control with a note about continuation and extra usage">
-</p>
-
-</details>
-
-## Ultra · Run independent tasks in parallel
-
-One agent handles the five layers of the movement, another switches the case between rose and white gold, and a third checks the phone layout. The lead brings their work together and tests the complete page.
-
-<p align="center">
-  <img src="./assets/readme/parallel.webp" width="100%" alt="Three example conversations show work on the exploded view, case materials and phone layout.">
-</p>
-
-**Which mode fits?** Fusion assigns roles. Ultra runs independent work in parallel. Persistent carries a single goal through repeated checks. Pick either Ultra or Persistent in the reasoning control. Both can work with Fusion and both may increase token usage.
-
-## Split views and browser review
-
-Drag a conversation in from the left, or a web page or terminal from the right. Here the conversation and terminal sit beside a map of the Mirage source tree. Click 定位 Fusion to locate the files behind the feature.
-
-<p align="center">
-  <img src="./assets/readme/workspace.webp" width="100%" alt="Mirage with a conversation and terminal on the left and the interactive source map on the right">
-</p>
-
-Resize any of the six layouts, double-click a divider for equal panes or undo a layout change. A saved layout remembers the arrangement and proportions. Closing a pane leaves its task running.
-
-**Change your mind without selecting the area again.** Draw a box around 定位 Fusion and ask for a dark background, white type and the original icon. To add “Keep the button size,” use 看全图 to check the original location, edit the note and add it to the draft again. If you haven’t manually changed that passage, Mirage updates it in place.
-
-<p align="center">
-  <img src="./assets/readme/compare-en.gif" width="100%" alt="Select the Fusion button, see it outlined in the original page, revise its note, then hold to compare the old and new styles.">
-</p>
-
-Select an element or draw a region to capture a reference. The screenshots stay in local memory. The text goes to the chosen agent’s draft for you to review and send. 继续修改 includes only notes you have already added and haven’t marked as done.
-
-[Source map file](./examples/showcase/atlas.html) · [Note editor](./assets/readme/annotate.webp) · [Original location](./assets/readme/location.webp) · [Updated draft](./assets/readme/draft.webp) · [Result](./assets/readme/compare.webp)
-
-## Workspace · Eight themes and five wallpaper tints
-
-**With wallpaper off, pick a complete theme.** Vellum puts a soft yellow glow around the composer on an ivory surface. Carbon places small points of light on either side of a dark composer. Each of the five light and three dark themes has its own colors and texture.
-
-<p align="center">
-  <img src="./assets/readme/court.webp" width="100%" alt="The light Vellum workspace with the activity calendar, model breakdown and four figures below the composer">
-</p>
-
-<p align="center">
-  <img src="./assets/readme/palettes.webp" width="100%" alt="Eight themes. Tide, Tidal Blue, Crystal, Vellum, Clay, Pine, Obsidian and Carbon.">
-</p>
-
-Start a task under the greeting. Select a day on the heatmap or switch the model breakdown between 7 and 30 days. In narrow windows, the calendar shortens to keep the key numbers visible.
-
-**With wallpaper on, choose a tint.** Preview Sea White, Pine Green, Apricot, Classic Blue and Graphite on your own image. Adjust opacity and blur separately. Switch off the wallpaper to return to your theme. Turn it on again to restore your last tint.
-
-<p align="center">
-  <img src="./assets/readme/paper-day.webp" width="100%" alt="Daybreak behind the blue desktop interface, with a translucent composer and sidebar">
-</p>
-
-<details>
-<summary><b>Compare tints on one wallpaper or see two dark themes</b></summary>
-
-<p align="center">
-  <img src="./assets/readme/bases.webp" width="100%" alt="Five tint previews on the Daybreak image with opacity and blur presets below">
-</p>
-
-[Carbon](./assets/readme/carbon.webp) · [Obsidian](./assets/readme/obsidian.webp) · [Cinnabar with Apricot](./assets/readme/paper-red.webp) · [Moonrise with Graphite](./assets/readme/paper-night.webp) · [Original Daybreak art](./assets/readme/paper-source.webp)
-
-</details>
-
-The [workspace viewer](./examples/showcase/workspaces.html) contains 23 screenshots. Drag the divider to compare eight themes, or try five tints on each of three original wallpapers made with the landscape editor. Choose English in the viewer to switch its controls.
-
-## Try the examples
-
-**[Download eight offline examples (ZIP)](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/Mirage-examples.zip)**, unzip the archive and open any HTML file. To get just one, follow its link below and click **Download raw file** in GitHub. You don’t need an account or an API key. Use a browser with WebGL 2 for the 3D scenes.
-
-<p align="center">
-  <img src="./assets/readme/glacier.webp" width="100%" alt="A flight over a simulated glacier with contour lines, route markers and an elevation profile">
-</p>
+**[Download eight offline examples (ZIP)](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/Mirage-examples.zip)**, unzip the archive and open any HTML file. For a single example, follow its link below and select **Download raw file** on GitHub. You don’t need an account or an API key. Use a browser with WebGL 2 for the 3D scenes. *Lunar Seas* is a separate download.
 
 | Individual file | Try this |
 | --- | --- |
@@ -154,117 +99,69 @@ The [workspace viewer](./examples/showcase/workspaces.html) contains 23 screensh
 | [Mirage source map](./examples/showcase/atlas.html) | Locate Fusion and open its three landmarks. The map covers 1,099 TypeScript files from [12a8ecd](https://github.com/kyoka-shuiyue/mirage/commit/12a8ecd0525a7d8fbb9c6fe6ed398804c6ed59e6). |
 | [Workspace viewer](./examples/showcase/workspaces.html) | Switch themes or wallpapers, drag the divider and zoom in on the heatmap and composer. |
 
-> **About the demos**　The application source is mk.126. The app screenshots show the local mk.132 development preview, including the new appearance settings and visual notes. Seven web projects are interactive. The workspace viewer compares screenshots. Conversations, assignments, usage and costs are offline examples. No online model was called. We tested the browser actions and poster export locally and used a script to change the button color.
+</details>
 
 ## Feature guide
 
-Expand a section for controls and screenshots. The application UI shown here is in Chinese.
+Expand any section and follow the links to see the original screenshots. The app UI is in Chinese.
 
 <details>
 <summary><b>01　Move from Chat to Agent and inspect the work</b></summary>
 
-Discuss the approach in Chat, then use the control under a response to carry the text of the conversation into Agent. Attachments and tool activity stay in Chat. Quick tasks respect your send shortcut. Agent and Chat without a usable model open a draft. Chat with a model selected can send to a new conversation directly.
+Discuss the approach in Chat, then use the control under a response to carry the text of the conversation into Agent. Attachments and tool activity stay in Chat. Quick tasks respect your send shortcut. Agent and Chat without a usable model open a draft. Chat with a model selected can send to a new conversation directly. [Switch to Agent](./assets/readme/chat.webp)
 
-<p align="center">
-  <img src="./assets/readme/chat.webp" width="100%" alt="Switch to Agent control under a Chat response">
-</p>
-
-The activity log lists progress updates, tool calls and command results in order. It collapses on completion, leaving the answer visible. Expand a file read to check the source, review changes, edit text or preview images, PDFs and Office documents in the side panel.
-
-<p align="center">
-  <img src="./assets/readme/process.webp" width="100%" alt="Tool calls, progress and the final answer in the glacier flight example">
-</p>
+The activity log lists progress updates, tool calls and command results in order. It collapses on completion, leaving the answer visible. Expand a file read to check the source, review changes, edit text or preview images, PDFs and Office documents in the side panel. [Activity log](./assets/readme/process.webp)
 
 </details>
 
 <details>
 <summary><b>02　Execution, plans, goals and conversation branches</b></summary>
 
-Use 执行 to act, 计划 to plan, 目标 to pin an outcome with a round limit, or Fusion to assign roles. Reasoning levels depend on the model. Ultra and Persistent appear at the end of the slider on some models and as separate controls on others.
+Use 执行 to act, 计划 to plan, 目标 to pin an outcome with a round limit, or Fusion to assign roles. Reasoning levels depend on the model. Ultra and Persistent appear at the end of the slider on some models and as separate controls on others. [Conversation modes](./assets/readme/control.webp)
 
-<p align="center">
-  <img src="./assets/readme/control.webp" width="100%" alt="Conversation menu with execution, planning, goal and Fusion modes">
-</p>
-
-Use 从此处探索 under a reply to try another approach with the history up to that point. The original stays in place. Bring a useful finding back to the main conversation as a draft.
-
-<p align="center">
-  <img src="./assets/readme/branch.webp" width="100%" alt="The original Suspended Tide mobile check on the left and a branch exploring darker lighting on the right">
-</p>
+Use 从此处探索 under a reply to try another approach with the history up to that point. The original stays in place. Bring a useful finding back to the main conversation as a draft. [Branch and original conversation](./assets/readme/branch.webp)
 
 </details>
 
 <details>
 <summary><b>03　Projects, memory, Skills and MCP</b></summary>
 
-Keep conversations, working directories and configuration organized by project. Use Memory to separate global preferences from project notes, such as which files to count when updating the source atlas.
+Keep conversations, working directories and configuration organized by project. Use Memory to separate global preferences from project notes, such as which files to count when updating the source atlas. [Project memory](./assets/readme/memory.webp)
 
-<p align="center">
-  <img src="./assets/readme/memory.webp" width="100%" alt="Project notes for updating the source atlas">
-</p>
-
-Choose Skills and MCP servers per project. To isolate the effect of a custom rule, right-click a project and disable all external configuration (禁用全部外部配置). This skips external Skills, MCP, instructions and memory while keeping built-in tools. Restore them from the same menu.
-
-<p align="center">
-  <img src="./assets/readme/projects.webp" width="100%" alt="Project menu with MCP and Skills configuration and the external configuration switch">
-</p>
+Choose Skills and MCP servers per project. To isolate the effect of a custom rule, right-click a project and disable all external configuration (禁用全部外部配置). This skips external Skills, MCP, instructions and memory while keeping built-in tools. Restore them from the same menu. [Project settings](./assets/readme/projects.webp)
 
 </details>
 
 <details>
 <summary><b>04　Providers, subscriptions, vision and image generation</b></summary>
 
-Connect an API, a compatible endpoint or a supported subscription in 模型配置. Choose a default model or switch per conversation. For supported text-only agents, select a separate model in 视觉助手 to inspect authorized images.
+Connect an API, a compatible endpoint or a supported subscription in 模型配置. Choose a default model or switch per conversation. For supported text-only agents, select a separate model in 视觉助手 to inspect authorized images. [Provider menu](./assets/readme/providers.webp)
 
-<p align="center">
-  <img src="./assets/readme/providers.webp" width="100%" alt="API, compatible endpoint and subscription options in the provider menu">
-</p>
-
-Choose a provider, model and default size in 生图模型. Use the highest supported quality for an aspect ratio or choose fixed dimensions. Start from text or edit with ordered reference images. Available controls depend on the provider. Results go to `outputs/images/` in the authorized working directory.
-
-<p align="center">
-  <img src="./assets/readme/image.webp" width="100%" alt="Dedicated image provider, default model and output dimensions">
-</p>
+Choose a provider, model and default size in 生图模型. Use the highest supported quality for an aspect ratio or choose fixed dimensions. Start from text or edit with ordered reference images. Available controls depend on the provider. Results go to `outputs/images/` in the authorized working directory. [Image settings](./assets/readme/image.webp)
 
 </details>
 
 <details>
 <summary><b>05　Tokens, cache usage and cost</b></summary>
 
-The welcome page includes an activity calendar. Token usage offers today, 7-day, 30-day and all-time views, with daily breakdowns by model and session. Input, output, cache reads and cache writes are shown separately.
+The welcome page includes an activity calendar. Token usage offers today, 7-day, 30-day and all-time views, with daily breakdowns by model and session. Input, output, cache reads and cache writes are shown separately. [Daily breakdown](./assets/readme/calendar.webp)
 
-<p align="center">
-  <img src="./assets/readme/calendar.webp" width="100%" alt="Sample 30-day usage, cache hit rate, calendar and daily model totals">
-</p>
-
-The parent total includes its workers. Open a worker to see its own usage. Set four rates per model in USD per million tokens. Estimates use current rates. Unpriced usage is marked and excluded from cost totals. Check your provider’s bill for actual charges.
-
-<p align="center">
-  <img src="./assets/readme/usage.webp" width="100%" alt="Example cost breakdown and four editable rates for each model">
-</p>
+The parent total includes its workers. Open a worker to see its own usage. Set four rates per model in USD per million tokens. Estimates use current rates. Unpriced usage is marked and excluded from cost totals. Check your provider’s bill for actual charges. [Rates by model](./assets/readme/usage.webp)
 
 </details>
 
 <details>
 <summary><b>06　Schedules, notes and messaging integrations</b></summary>
 
-For a weekly source atlas update, set the project, instructions and schedule in 定时任务. The example shows the editor at 9 a.m. on Mondays, with the task still disabled.
+For a weekly source atlas update, set the project, instructions and schedule in 定时任务. The example shows the editor at 9 a.m. on Mondays, with the task still disabled. [Scheduled task draft](./assets/readme/automation.webp)
 
-<p align="center">
-  <img src="./assets/readme/automation.webp" width="100%" alt="A weekly source atlas update scheduled for Monday at 09:00, shown as a disabled draft">
-</p>
-
-Open Todo, Calendar, Obsidian and scheduled tasks from 工具. Remote connections include Feishu, Slack, WeChat and DingTalk. Configure permissions for each platform you use. See the [Slack setup guide in Chinese](./docs/slack-bridge.md).
-
-<p align="center">
-  <img src="./assets/readme/tools.webp" width="100%" alt="Tools menu with Todo, Calendar, Obsidian and scheduled tasks">
-</p>
+Open Todo, Calendar, Obsidian and scheduled tasks from 工具. Remote connections include Feishu, Slack, WeChat and DingTalk. Configure permissions for each platform you use. See the [Slack setup guide in Chinese](./docs/slack-bridge.md). [Tools menu](./assets/readme/tools.webp)
 
 </details>
 
 ## Quick start
 
-This repository contains mk.126 source code. The new themes and visual annotations are still in development. Install Git and [Bun](https://bun.sh/) 1.3 or later.
+To run Mirage **mk.126** from source, install Git and [Bun](https://bun.sh/) 1.3 or later.
 
 ```bash
 git clone https://github.com/kyoka-shuiyue/mirage.git
@@ -303,4 +200,4 @@ Mirage is derived from the [Proma community edition](https://github.com/proma-ai
 
 Released under the [GNU AGPL-3.0](./LICENSE). The original authors retain the copyright to Proma. Mirage modifications and additions are copyright [kyoka-shuiyue](https://github.com/kyoka-shuiyue). Third-party components retain their respective licenses and notices.
 
-<!-- README 1.0.4 · Mirage 0.19.126-mk.126 · UI preview 0.19.132-mk.132 · 2026-12-26 -->
+<!-- README 1.0.5 · Mirage 0.19.126-mk.126 · UI previews mk.132–134 · 2026-12-26 -->
