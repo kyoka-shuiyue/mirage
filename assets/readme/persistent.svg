@@ -1,71 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="648" viewBox="0 0 1200 648" role="img" aria-labelledby="title desc">
-<title id="title">Persistent 持续推进</title>
-<desc id="desc">预览窄屏、找到问题、缩小唱片、点击日程并核对四场演出。 离线示意。</desc>
-<rect x="1" y="1" width="1198" height="646" rx="24" fill="#F4F7FC" stroke="#DBE4F0" stroke-width="2"/><g id="heading">
-<g id="mode-icon" transform="translate(55 44) scale(1.03)">
-<path d="M20 20C14 11 11 8 6 10C-6 15 2 38 15 26L25 14C38 2 46 25 34 30C29 32 26 29 20 20" fill="none" stroke="#2158CE" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-</g>
-<text x="114" y="78" font-size="42" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="650" text-anchor="start" fill="#152237">Persistent</text><text x="327" y="76" font-size="25" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="500" text-anchor="start" fill="#41536C">持续推进示意</text><text x="1144" y="75" font-size="27" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="600" text-anchor="end" fill="#152237">让手机首屏能直接打开日程</text><path d="M56 111H1144" fill="none" stroke="#CDD9E8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-</g>
-<g id="progress">
-<path d="M77 163V555" fill="none" stroke="#CDD9E8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M77 163V555" fill="none" stroke="#2158CE" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><g id="step-1">
-<circle cx="77" cy="163" r="12" fill="#2158CE" stroke="#2158CE" stroke-width="2"/><g>
-<g transform="translate(77 163) scale(0.84)">
-<path d="M-8 0l5 5L8 -6" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-</g>
-
-</g>
-<text x="116" y="170" font-size="22" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="600" text-anchor="start" fill="#2158CE">预览  ·  打开首页</text><text x="115" y="211" font-size="30" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="500" text-anchor="start" fill="#152237">先看 360 × 570 的窄屏。</text>
-</g>
-<g id="step-2">
-<circle cx="77" cy="261" r="12" fill="#2158CE" stroke="#2158CE" stroke-width="2"/><g>
-<g transform="translate(77 261) scale(0.84)">
-<path d="M-8 0l5 5L8 -6" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-</g>
-
-</g>
-<text x="116" y="268" font-size="22" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="600" text-anchor="start" fill="#2158CE">检查  ·  找到问题</text><text x="115" y="309" font-size="30" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="500" text-anchor="start" fill="#152237">「查看日程」落在首屏下方。</text>
-</g>
-<g id="step-3">
-<circle cx="77" cy="359" r="12" fill="#2158CE" stroke="#2158CE" stroke-width="2"/><g>
-<g transform="translate(77 359) scale(0.84)">
-<path d="M-8 0l5 5L8 -6" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-</g>
-
-</g>
-<text x="116" y="366" font-size="22" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="600" text-anchor="start" fill="#2158CE">修复  ·  调整布局</text><text x="115" y="407" font-size="30" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="500" text-anchor="start" fill="#152237">让唱片随屏幕高度缩小。</text>
-</g>
-<g id="step-4">
-<circle cx="77" cy="457" r="12" fill="#2158CE" stroke="#2158CE" stroke-width="2"/><g>
-<g transform="translate(77 457) scale(0.84)">
-<path d="M-8 0l5 5L8 -6" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-</g>
-
-</g>
-<text x="116" y="464" font-size="22" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="600" text-anchor="start" fill="#2158CE">重试  ·  点击按钮</text><text x="115" y="505" font-size="30" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="500" text-anchor="start" fill="#152237">按钮露出来了，点开日程。</text>
-</g>
-<g id="step-5">
-<g>
-<circle cx="77" cy="555" r="20" fill="#E5EEFF" stroke="none" stroke-width="1"/>
-</g>
-<circle cx="77" cy="555" r="12" fill="#2158CE" stroke="#2158CE" stroke-width="2"/><g>
-<g transform="translate(77 555) scale(0.84)">
-<path d="M-8 0l5 5L8 -6" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-</g>
-
-</g>
-<text x="116" y="562" font-size="22" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="600" text-anchor="start" fill="#2158CE">核对  ·  完成验收</text><text x="115" y="603" font-size="30" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="500" text-anchor="start" fill="#152237">四场演出都能在首屏看到。</text>
-</g>
-
-</g>
-<g id="calendar" transform="translate(778 145) scale(1)">
-<defs><clipPath id="viewport"><rect width="314" height="472" rx="14"/></clipPath></defs>
-<g clip-path="url(#viewport)">
-<rect x="0" y="0" width="314" height="472" rx="14" fill="#F9F1DE" stroke="none" stroke-width="1"/><g id="schedule" transform="translate(0 0) scale(1)">
-<rect x="0" y="0" width="314" height="472" rx="14" fill="#1B2023" stroke="none" stroke-width="1"/><rect x="20" y="22.0" width="4.5" height="10" rx="3" fill="#F14622" stroke="none" stroke-width="1"/><rect x="26" y="19.0" width="4.5" height="16" rx="3" fill="#F14622" stroke="none" stroke-width="1"/><rect x="32" y="17.0" width="4.5" height="20" rx="3" fill="#F14622" stroke="none" stroke-width="1"/><rect x="38" y="20.0" width="4.5" height="14" rx="3" fill="#F14622" stroke="none" stroke-width="1"/><text x="49" y="34" font-size="20" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="750" text-anchor="start" fill="#F9F1DE">ECHO</text><text x="294" y="34" font-size="19" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="600" text-anchor="end" fill="#F9F1DE">12 月</text><path d="M20 49H294" fill="none" stroke="#F9F1DE" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/><text x="19" y="106" font-size="33" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="700" text-anchor="start" fill="#F9F1DE">演出日程</text><path d="M20 131H294" fill="none" stroke="#64655B" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/><text x="19" y="182" font-size="29" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="700" text-anchor="start" fill="#FF6842">04</text><text x="79" y="181" font-size="20" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="650" text-anchor="start" fill="#F9F1DE">月台尽头</text><text x="294" y="180" font-size="19" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="650" text-anchor="end" fill="#F9F1DE">20:00</text><path d="M20 213H294" fill="none" stroke="#64655B" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/><text x="19" y="264" font-size="29" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="700" text-anchor="start" fill="#F9F1DE">12</text><text x="79" y="263" font-size="20" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="650" text-anchor="start" fill="#F9F1DE">橘子气象台</text><text x="294" y="262" font-size="19" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="650" text-anchor="end" fill="#F9F1DE">19:30</text><path d="M20 295H294" fill="none" stroke="#64655B" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/><text x="19" y="346" font-size="29" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="700" text-anchor="start" fill="#F9F1DE">19</text><text x="79" y="345" font-size="20" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="650" text-anchor="start" fill="#F9F1DE">海盐三重奏</text><text x="294" y="344" font-size="19" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="650" text-anchor="end" fill="#F9F1DE">21:00</text><path d="M20 377H294" fill="none" stroke="#64655B" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/><text x="19" y="428" font-size="29" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="700" text-anchor="start" fill="#F9F1DE">26</text><text x="79" y="427" font-size="20" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="650" text-anchor="start" fill="#F9F1DE">冬日慢车</text><text x="294" y="426" font-size="19" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="650" text-anchor="end" fill="#F9F1DE">19:00</text>
-</g>
-
-</g>
-<rect x="0.5" y="0.5" width="313" height="471" rx="14" fill="none" stroke="#17263F24" stroke-width="1"/>
-</g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="512" viewBox="0 0 1040 512" role="img" aria-labelledby="t d">
+<title id="t">Persistent</title><desc id="d">发现缺口 · 390 像素宽，找不到还原键。 · 调整工具栏 · 腾出空间，把还原键放回来。 · 实际点一次 · 山形、配色、雾气都复位。 · 换色，再导出 · 选「霁夜」，拿到 1440 × 2560 的 PNG。</desc>
+<rect width="1040" height="512" rx="24" fill="#f8f5ea"/>
+<text x="52" y="88" font-size="56" fill="#20271f" font-family="Georgia,serif">Persistent</text>
+<g font-family="Segoe UI,Microsoft YaHei,sans-serif">
+<path d="M54 123H992" stroke="#20271f" opacity=".16"/>
+<text x="54" y="163" font-size="23" font-weight="600" fill="#a64327">01</text><text x="117" y="163" font-size="25" font-weight="600" fill="#20271f">发现缺口</text>
+<text x="462" y="163" font-size="23" fill="#20271f">390 像素宽，找不到还原键。</text>
+<path d="M54 219H992" stroke="#20271f" opacity=".16"/>
+<text x="54" y="259" font-size="23" font-weight="600" fill="#a64327">02</text><text x="117" y="259" font-size="25" font-weight="600" fill="#20271f">调整工具栏</text>
+<text x="462" y="259" font-size="23" fill="#20271f">腾出空间，把还原键放回来。</text>
+<path d="M54 315H992" stroke="#20271f" opacity=".16"/>
+<text x="54" y="355" font-size="23" font-weight="600" fill="#a64327">03</text><text x="117" y="355" font-size="25" font-weight="600" fill="#20271f">实际点一次</text>
+<text x="462" y="355" font-size="23" fill="#20271f">山形、配色、雾气都复位。</text>
+<path d="M54 411H992" stroke="#20271f" opacity=".16"/>
+<text x="54" y="451" font-size="23" font-weight="600" fill="#a64327">04</text><text x="117" y="451" font-size="25" font-weight="600" fill="#20271f">换色，再导出</text>
+<text x="462" y="451" font-size="23" fill="#20271f">选「霁夜」，拿到 1440 × 2560 的 PNG。</text>
+</g></svg>

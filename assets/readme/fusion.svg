@@ -1,76 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="648" viewBox="0 0 1200 648" role="img" aria-labelledby="title desc">
-<title id="title">Fusion 多模型分工</title>
-<desc id="desc">主模型定下切歌不归零的标准。执行模型完成后，主模型检查、退回并复验。 离线示意。</desc>
-<rect x="1" y="1" width="1198" height="646" rx="24" fill="#F4F7FC" stroke="#DBE4F0" stroke-width="2"/><g id="heading">
-<g id="mode-icon" transform="translate(55 44) scale(1.03)">
-<path d="M20 7V14Q20 19 13 19H7V32M20 13Q20 19 27 19H33V32" fill="none" stroke="#2158CE" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20" cy="6" r="5.5" fill="#FFFFFF" stroke="#2158CE" stroke-width="3.3"/><circle cx="7" cy="33" r="5.5" fill="#FFFFFF" stroke="#2158CE" stroke-width="3.3"/><circle cx="33" cy="33" r="5.5" fill="#FFFFFF" stroke="#2158CE" stroke-width="3.3"/>
-</g>
-<text x="114" y="78" font-size="42" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="650" text-anchor="start" fill="#152237">Fusion</text><text x="261" y="76" font-size="25" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="500" text-anchor="start" fill="#41536C">多模型协作示意</text><text x="1144" y="75" font-size="27" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="600" text-anchor="end" fill="#152237">给试听页加上切歌功能</text><path d="M56 111H1144" fill="none" stroke="#CDD9E8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-</g>
-<g id="progress">
-<path d="M77 163V555" fill="none" stroke="#CDD9E8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M77 163V555" fill="none" stroke="#2158CE" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><g id="step-1">
-<circle cx="77" cy="163" r="12" fill="#2158CE" stroke="#2158CE" stroke-width="2"/><g>
-<g transform="translate(77 163) scale(0.84)">
-<path d="M-8 0l5 5L8 -6" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-</g>
-
-</g>
-<text x="116" y="170" font-size="22" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="600" text-anchor="start" fill="#2158CE">主模型  ·  GPT-6.3 Astra</text><text x="115" y="211" font-size="30" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="500" text-anchor="start" fill="#152237">定下标准，切歌时要保留进度。</text>
-</g>
-<g id="step-2">
-<circle cx="77" cy="261" r="12" fill="#2158CE" stroke="#2158CE" stroke-width="2"/><g>
-<g transform="translate(77 261) scale(0.84)">
-<path d="M-8 0l5 5L8 -6" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-</g>
-
-</g>
-<text x="116" y="268" font-size="22" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="600" text-anchor="start" fill="#2158CE">执行模型  ·  DeepSeek-V4.1-Flash-1214</text><text x="115" y="309" font-size="30" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="500" text-anchor="start" fill="#152237">接入音轨，交回第一版。</text>
-</g>
-<g id="step-3">
-<circle cx="77" cy="359" r="12" fill="#2158CE" stroke="#2158CE" stroke-width="2"/><g>
-<g transform="translate(77 359) scale(0.84)">
-<path d="M-8 0l5 5L8 -6" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-</g>
-
-</g>
-<text x="116" y="366" font-size="22" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="600" text-anchor="start" fill="#2158CE">主模型  ·  审核</text><text x="115" y="407" font-size="30" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="500" text-anchor="start" fill="#152237">切歌后从头播放，退回修改。</text>
-</g>
-<g id="step-4">
-<circle cx="77" cy="457" r="12" fill="#2158CE" stroke="#2158CE" stroke-width="2"/><g>
-<g transform="translate(77 457) scale(0.84)">
-<path d="M-8 0l5 5L8 -6" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-</g>
-
-</g>
-<text x="116" y="464" font-size="22" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="600" text-anchor="start" fill="#2158CE">执行模型  ·  返工</text><text x="115" y="505" font-size="30" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="500" text-anchor="start" fill="#152237">记住播放位置，换歌后接着播。</text>
-</g>
-<g id="step-5">
-<g>
-<circle cx="77" cy="555" r="20" fill="#E5EEFF" stroke="none" stroke-width="1"/>
-</g>
-<circle cx="77" cy="555" r="12" fill="#2158CE" stroke="#2158CE" stroke-width="2"/><g>
-<g transform="translate(77 555) scale(0.84)">
-<path d="M-8 0l5 5L8 -6" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-</g>
-
-</g>
-<text x="116" y="562" font-size="22" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="600" text-anchor="start" fill="#2158CE">主模型  ·  复验</text><text x="115" y="603" font-size="30" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="500" text-anchor="start" fill="#152237">切换成功，进度继续往前走。</text>
-</g>
-
-</g>
-<g id="audition" transform="translate(721 149) scale(1)">
-<rect x="0" y="0" width="422" height="462" rx="23" fill="#FFFFFF" stroke="#CEDBED" stroke-width="1.5"/><text x="28" y="49" font-size="26" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="650" text-anchor="start" fill="#152237">配乐试听</text><text x="392" y="47" font-size="19" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="500" text-anchor="end" fill="#556981">切歌测试</text><g id="playhead">
-<rect x="30.1" y="119.041" width="3.8" height="25.917" rx="1.9" fill="#2158CE" stroke="none" stroke-width="1"/><rect x="36.168" y="110.635" width="3.8" height="42.73" rx="1.9" fill="#2158CE" stroke="none" stroke-width="1"/><rect x="42.236" y="116.046" width="3.8" height="31.908" rx="1.9" fill="#2158CE" stroke="none" stroke-width="1"/><rect x="48.303" y="116.118" width="3.8" height="31.765" rx="1.9" fill="#2158CE" stroke="none" stroke-width="1"/><rect x="54.371" y="112.428" width="3.8" height="39.143" rx="1.9" fill="#2158CE" stroke="none" stroke-width="1"/><rect x="60.439" y="118.306" width="3.8" height="27.388" rx="1.9" fill="#2158CE" stroke="none" stroke-width="1"/><rect x="66.507" y="112.666" width="3.8" height="38.667" rx="1.9" fill="#2158CE" stroke="none" stroke-width="1"/><rect x="72.575" y="110.413" width="3.8" height="43.174" rx="1.9" fill="#2158CE" stroke="none" stroke-width="1"/><rect x="78.642" y="114.525" width="3.8" height="34.949" rx="1.9" fill="#2158CE" stroke="none" stroke-width="1"/><rect x="84.71" y="99.711" width="3.8" height="64.578" rx="1.9" fill="#2158CE" stroke="none" stroke-width="1"/><rect x="90.778" y="105.031" width="3.8" height="53.938" rx="1.9" fill="#2158CE" stroke="none" stroke-width="1"/><rect x="96.846" y="103.131" width="3.8" height="57.738" rx="1.9" fill="#2158CE" stroke="none" stroke-width="1"/><rect x="102.914" y="85.963" width="3.8" height="92.073" rx="1.9" fill="#2158CE" stroke="none" stroke-width="1"/><rect x="108.981" y="104.18" width="3.8" height="55.64" rx="1.9" fill="#2158CE" stroke="none" stroke-width="1"/><rect x="115.049" y="90.567" width="3.8" height="82.866" rx="1.9" fill="#2158CE" stroke="none" stroke-width="1"/><rect x="121.117" y="88.713" width="3.8" height="86.574" rx="1.9" fill="#2158CE" stroke="none" stroke-width="1"/><rect x="127.185" y="106.476" width="3.8" height="51.048" rx="1.9" fill="#2158CE" stroke="none" stroke-width="1"/><rect x="133.253" y="90.997" width="3.8" height="82.006" rx="1.9" fill="#2158CE" stroke="none" stroke-width="1"/><rect x="139.32" y="103.958" width="3.8" height="56.085" rx="1.9" fill="#2158CE" stroke="none" stroke-width="1"/><rect x="145.388" y="109.379" width="3.8" height="45.241" rx="1.9" fill="#2158CE" stroke="none" stroke-width="1"/><rect x="151.456" y="102.173" width="3.8" height="59.654" rx="1.9" fill="#2158CE" stroke="none" stroke-width="1"/><rect x="157.524" y="114.17" width="3.8" height="35.659" rx="1.9" fill="#2158CE" stroke="none" stroke-width="1"/><rect x="163.592" y="109.494" width="3.8" height="45.012" rx="1.9" fill="#2158CE" stroke="none" stroke-width="1"/><rect x="169.659" y="105.887" width="3.8" height="52.225" rx="1.9" fill="#2158CE" stroke="none" stroke-width="1"/><rect x="175.727" y="113.442" width="3.8" height="37.116" rx="1.9" fill="#2158CE" stroke="none" stroke-width="1"/><rect x="181.795" y="97.871" width="3.8" height="68.258" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="187.863" y="100.631" width="3.8" height="62.737" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="193.931" y="102.989" width="3.8" height="58.022" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="199.998" y="80.493" width="3.8" height="103.014" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="206.066" y="99.303" width="3.8" height="65.393" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="212.134" y="88.406" width="3.8" height="87.187" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="218.202" y="79.317" width="3.8" height="105.367" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="224.269" y="103.148" width="3.8" height="57.704" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="230.337" y="85.296" width="3.8" height="93.407" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="236.405" y="96.409" width="3.8" height="71.183" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="242.473" y="107.519" width="3.8" height="48.963" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="248.541" y="97.446" width="3.8" height="69.108" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="254.608" y="111.712" width="3.8" height="40.576" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="260.676" y="110.447" width="3.8" height="43.105" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="266.744" y="106.458" width="3.8" height="51.083" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="272.812" y="115.166" width="3.8" height="33.668" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="278.88" y="104.496" width="3.8" height="55.008" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="284.947" y="104.066" width="3.8" height="55.868" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="291.015" y="109.103" width="3.8" height="45.795" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="297.083" y="90.053" width="3.8" height="83.895" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="303.151" y="102.245" width="3.8" height="59.51" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="309.219" y="97.935" width="3.8" height="68.13" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="315.286" y="85.45" width="3.8" height="93.101" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="321.354" y="106.158" width="3.8" height="51.683" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="327.422" y="93.318" width="3.8" height="77.363" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="333.49" y="98.251" width="3.8" height="67.497" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="339.558" y="111.037" width="3.8" height="41.926" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="345.625" y="102.121" width="3.8" height="59.758" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="351.693" y="113.115" width="3.8" height="37.77" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="357.761" y="115.097" width="3.8" height="33.806" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="363.829" y="112.431" width="3.8" height="39.138" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="369.897" y="119.036" width="3.8" height="25.927" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="375.964" y="115.717" width="3.8" height="32.566" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="382.032" y="115.632" width="3.8" height="32.737" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><rect x="388.1" y="120.437" width="3.8" height="23.127" rx="1.9" fill="#ADBED9" stroke="none" stroke-width="1"/><path d="M32 210H390" fill="none" stroke="#D6E0ED" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 210H181.167" fill="none" stroke="#2158CE" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="181.167" cy="210" r="9" fill="#2158CE" stroke="#FFFFFF" stroke-width="3"/><text x="28" y="257" font-size="32" font-family="Consolas, Menlo, ui-monospace, monospace" font-weight="650" text-anchor="start" fill="#2158CE">08.00</text><text x="133" y="257" font-size="21" font-family="Consolas, Menlo, ui-monospace, monospace" font-weight="400" text-anchor="start" fill="#556981">/ 19.20</text><circle cx="366" cy="249" r="22" fill="#2158CE" stroke="none" stroke-width="1"/><path d="M362 242V256M370 242V256" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-</g>
-<g id="tracks">
-<path d="M28 291H394" fill="none" stroke="#DFE6F0" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><g>
-<rect x="19" y="306" width="384" height="59" rx="10" fill="#E5EEFF" stroke="none" stroke-width="1"/>
-</g>
-<text x="37" y="344" font-size="24" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="550" text-anchor="start" fill="#2158CE">音轨 A</text><g>
-<text x="328" y="343" font-size="19" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="600" text-anchor="end" fill="#2158CE">正在播放</text><rect x="350" y="331.0" width="3.8" height="10" rx="1.8" fill="#2158CE" stroke="none" stroke-width="1"/><rect x="356" y="327.0" width="3.8" height="18" rx="1.8" fill="#2158CE" stroke="none" stroke-width="1"/><rect x="362" y="324.0" width="3.8" height="24" rx="1.8" fill="#2158CE" stroke="none" stroke-width="1"/><rect x="368" y="328.0" width="3.8" height="16" rx="1.8" fill="#2158CE" stroke="none" stroke-width="1"/>
-</g>
-<text x="37" y="416" font-size="24" font-family="Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif" font-weight="550" text-anchor="start" fill="#556981">音轨 B</text>
-</g>
-
-</g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="512" viewBox="0 0 1040 512" role="img" aria-labelledby="t d">
+<title id="t">Fusion</title><desc id="d">主模型定标准 · 拆开、合上，角度都要保留。 · 子 Agent 接手 · 把镜组做成可交互的 3D 网页。 · 主模型退回 · 光圈也要锁住，不能回到 ƒ/2.8。 · 返工后再验 · 拆到 100% 再合拢，仍是 ƒ/4。</desc>
+<rect width="1040" height="512" rx="24" fill="#17181a"/>
+<text x="52" y="88" font-size="56" fill="#fffefa" font-family="Georgia,serif">Fusion</text>
+<g font-family="Segoe UI,Microsoft YaHei,sans-serif">
+<path d="M54 123H992" stroke="#fffefa" opacity=".16"/>
+<text x="54" y="163" font-size="23" font-weight="600" fill="#e8bb7a">01</text><text x="117" y="163" font-size="25" font-weight="600" fill="#fffefa">主模型定标准</text>
+<text x="462" y="163" font-size="23" fill="#fffefa">拆开、合上，角度都要保留。</text>
+<path d="M54 219H992" stroke="#fffefa" opacity=".16"/>
+<text x="54" y="259" font-size="23" font-weight="600" fill="#e8bb7a">02</text><text x="117" y="259" font-size="25" font-weight="600" fill="#fffefa">子 Agent 接手</text>
+<text x="462" y="259" font-size="23" fill="#fffefa">把镜组做成可交互的 3D 网页。</text>
+<path d="M54 315H992" stroke="#fffefa" opacity=".16"/>
+<text x="54" y="355" font-size="23" font-weight="600" fill="#e8bb7a">03</text><text x="117" y="355" font-size="25" font-weight="600" fill="#fffefa">主模型退回</text>
+<text x="462" y="355" font-size="23" fill="#fffefa">光圈也要锁住，不能回到 ƒ/2.8。</text>
+<path d="M54 411H992" stroke="#fffefa" opacity=".16"/>
+<text x="54" y="451" font-size="23" font-weight="600" fill="#e8bb7a">04</text><text x="117" y="451" font-size="25" font-weight="600" fill="#fffefa">返工后再验</text>
+<text x="462" y="451" font-size="23" fill="#fffefa">拆到 100% 再合拢，仍是 ƒ/4。</text>
+</g></svg>

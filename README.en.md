@@ -2,101 +2,131 @@
   <img src="./assets/readme/mirage-en.svg" width="100%" alt="Mirage · A local-first desktop AI agent">
 </p>
 
-<p align="center"><a href="./README.md">简体中文</a> · <b>English</b> · <a href="#quick-start">Quick&nbsp;start</a> · <a href="#feature-guide">Features</a></p>
+<p align="center"><a href="./README.md">简体中文</a> · <b>English</b> · <a href="#quick-start">Quick&nbsp;start</a> · <a href="#feature-guide">Features</a> · <a href="#try-the-examples">Try the examples</a></p>
 
-**Choose which model makes decisions and which one does the work.** Mirage puts chats, project files, a terminal and a browser in one desktop window. Follow the work across models, open the page they built and point to what needs changing.
+**You choose which model makes decisions and which one does the work.** Mirage brings conversations, project files, a terminal and a browser into one desktop window. Pair two models to build an interactive lens, then take it apart yourself and see what happens when it goes back together.
 
-## Fusion · Pair two models
+## Fusion · Choose a lead and a worker
 
-Imagine adding a track switcher to an audio preview. **Switching tracks should keep the playhead in place.** The first version starts over. The lead sends it back, the worker fixes it and the lead switches tracks again to check that playback continues.
+> Build a 50 mm lens I can take apart. I want to set the aperture to ƒ/4, rotate the lens, slide the elements apart and bring them back together. Keep both the angle and the aperture.
 
 <p align="center">
-  <img src="./assets/readme/fusion-en.gif" width="100%" alt="Example workflow. The lead sets the playback requirement and catches a reset. The worker fixes it and the lead checks again.">
+  <img src="./assets/readme/fusion-en.gif" width="100%" alt="Fusion example. The lead defines a test, the worker implements the lens, and the lead requests a fix and checks the aperture again.">
 </p>
 
-In the Agent composer, select **执行 → Fusion**. Choose a lead (主模型) to plan, make decisions and review the result. Choose a worker (子 Agent) to implement changes and handle revisions. They can use different providers or share a model.
+In the Agent composer, open **执行 → Fusion**. Pick a lead model to plan, review and summarize. Pick a worker to implement the changes and handle revisions. The models can come from different providers. You can also use the same model for both roles.
 
-A lower-priced worker can reduce the cost of implementation. Coordination and revisions also use tokens. Open Token usage (Token 用量) to see the estimated cost by model.
+For work that involves many file reads and edits, you can choose a lower-priced worker and reserve a more expensive model for key decisions. **Include revisions when you compare costs.** The Token usage view breaks down usage by model and estimates cost using the prices you enter.
 
-[Static workflow](./assets/readme/fusion-en.svg) · [Delegation rules](./apps/electron/default-skills/fusion/SKILL.md)
+[Download the lens](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/optics.html) · [Static workflow](./assets/readme/fusion-en.svg) · [Delegation rules](./apps/electron/default-skills/fusion/SKILL.md)
 
 <details>
-<summary><b>See model selection and a review in Mirage</b></summary>
+<summary><b>Choose a worker and inspect the review conversation</b></summary>
 
-Set the worker to follow the lead, or pick a different model from the providers you have configured.
+The worker can follow the lead model or use a different model you have configured.
 
 <p align="center">
-  <img src="./assets/readme/choose-models.webp" width="100%" alt="Worker selector with follow-lead, OpenAI and DeepSeek options">
+  <img src="./assets/readme/choose-models.webp" width="100%" alt="Fusion worker menu with an option to follow the lead or select another provider">
 </p>
 
-In this web design example, the lead reviews the work on the left. The worker hands back both revisions on the right.
+The lead reviews the work on the left. The same worker returns a revised version on the right. The conversation illustrates the roles. The lens itself runs offline.
 
 <p align="center">
-  <img src="./assets/readme/fusion-review.webp" width="100%" alt="Side-by-side review and revision history for a mobile calendar">
+  <img src="./assets/readme/fusion-review.webp" width="100%" alt="The lead checks the lens angle and aperture while the worker fixes a reset on reassembly">
 </p>
 
 </details>
 
-## Persistent · Follow a goal through to verification
+## Persistent · Follow one goal through to verification
 
-> Open the Echo music calendar. Make the schedule reachable without scrolling at 360 × 570. Open it and check all four shows.
-
-The record pushes the button below the fold. The agent resizes the record and reopens the page at the same size. Once the button is visible, the agent **opens the schedule and checks every show**. Each step follows from that first request.
+> Open the wallpaper editor on a phone. I need to reset the scene, change the palette and export a portrait wallpaper.
 
 <p align="center">
-  <img src="./assets/readme/persistent-en.gif" width="100%" alt="Example workflow from reproducing a narrow-screen problem to fixing it, reopening the page and checking four shows.">
+  <img src="./assets/readme/persistent-en.gif" width="100%" alt="Mobile test. Restore the missing Reset control, click it, switch to a night palette and export a portrait wallpaper.">
 </p>
 
-Select **Persistent (持久模式)** in the main conversation’s reasoning controls. It uses Ultra’s delegation strategy and continues while it can make progress. It stops at completion, when blocked or when it needs your permission. You can add instructions, pause or stop along the way.
+Turn on **Persistent** in the reasoning control. When work remains and there is a clear next step, the agent continues. It stops when it reaches the goal, hits a blocker or needs your permission. You can add instructions, pause or stop along the way.
 
-[Static workflow](./assets/readme/persistent-en.svg) · [Continuation rules](./apps/electron/default-skills/persistent/SKILL.md)
+At 390 pixels wide, the Reset control disappeared. We adjusted the toolbar, reloaded the page, clicked Reset, selected the night palette and checked the exported PNG. It measured **1440 × 2560**.
+
+[Download the wallpaper editor](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/landscape.html) · [Static workflow](./assets/readme/persistent-en.svg) · [Continuation rules](./apps/electron/default-skills/persistent/SKILL.md)
 
 <details>
-<summary><b>Inspect the mobile result, activity log and Persistent control</b></summary>
+<summary><b>Compare the toolbar, the activity log and the Persistent control</b></summary>
 
-The same local page at three points. The button is below the fold, then visible, then the schedule opens with four shows.
+All three captures use the same viewport. The first reproduces the earlier layout. The second brings back Reset. The last shows a successful export.
 
 <p align="center">
-  <img src="./assets/readme/narrow.webp" width="100%" alt="Three browser captures at the same size, before the fix, after the fix and after opening the schedule">
+  <img src="./assets/readme/narrow.webp" width="100%" alt="Old and revised toolbars and a successful portrait PNG export at the same width">
 </p>
 
 <p align="center">
-  <img src="./assets/readme/active-goal.webp" width="100%" alt="Activity log and verification under a single request">
+  <img src="./assets/readme/active-goal.webp" width="100%" alt="Sample progress log for one goal, from opening the page through checking the exported size">
 </p>
 
 <p align="center">
-  <img src="./assets/readme/persistent-mode.webp" width="100%" alt="Persistent mode and its token usage warning above the Fusion composer">
+  <img src="./assets/readme/persistent-mode.webp" width="100%" alt="Persistent control with a note about continuation and extra usage">
 </p>
 
 </details>
 
 ## Ultra · Run independent tasks in parallel
 
-Designing the homepage, organizing show dates and checking a trailer can happen in parallel. Ultra lets the lead delegate independent tasks to multiple agents, then cross-check their results. Workers cannot delegate another level down.
+One agent can work on the lens assembly, another on the aperture and a third on the mobile layout. The lead collects their results and checks the complete page. Here are the three tasks side by side.
 
 <p align="center">
-  <img src="./assets/readme/parallel.webp" width="100%" alt="Three worker views for the homepage, concert dates and trailer check">
+  <img src="./assets/readme/parallel.webp" width="100%" alt="Three example conversations covering lens elements, aperture controls and the mobile layout">
 </p>
 
-**Which should I use?** Fusion controls who does the work. Ultra splits independent tasks. Persistent keeps working toward one goal. Choose either Ultra or Persistent in the reasoning controls. Both work with Fusion and may increase token usage.
+**Which mode fits?** Fusion assigns roles. Ultra runs independent work in parallel. Persistent carries a single goal through repeated checks. Pick either Ultra or Persistent in the reasoning control. Both can work with Fusion and both may increase token usage.
 
 ## Split views and browser review
 
-Drag conversations in from the left, or pages and terminals from the right. Resize panes in six layouts, double-click a divider to equalize them, or undo a change. Saved layouts keep the arrangement and proportions only. Hiding a pane leaves its task running.
+Drag a conversation in from the left, or a web page or terminal from the right. Here the conversation and terminal sit beside a map of the Mirage source tree. Click 定位 Fusion to locate the files behind the feature.
 
 <p align="center">
-  <img src="./assets/readme/workspace.webp" width="100%" alt="Mirage with the Fusion composer above a terminal and a live calendar preview on the right">
+  <img src="./assets/readme/workspace.webp" width="100%" alt="Mirage with a conversation and terminal on the left and the interactive source map on the right">
 </p>
 
-**Point to the change on the page.** Pick an element or draw a box and ask to turn the schedule button black while keeping the label. Feedback goes into the chosen agent’s draft for you to send. Hold to see the original and release to see the revision. Continue editing picks up only the comments you added that remain unresolved.
+Resize any of the six layouts, double-click a divider for equal panes or undo a layout change. A saved layout remembers the arrangement and proportions. Closing a pane leaves its task running.
+
+**Point to what needs to change.** Select an element or draw a box around it. Ask for a dark background, white text and the same location icon. The note goes into the selected agent's draft for you to review and send. Continue editing includes only the annotations you added that are still open.
 
 <p align="center">
-  <img src="./assets/readme/compare.gif" width="100%" alt="In-app comparison. Feedback enters the draft, then the review switches between the original red button and the revised black one.">
+  <img src="./assets/readme/compare-en.gif" width="100%" alt="Select the Fusion locator button, write a note, hold to see the original and release to see the dark edit">
 </p>
 
-[Annotation editor](./assets/readme/annotate.webp) · [Revised page](./assets/readme/compare.webp)
+[Download the source map](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/atlas.html) · [See the annotation editor](./assets/readme/annotate.webp) · [See the edited page](./assets/readme/compare.webp)
 
-> **About the demos**　The Fusion and Persistent animations illustrate workflows. The Chinese UI captures come from an isolated Mirage 0.19.126-mk.126 demo. Browser clicks and comparisons were performed locally. A demo script changed the button color. Conversations, usage and prices are examples. No online model was called.
+## Switch palettes without moving your workspace
+
+In this preview the composer sits directly below the greeting. Usage stays underneath. An activity calendar sits beside a model breakdown for the last 7 or 30 days. In a narrow pane the calendar shortens and the key numbers stay available.
+
+<p align="center">
+  <img src="./assets/readme/court.webp" width="100%" alt="The light Vellum workspace with the activity calendar, model breakdown and four figures below the composer">
+</p>
+
+The three wallpapers below came from the landscape editor. Try **six plain palettes** and **five color choices for each of three wallpapers**. Drag the divider to compare light and dark views.
+
+<p align="center">
+  <img src="./assets/readme/paper-day.webp" width="100%" alt="Daybreak behind the blue desktop interface, with a translucent composer and sidebar">
+</p>
+
+[Download the interactive workspace preview](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/workspaces.html) · [Cinnabar](./assets/readme/paper-red.webp) · [Moonrise](./assets/readme/paper-night.webp) · [Daybreak image](./assets/readme/paper-source.webp)
+
+## Try the examples
+
+Download a single HTML file and open it in your browser. If GitHub shows the file page, use **Download raw file** at the top right. All five work offline without an account or API key. The two 3D examples require WebGL 2.
+
+| Download | Try this |
+| --- | --- |
+| [Courtyard](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/solarium.html) | Change the time and louver opening to move the shadows. |
+| [50 mm lens](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/optics.html) | Set ƒ/4, rotate the lens and slide its elements apart and back together. |
+| [Landscape editor](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/landscape.html) | Move the sun or moon, adjust ridges and mist, and export a desktop or phone wallpaper. |
+| [Mirage source map](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/atlas.html) | Locate Fusion and open its three landmarks. The map covers 1,099 TypeScript files from [12a8ecd](https://github.com/kyoka-shuiyue/mirage/commit/12a8ecd0525a7d8fbb9c6fe6ed398804c6ed59e6). |
+| [Workspace preview](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/workspaces.html) | Change colors and wallpapers, drag the divider or fine-tune it with the arrow keys. |
+
+> **About the demos**　The application source here is mk.126. The refreshed home screen, wallpaper views and some settings were captured in local builds mk.127 through mk.129. Four examples are working web pages. The workspace comparison uses screenshots. Conversations, delegation, usage and prices are sample data. No online model was called for these demos. The browser interactions and comparison were tested locally using a scripted color change.
 
 ## Feature guide
 
@@ -114,7 +144,7 @@ Discuss the approach in Chat, then use the control under a response to carry the
 The activity log lists progress updates, tool calls and command results in order. It collapses on completion, leaving the answer visible. Expand a file read to check the source, review changes, edit text or preview images, PDFs and Office documents in the side panel.
 
 <p align="center">
-  <img src="./assets/readme/process.webp" width="100%" alt="Expanded file read with the events CSV and the resulting weekly update">
+  <img src="./assets/readme/process.webp" width="100%" alt="The courtyard example, with a log of the daylight and louver checks">
 </p>
 
 </details>
@@ -131,7 +161,7 @@ Use 执行 to act, 计划 to plan, 目标 to pin an outcome with a round limit, 
 Use 从此处探索 under a reply to try another approach with the history up to that point. The original stays in place. Bring a useful finding back to the main conversation as a draft.
 
 <p align="center">
-  <img src="./assets/readme/branch.webp" width="100%" alt="Original plan on the left and a branch exploring how to highlight the next show on the right">
+  <img src="./assets/readme/branch.webp" width="100%" alt="The wallpaper project on the left and an alternate night palette in the branch on the right">
 </p>
 
 </details>
@@ -139,10 +169,10 @@ Use 从此处探索 under a reply to try another approach with the history up to
 <details>
 <summary><b>03　Projects, memory, Skills and MCP</b></summary>
 
-Keep conversations, working directories and configuration organized by project. Use Memory to separate global preferences from project notes, such as the weekly schedule update for the calendar.
+Keep conversations, working directories and configuration organized by project. Use Memory to separate global preferences from project notes, such as which files to count when updating the source atlas.
 
 <p align="center">
-  <img src="./assets/readme/memory.webp" width="100%" alt="Global and project memory alongside the calendar update rules">
+  <img src="./assets/readme/memory.webp" width="100%" alt="Project notes for updating the source atlas">
 </p>
 
 Choose Skills and MCP servers per project. To isolate the effect of a custom rule, right-click a project and disable all external configuration (禁用全部外部配置). This skips external Skills, MCP, instructions and memory while keeping built-in tools. Restore them from the same menu.
@@ -190,10 +220,10 @@ The parent total includes its workers. Open a worker to see its own usage. Set f
 <details>
 <summary><b>06　Schedules, notes and messaging integrations</b></summary>
 
-For a weekly calendar update, set the project, instructions and schedule in 定时任务. The example shows the editor at 9 a.m. on Mondays, with the task still disabled.
+For a weekly source atlas update, set the project, instructions and schedule in 定时任务. The example shows the editor at 9 a.m. on Mondays, with the task still disabled.
 
 <p align="center">
-  <img src="./assets/readme/automation.webp" width="100%" alt="Draft weekly calendar update for Mondays at 09:00, still disabled">
+  <img src="./assets/readme/automation.webp" width="100%" alt="A weekly source atlas update scheduled for Monday at 09:00, shown as a disabled draft">
 </p>
 
 Open Todo, Calendar, Obsidian and scheduled tasks from 工具. Remote connections include Feishu, Slack, WeChat and DingTalk. Configure permissions for each platform you use. See the [Slack setup guide in Chinese](./docs/slack-bridge.md).
@@ -245,4 +275,4 @@ Mirage is derived from the [Proma community edition](https://github.com/proma-ai
 
 Released under the [GNU AGPL-3.0](./LICENSE). The original authors retain the copyright to Proma. Mirage modifications and additions are copyright [kyoka-shuiyue](https://github.com/kyoka-shuiyue). Third-party components retain their respective licenses and notices.
 
-<!-- README 1.0.1 · Mirage 0.19.126-mk.126 · 2026-12-23 -->
+<!-- README 1.0.2 · Mirage 0.19.126-mk.126 · UI preview 0.19.129-mk.129 · 2026-12-26 -->
