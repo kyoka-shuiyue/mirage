@@ -2,7 +2,7 @@
   <img src="./assets/readme/mirage-en.svg" width="100%" alt="Mirage · A local-first desktop AI agent">
 </p>
 
-<p align="center"><a href="./README.md">简体中文</a> · <b>English</b> · <a href="#quick-start">Quick&nbsp;start</a> · <a href="#feature-guide">Features</a> · <a href="#try-the-examples">Try the examples</a></p>
+<p align="center"><a href="./README.md">简体中文</a> · <b>English</b> · <a href="#quick-start">Quick&nbsp;start</a> · <a href="#feature-guide">Features</a> · <a href="#try-the-examples">Try the examples</a> · <a href="https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/Mirage-examples.zip">Download examples (ZIP)</a></p>
 
 **You choose which model makes decisions and which one does the work.** Mirage brings conversations, project files, a terminal and a browser into one desktop window. Pair two models to build an interactive lens, then take it apart yourself and see what happens when it goes back together.
 
@@ -18,7 +18,7 @@ In the Agent composer, open **执行 → Fusion**. Pick a lead model to plan, re
 
 For work that involves many file reads and edits, you can choose a lower-priced worker and reserve a more expensive model for key decisions. **Include revisions when you compare costs.** The Token usage view breaks down usage by model and estimates cost using the prices you enter.
 
-[Download the lens](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/optics.html) · [Static workflow](./assets/readme/fusion-en.svg) · [Delegation rules](./apps/electron/default-skills/fusion/SKILL.md)
+[Lens example](./examples/showcase/optics.html) · [Static workflow](./assets/readme/fusion-en.svg) · [Delegation rules](./apps/electron/default-skills/fusion/SKILL.md)
 
 <details>
 <summary><b>Choose a worker and inspect the review conversation</b></summary>
@@ -49,7 +49,7 @@ Turn on **Persistent** in the reasoning control. When work remains and there is 
 
 At 390 pixels wide, the Reset control disappeared. We adjusted the toolbar, reloaded the page, clicked Reset, selected the night palette and checked the exported PNG. It measured **1440 × 2560**.
 
-[Download the wallpaper editor](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/landscape.html) · [Static workflow](./assets/readme/persistent-en.svg) · [Continuation rules](./apps/electron/default-skills/persistent/SKILL.md)
+[Wallpaper editor file](./examples/showcase/landscape.html) · [Static workflow](./assets/readme/persistent-en.svg) · [Continuation rules](./apps/electron/default-skills/persistent/SKILL.md)
 
 <details>
 <summary><b>Compare the toolbar, the activity log and the Persistent control</b></summary>
@@ -96,7 +96,7 @@ Resize any of the six layouts, double-click a divider for equal panes or undo a 
   <img src="./assets/readme/compare-en.gif" width="100%" alt="Select the Fusion locator button, write a note, hold to see the original and release to see the dark edit">
 </p>
 
-[Download the source map](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/atlas.html) · [See the annotation editor](./assets/readme/annotate.webp) · [See the edited page](./assets/readme/compare.webp)
+[Source map file](./examples/showcase/atlas.html) · [See the annotation editor](./assets/readme/annotate.webp) · [See the edited page](./assets/readme/compare.webp)
 
 ## Switch palettes without moving your workspace
 
@@ -112,19 +112,19 @@ The three wallpapers below came from the landscape editor. Try **six plain palet
   <img src="./assets/readme/paper-day.webp" width="100%" alt="Daybreak behind the blue desktop interface, with a translucent composer and sidebar">
 </p>
 
-[Download the interactive workspace preview](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/workspaces.html) · [Cinnabar](./assets/readme/paper-red.webp) · [Moonrise](./assets/readme/paper-night.webp) · [Daybreak image](./assets/readme/paper-source.webp)
+[Workspace preview file](./examples/showcase/workspaces.html) · [Cinnabar](./assets/readme/paper-red.webp) · [Moonrise](./assets/readme/paper-night.webp) · [Daybreak image](./assets/readme/paper-source.webp)
 
 ## Try the examples
 
-Download a single HTML file and open it in your browser. If GitHub shows the file page, use **Download raw file** at the top right. All five work offline without an account or API key. The two 3D examples require WebGL 2.
+**[Download all five examples (ZIP)](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/Mirage-examples.zip)**, extract them and open any HTML file in your browser. To get just one, follow its link below and click **Download raw file** at the top right on GitHub. All five work offline without an account or API key. The two 3D examples require WebGL 2.
 
-| Download | Try this |
+| Individual file | Try this |
 | --- | --- |
-| [Courtyard](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/solarium.html) | Change the time and louver opening to move the shadows. |
-| [50 mm lens](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/optics.html) | Set ƒ/4, rotate the lens and slide its elements apart and back together. |
-| [Landscape editor](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/landscape.html) | Move the sun or moon, adjust ridges and mist, and export a desktop or phone wallpaper. |
-| [Mirage source map](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/atlas.html) | Locate Fusion and open its three landmarks. The map covers 1,099 TypeScript files from [12a8ecd](https://github.com/kyoka-shuiyue/mirage/commit/12a8ecd0525a7d8fbb9c6fe6ed398804c6ed59e6). |
-| [Workspace preview](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/workspaces.html) | Change colors and wallpapers, drag the divider or fine-tune it with the arrow keys. |
+| [Courtyard](./examples/showcase/solarium.html) | Change the time and louver opening to move the shadows. |
+| [50 mm lens](./examples/showcase/optics.html) | Set ƒ/4, rotate the lens and slide its elements apart and back together. |
+| [Landscape editor](./examples/showcase/landscape.html) | Move the sun or moon, adjust ridges and mist, and export a desktop or phone wallpaper. |
+| [Mirage source map](./examples/showcase/atlas.html) | Locate Fusion and open its three landmarks. The map covers 1,099 TypeScript files from [12a8ecd](https://github.com/kyoka-shuiyue/mirage/commit/12a8ecd0525a7d8fbb9c6fe6ed398804c6ed59e6). |
+| [Workspace preview](./examples/showcase/workspaces.html) | Change colors and wallpapers, drag the divider or fine-tune it with the arrow keys. |
 
 > **About the demos**　The application source here is mk.126. The refreshed home screen, wallpaper views and some settings were captured in local builds mk.127 through mk.129. Four examples are working web pages. The workspace comparison uses screenshots. Conversations, delegation, usage and prices are sample data. No online model was called for these demos. The browser interactions and comparison were tested locally using a scripted color change.
 
@@ -275,4 +275,4 @@ Mirage is derived from the [Proma community edition](https://github.com/proma-ai
 
 Released under the [GNU AGPL-3.0](./LICENSE). The original authors retain the copyright to Proma. Mirage modifications and additions are copyright [kyoka-shuiyue](https://github.com/kyoka-shuiyue). Third-party components retain their respective licenses and notices.
 
-<!-- README 1.0.2 · Mirage 0.19.126-mk.126 · UI preview 0.19.129-mk.129 · 2026-12-26 -->
+<!-- README 1.0.3 · Mirage 0.19.126-mk.126 · UI preview 0.19.129-mk.129 · 2026-12-26 -->

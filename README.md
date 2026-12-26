@@ -2,7 +2,7 @@
   <img src="./assets/readme/mirage.svg" width="100%" alt="Mirage 镜花水月 · 本地优先的桌面 AI Agent">
 </p>
 
-<p align="center"><b>简体中文</b> · <a href="./README.en.md">English</a> · <a href="#快速开始">快速开始</a> · <a href="#功能图鉴">功能图鉴</a> · <a href="#动手试试">动手试试</a></p>
+<p align="center"><b>简体中文</b> · <a href="./README.en.md">English</a> · <a href="#快速开始">快速开始</a> · <a href="#功能图鉴">功能图鉴</a> · <a href="#动手试试">动手试试</a> · <a href="https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/Mirage-examples.zip">下载示例 ZIP</a></p>
 
 **你来选，哪个模型拿主意，哪个模型动手。** Mirage 把对话、项目文件、终端和浏览器放进同一个桌面窗口。让两个模型搭档做一个能拆开的 3D 镜头，再亲手试一次，看它能不能按原样装回去。
 
@@ -18,7 +18,7 @@
 
 如果实现要反复读文件、改代码，可以让单价较低的模型做这部分工作，把更贵的模型留给关键判断。**到底省了多少，得把返工也算上。** 打开「Token 用量」，按模型查看消耗。设置好单价后，还能看到费用估算。
 
-[下载镜头，自己试一次](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/optics.html) · [看静态流程](./assets/readme/fusion.svg) · [查看分工规则](./apps/electron/default-skills/fusion/SKILL.md)
+[镜头示例文件](./examples/showcase/optics.html) · [看静态流程](./assets/readme/fusion.svg) · [查看分工规则](./apps/electron/default-skills/fusion/SKILL.md)
 
 <details>
 <summary><b>看看 Mirage 里怎么选模型、怎么退回修改</b></summary>
@@ -49,7 +49,7 @@
 
 这次把页面收窄到 390 像素，才发现「还原」藏起来了。修完重新打开，点还原、切到「霁夜」，最后检查导出的 PNG，尺寸是 **1440 × 2560**。
 
-[下载叠嶂，做一张壁纸](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/landscape.html) · [看静态流程](./assets/readme/persistent.svg) · [查看续做规则](./apps/electron/default-skills/persistent/SKILL.md)
+[壁纸工坊示例文件](./examples/showcase/landscape.html) · [看静态流程](./assets/readme/persistent.svg) · [查看续做规则](./apps/electron/default-skills/persistent/SKILL.md)
 
 <details>
 <summary><b>对照修改前后、连续执行记录和模式入口</b></summary>
@@ -96,7 +96,7 @@
   <img src="./assets/readme/compare.gif" width="100%" alt="在应用里框出定位 Fusion 按钮，写批注，按住查看浅色原版，松开看到保留图标的深色新版">
 </p>
 
-[下载源码地图](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/atlas.html) · [查看批注编辑器](./assets/readme/annotate.webp) · [查看修改后的页面](./assets/readme/compare.webp)
+[源码地图文件](./examples/showcase/atlas.html) · [查看批注编辑器](./assets/readme/annotate.webp) · [查看修改后的页面](./assets/readme/compare.webp)
 
 ## 工作台换个颜色，东西都在原位
 
@@ -112,19 +112,19 @@
   <img src="./assets/readme/paper-day.webp" width="100%" alt="青岚壁纸配经典蓝，日光和山脊透过输入框与侧栏">
 </p>
 
-[下载工作台对照，拖动看明暗](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/workspaces.html) · [朱砂](./assets/readme/paper-red.webp) · [霁夜](./assets/readme/paper-night.webp) · [青岚原图](./assets/readme/paper-source.webp)
+[工作台对照文件](./examples/showcase/workspaces.html) · [朱砂](./assets/readme/paper-red.webp) · [霁夜](./assets/readme/paper-night.webp) · [青岚原图](./assets/readme/paper-source.webp)
 
 ## 动手试试
 
-每个例子都是单独的 HTML，下载后双击就能用。GitHub 如果打开了文件页，点右上角的 **Download raw file**。不需要账号或 API Key，两个 3D 示例需要支持 WebGL 2 的浏览器。
+**[下载五个离线示例（ZIP）](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/Mirage-examples.zip)**，解压后双击任一 HTML。只想试一个，点下面的文件名，再点 GitHub 右上角的 **Download raw file**。无需账号或 API Key。两个 3D 示例需要支持 WebGL 2 的浏览器。
 
-| 下载 | 打开后试一下 |
+| 单个文件 | 打开后试一下 |
 | --- | --- |
-| [栖光庭](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/solarium.html) | 调整时刻和格栅，看影子在庭院里移动。 |
-| [50 mm 镜头](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/optics.html) | 把光圈调到 ƒ/4，转动镜头，拆开再合拢。 |
-| [叠嶂](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/landscape.html) | 拖动日月，调山形和雾气，导出电脑或手机壁纸。 |
-| [Mirage 源码地图](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/atlas.html) | 定位 Fusion，点开三个关键文件。数据取自 [12a8ecd](https://github.com/kyoka-shuiyue/mirage/commit/12a8ecd0525a7d8fbb9c6fe6ed398804c6ed59e6) 的 1,099 个 TypeScript 文件。 |
-| [工作台实窗对照](https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/workspaces.html) | 换颜色和壁纸，拖动分界线，用方向键微调。 |
+| [栖光庭](./examples/showcase/solarium.html) | 调整时刻和格栅，看影子在庭院里移动。 |
+| [50 mm 镜头](./examples/showcase/optics.html) | 把光圈调到 ƒ/4，转动镜头，拆开再合拢。 |
+| [叠嶂](./examples/showcase/landscape.html) | 拖动日月，调山形和雾气，导出电脑或手机壁纸。 |
+| [Mirage 源码地图](./examples/showcase/atlas.html) | 定位 Fusion，点开三个关键文件。数据取自 [12a8ecd](https://github.com/kyoka-shuiyue/mirage/commit/12a8ecd0525a7d8fbb9c6fe6ed398804c6ed59e6) 的 1,099 个 TypeScript 文件。 |
+| [工作台实窗对照](./examples/showcase/workspaces.html) | 换颜色和壁纸，拖动分界线，用方向键微调。 |
 
 > **演示范围**　这个仓库的应用源码是 mk.126。新版首页、壁纸和部分设置来自本机 mk.127 至 mk.129 的实窗预览。四个作品可直接操作，工作台对照使用截图。会话、协作、用量和价格为示例，未调用在线模型。网页操作和原版对照在本机实测，改色由演示脚本完成。
 
@@ -275,4 +275,4 @@ Mirage 从 [Proma 社区版](https://github.com/proma-ai/Proma) 衍生而来。�
 
 本项目采用 [GNU AGPL-3.0](./LICENSE)。Proma 部分版权归原作者所有。Mirage 修改与新增部分版权归 [kyoka-shuiyue](https://github.com/kyoka-shuiyue) 所有。第三方组件保留各自的许可与署名。
 
-<!-- README 1.0.2 · Mirage 0.19.126-mk.126 · UI preview 0.19.129-mk.129 · 2026-12-26 -->
+<!-- README 1.0.3 · Mirage 0.19.126-mk.126 · UI preview 0.19.129-mk.129 · 2026-12-26 -->
