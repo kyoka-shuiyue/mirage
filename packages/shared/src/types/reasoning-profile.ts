@@ -56,7 +56,7 @@ export interface ReasoningEncoding {
 }
 
 export interface ReasoningProfile {
-  id: 'deepseek-v4-flash' | 'deepseek-flash' | 'deepseek-v4-pro' | 'kimi-k3' | 'kimi-k3.1-pro' | 'glm-5.2' | 'glm-5.3' | 'openai-reasoning-standard' | 'openai-reasoning-max' | 'openai-reasoning-astra' | 'openai-reasoning-sol' | 'openai-reasoning-sol-6.1' | 'openai-reasoning-luna' | 'claude-adaptive' | 'gemini-thinking' | 'grok-reasoning' | 'grok-fixed' | 'grok-non-reasoning' | 'minimax-m3' | 'minimax-effort'
+  id: 'deepseek-v4-flash' | 'deepseek-flash' | 'deepseek-v4-pro' | 'kimi-k3' | 'kimi-k3.1-pro' | 'kimi-k3.2-flash' | 'glm-5.2' | 'glm-5.3' | 'openai-reasoning-standard' | 'openai-reasoning-max' | 'openai-reasoning-astra' | 'openai-reasoning-sol' | 'openai-reasoning-sol-6.1' | 'openai-reasoning-luna' | 'claude-adaptive' | 'gemini-thinking' | 'grok-reasoning' | 'grok-fixed' | 'grok-non-reasoning' | 'minimax-m3' | 'minimax-effort'
   levels: readonly AgentThinkingLevel[]
   defaultLevel: AgentThinkingLevel
   normalize(level: AgentThinkingLevel | undefined): AgentThinkingLevel
@@ -344,6 +344,21 @@ const GLM_53_PROFILE: ReasoningProfile = {
   },
 }
 
+// Kimi K3.2 Flash 的 Chat Completions 使用五档 reasoning_effort，思考常开。
+// https://platform.kimi.ai/docs/guide/kimi-k3-2-flash-quickstart
+const K32_FLASH_PROFILE: ReasoningProfile = {
+  id: 'kimi-k3.2-flash',
+  levels: ['low', 'medium', 'high', 'xhigh', 'max'],
+  defaultLevel: 'max',
+  normalize: level => level === 'off' || level === 'minimal' ? 'low' : level ?? 'max',
+  encodings: {
+    'openai-completions': {
+      kind: 'openai-reasoning-effort',
+      effortMap: { off: null, minimal: 'low', low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'max' },
+    },
+  },
+}
+
 const GLM_52_PROFILE: ReasoningProfile = {
   id: 'glm-5.2',
   levels: GLM_52_LEVELS,
@@ -473,6 +488,7 @@ export const REASONING_PROFILES: readonly ReasoningProfile[] = [
   DEEPSEEK_V4_PRO_PROFILE,
   K3_PROFILE,
   K31_PRO_PROFILE,
+  K32_FLASH_PROFILE,
   GLM_52_PROFILE,
   GLM_53_PROFILE,
   OPENAI_STANDARD_PROFILE,
@@ -533,6 +549,10 @@ function resolveNewFamilyProfile(modelId: string): ReasoningProfile | undefined 
 function resolveFamilyProfile(input: ResolveReasoningProfileInput): ReasoningProfile | undefined {
   const modelId = input.modelId
   if (!modelId) return undefined
+
+  // 仅对有该编码的兼容协议识别小浣熊的连字符别名，保留其他协议的既有系列规则。
+  if (input.transport === 'openai-completions'
+    && /^(?:sn-)?(?:kimi-)?k3[.-]2-flash(?:-(?:\d{4}-\d{2}-\d{2}|\d{4,8}|preview|latest))*$/.test(modelId)) return K32_FLASH_PROFILE
 
   // raccoon 的 sn-deepseek-v4-1-flash-1214 用连字符分隔版本号，仅在匹配能力时兼容。
   const familyProfile = /^(?:sn-)?deepseek-v4[.-]1(?:-flash)?-1214$/.test(modelId)

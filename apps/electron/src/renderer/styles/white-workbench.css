@@ -1,7 +1,6 @@
 /* 澄海浅色。普通工作台和设置里的白色小样共用色值，深色与壁纸沿用各自材质。 */
 :root[data-palette="tide"]:not(.dark):not(.proma-wallpaper-active),
-:root.proma-wallpaper-active[data-wallpaper-palette="tide"]:not(.dark),
-:root:not(.dark) .palette-choices [data-palette="tide"] {
+:root .palette-choices [data-palette="tide"] {
   --foreground: 224 11% 14%;
   --muted-foreground: 225 6% 40%;
   --primary: 225 5% 12%;

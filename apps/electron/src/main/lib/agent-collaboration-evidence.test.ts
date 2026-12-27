@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { resolve as absolute } from 'node:path'
 import type { AssistantMessage, ToolResultMessage } from '@earendil-works/pi-ai/compat'
 import type { SDKAssistantMessage, SDKMessage, SDKUserMessage } from '@proma/shared'
 import { convertPiMessage } from './adapters/pi-message-adapter'
@@ -65,6 +66,122 @@ function evidence(...steps: SDKMessage[]) {
 function command(id: string, command: string, exitCode = 0, output?: string): SDKMessage[] {
   return [call(id, 'bash', { command }), result(id, false, { exitCode }, output)]
 }
+
+describe('子任务页面只把待查入口的摘要交给父会话', () => {
+  const page = (file: string) => 'page:' + readbackKey(file)
+  const save = (id: string, path: string) => [call(id, 'write', { path }), result(id)]
+  const view = (id: string, url: string) => [call(id, 'BrowserObserve'), result(id, false, { url, elements: [{ role: 'heading' }] })]
+  const receive = (...steps: SDKMessage[]) => {
+    const outcome = resolve(...steps)
+    if (outcome.status !== 'completed') throw new Error('应已收取')
+    const details = { delegations: [{ ...outcome, delegationId: 'one', startedAt: 1 }] }
+    return { toolName: 'mcp__collaboration__delegate_agents', details, mirageReadbacks: delegationReadbacks(details) }
+  }
+  const mode = { enhanced: true, persistent: false, collaboration: true, fusion: false }
+
+  test('同页重复修改去重，保留相对和绝对路径的原始形式，回读与查看不能互相抵消', () => {
+    const cwd = absolute('离线项目')
+    const file = '交付/清单.txt'
+    const first = '甲/index.html'
+    const second = absolute(cwd, '乙/index.htm')
+    const handoff = receive(
+      ...save('first', first), ...save('second', second), ...save('same', './甲/index.html'),
+      ...save('style', 'style.css'), ...save('file', file),
+      call('bad', 'write', { path: '未写入/index.html' }), result('bad', true),
+    )
+    expect(handoff.mirageReadbacks).toEqual({ one: [readbackKey(file), page(first), page(second)] })
+    expect(handoff.details.delegations[0]?.workEvidence).toMatchObject({ pageWrites: 4, unreadFiles: 1, failedWrites: 1 })
+    expect(JSON.stringify(handoff.details)).not.toMatch(/index|style|清单|离线项目|page:|[0-9a-f]{64}/)
+    expect(delegationReadbacks(structuredClone(handoff.details))).toBeUndefined()
+    const actual = receive(...save('a', first), ...save('b', second), ...save('f', file))
+    for (const skip of ['a', 'b', 'file', 'none']) {
+      const work = new WorkModeCheck(mode, cwd)
+      work.record(actual)
+      const observe = (route: string) => work.record({ toolName: 'BrowserObserve', details: { url: 'http://localhost/' + route } })
+      observe('草稿/index.html')
+      observe(file)
+      work.record({ toolName: 'read' }, { path: first })
+      if (skip !== 'file') work.record({ toolName: 'read' }, { path: file })
+      if (skip !== 'a') { observe(first); observe(first) }
+      if (skip !== 'b') observe('乙/index.htm')
+      expect(Boolean(work.check())).toBe(skip !== 'none')
+    }
+  })
+
+  test('子会话看过其中一页时只留另一页。多次查看同一个入口和外站均不能代替', () => {
+    const files = [...save('a', '甲/index.html'), ...save('b', '乙/index.html')]
+    const visited = [...files, ...view('one', 'http://localhost/甲/'), ...view('again', 'http://localhost/甲/index.html'),
+      ...view('other', 'https://example.invalid/乙/index.html')]
+    const partial = receive(...visited)
+    expect(partial.mirageReadbacks).toEqual({ one: [page('乙/index.html')] })
+    expect(partial.details.delegations[0]?.workEvidence?.browserChecksAfterWrite).toBe(3)
+    const work = new WorkModeCheck(mode)
+    work.record(partial)
+    expect(work.check()).toContain('子任务写入')
+    const complete = receive(...visited, ...view('two', 'http://127.0.0.1/乙/index.html'), ...save('doc', '说明.txt'))
+    expect(complete.mirageReadbacks).toEqual({ one: [readbackKey('说明.txt'), 'page:checked'] })
+    work.reset()
+    work.record(complete)
+    work.record({ toolName: 'read' }, { path: '说明.txt' })
+    expect(work.check()).toBeUndefined()
+  })
+
+  test('受管预览按原始路径匹配，旧标签、写入前发起的查看与单色截图不能确认新版', () => {
+    const path = absolute('项目/报告.html')
+    const url = 'http://127.0.0.1:4200/103da229-4e81-4fb5-8bfa-4b885b809a51/index.html'
+    const initial = [...save('page', path), call('open', 'BrowserPreviewOpen', { path }), result('open', false, { url })]
+    expect(receive(...initial, ...view('v', url)).mirageReadbacks).toEqual({ one: ['page:checked'] })
+    const stale = [...initial, call('race', 'BrowserObserve'), ...save('again', path), result('race', false, { url }), ...view('old', url)]
+    expect(receive(...stale).mirageReadbacks).toEqual({ one: [page(path)] })
+    const fresh = [...stale, call('reload', 'BrowserNavigate'), result('reload', false, { url })]
+    expect(receive(...fresh, ...view('new', url)).mirageReadbacks).toEqual({ one: ['page:checked'] })
+    const shot = call('screen', 'BrowserScreenshot')
+    const image = (uniformFrame: boolean) => convertPiMessage({
+      role: 'toolResult', toolCallId: 'screen', toolName: 'BrowserScreenshot', timestamp: 1, isError: false,
+      details: { url, uniformFrame, bytes: 68 }, content: [{ type: 'image', mimeType: 'image/png',
+        data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=' }],
+    }, 'child') as SDKUserMessage
+    const blank = receive(...fresh, shot, image(true))
+    expect(blank.mirageReadbacks).toEqual({ one: [page(path)] })
+    expect(receive(...fresh, shot, result('screen', false, { url, bytes: 68 })).mirageReadbacks).toEqual({ one: [page(path)] })
+    expect(receive(...fresh, shot, image(false)).mirageReadbacks).toEqual({ one: ['page:checked'] })
+    expect(JSON.stringify(blank)).not.toMatch(/103da229|报告|127\.0\.0\.1/)
+  })
+
+  test('子会话画布操作后只认同一文档的实图，不因读到标题或默认首帧而解除主会话缺口', () => {
+    const path = absolute('项目/报告.html')
+    const url = 'http://127.0.0.1:4200/103da229-4e81-4fb5-8bfa-4b885b809a51/index.html'
+    const details = { url, tabId: 'tab', documentGeneration: 3 }
+    const first = [...save('page', path), call('open', 'BrowserPreviewOpen', { path }), result('open', false, details),
+      call('wheel', 'BrowserScroll', { canvasWheel: true, deltaY: 120 }), result('wheel', false, { ...details, status: 'dispatched' }),
+      call('dom', 'BrowserObserve'), result('dom', false, { ...details, elements: [{ role: 'heading' }] })]
+    const shot = call('shot', 'BrowserScreenshot')
+    const image = (documentGeneration: number) => convertPiMessage({
+      role: 'toolResult', toolCallId: 'shot', toolName: 'BrowserScreenshot', timestamp: 1, isError: false,
+      details: { ...details, documentGeneration, bytes: 68 }, content: [{ type: 'image', mimeType: 'image/png',
+        data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=' }],
+    }, 'child') as SDKUserMessage
+    expect(receive(...first).mirageReadbacks).toEqual({ one: [page(path)] })
+    expect(receive(...first, shot, image(4)).mirageReadbacks).toEqual({ one: [page(path)] })
+    expect(receive(...first, shot, image(3)).mirageReadbacks).toEqual({ one: ['page:checked'] })
+  })
+
+  test('只改样式或 SVG 时一次本地页面检查足够，旧回执没有索引时不猜测入口', () => {
+    const assets = receive(...save('style', '样式/main.scss'), ...save('logo', '图形/图标.svg'))
+    expect(assets.mirageReadbacks).toEqual({ one: ['page:assets'] })
+    const html = receive(...save('out', '交付.html'))
+    for (const item of [assets, { ...html, mirageReadbacks: undefined }]) {
+      const work = new WorkModeCheck(mode)
+      work.record(item)
+      work.record({ toolName: 'BrowserObserve', details: { url: 'http://localhost/other.html' } })
+      expect(Boolean(work.check())).toBe(item !== assets)
+    }
+    const work = new WorkModeCheck(mode)
+    work.record(assets)
+    work.record({ toolName: 'BrowserObserve', details: { url: 'https://example.invalid/' } })
+    expect(work.check()).toContain('子任务写入')
+  })
+})
 
 describe('从委派本轮的 Pi 工具回执收集事实', () => {
   test('同样的最终答复可区分无写入、失败写入、成功写入和报错检查，不复述任何工具内容', () => {

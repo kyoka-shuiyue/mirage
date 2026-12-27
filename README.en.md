@@ -4,7 +4,7 @@
 
 <p align="center"><b>Mirage is a local-first desktop AI agent.</b> Split work between models and review the results in one window.</p>
 
-<p align="center"><a href="./README.md">简体中文</a> · <b>English</b> · <a href="#quick-start">Run from source</a> · <a href="#feature-guide">All features</a></p>
+<p align="center"><a href="./README.md">简体中文</a> · <b>English</b> · <a href="https://github.com/kyoka-shuiyue/mirage/releases/tag/0.19.147-mk.147">Download for Windows x64</a> · <a href="#quick-start">Run from source</a> · <a href="#feature-guide">All features</a></p>
 
 <p align="center"><b><a href="https://www.bilibili.com/video/BV1sdSJzgEXs/">Watch the demo · 2 min 30 sec (Chinese)</a></b> · <a href="https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/Lunar-Seas.zip">Download Lunar Seas (ZIP)</a></p>
 
@@ -14,7 +14,7 @@
 
 <p align="center">Classic Blue · <a href="./assets/readme/studio-night.webp">Dark view</a> · <a href="./assets/readme/mirage-daybreak.png">Original lake wallpaper</a></p>
 
-> The public source is **0.19.126-mk.126**. Screenshots and video show **development builds mk.132–135** with sample conversations and usage. The themes and browser note previews differ from the public version.
+> Both the source and the Windows x64 installer are **0.19.147-mk.147**. The installer is unsigned. Its SHA-256 is on the release page. Screenshots and video use sample conversations and usage data from builds mk.132–135.
 
 ## Fusion · Choose a model for each role
 
@@ -165,7 +165,7 @@ Open Todo, Calendar, Obsidian and scheduled tasks from 工具. Remote connection
 
 ## Quick start
 
-To run Mirage **mk.126** from source, install Git and [Bun](https://bun.sh/) 1.3 or later.
+To run Mirage **mk.147** from source, install Git and [Bun](https://bun.sh/) 1.3 or later.
 
 ```bash
 git clone https://github.com/kyoka-shuiyue/mirage.git
@@ -204,4 +204,4 @@ Mirage is derived from the [Proma community edition](https://github.com/proma-ai
 
 Released under the [GNU AGPL-3.0](./LICENSE). The original authors retain the copyright to Proma. Mirage modifications and additions are copyright [kyoka-shuiyue](https://github.com/kyoka-shuiyue). Third-party components retain their respective licenses and notices.
 
-<!-- README 1.0.6 · Mirage 0.19.126-mk.126 · UI previews mk.132–135 · 2026-12-26 -->
+<!-- README 1.0.7 · Mirage 0.19.147-mk.147 · UI previews mk.132–135 · 2026-12-27 -->

@@ -43,12 +43,15 @@ describe('思考强度配色', () => {
 describe('档位说明', () => {
   test('Given 极高、最大或 Ultra When 取说明 Then 作为成本警示并写明 token 与耗时', () => {
     expect(getThinkingLevelHint('xhigh')).toEqual({ text: '消耗明显更多 token，耗时更长', warning: true })
-    expect(getThinkingLevelHint('max')).toEqual({ text: '最大推理预算：token 消耗最多、最慢', warning: true })
+    expect(getThinkingLevelHint('max')).toEqual({ text: '单次推理使用最高档，耗时和 Token 用量较高。', warning: true })
     expect(getThinkingLevelHint(ULTRA_NOTCH).warning).toBe(true)
     expect(getThinkingLevelHint(ULTRA_NOTCH).text).toContain('子 Agent')
     expect(getThinkingLevelHint('persistent').warning).toBe(true)
-    expect(getThinkingLevelHint('persistent').text).toContain('按进度续做')
-    expect(getThinkingLevelHint('persistent').text).toContain('额外消耗 Token')
+    expect(getThinkingLevelHint('persistent').text).toContain('可早停')
+    expect(getThinkingLevelHint('persistent').text).toContain('2 倍起步')
+    expect(getThinkingLevelHint('persistent').text).toContain('约 3 倍 Max')
+    expect(getThinkingLevelHint('persistent').text).toContain('用量因任务而异')
+    expect(getThinkingLevelHint('persistent').text).not.toContain('沿用 Ultra')
   })
 
   test('Given 关闭到高 When 取说明 Then 是普通提示而非警示', () => {

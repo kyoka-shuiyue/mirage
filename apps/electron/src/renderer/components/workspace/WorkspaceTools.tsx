@@ -1,13 +1,13 @@
 import * as React from 'react'
 import { useAtomValue } from 'jotai'
 import { Check, CircleDashed, CircleX, ListChecks, LoaderCircle } from 'lucide-react'
-import type { SDKAssistantMessage, SDKMessage, SDKToolUseBlock } from '@proma/shared'
+import type { SDKMessage } from '@proma/shared'
 import {
   agentLiveMessagesAtomFamily, agentMessageRefreshAtom, agentSDKMessagesCacheAtom, agentSessionsAtom,
   agentSessionPathMapAtom, agentSessionStreamingStateAtomFamily, agentTerminalTabsAtom, agentWorkspacesAtom,
 } from '@/atoms/agent-atoms'
-import { getCommandResults } from '@/components/agent/command-runs'
-import { getInputSummary, getToolDisplayName, getToolIcon } from '@/components/agent/tool-utils'
+import { getToolIcon } from '@/components/agent/tool-utils'
+import { executionRows } from './execution-rows'
 import { FileBrowser } from '@/components/file-browser'
 import { useOpenPreview } from '@/components/diff/preview-opener'
 import { TerminalTabContent } from '@/components/tabs/TerminalTabContent'
@@ -62,37 +62,6 @@ function WorkspaceFiles({ sessionId }: { sessionId: string }): React.ReactElemen
       ) : <div className="m-auto text-xs text-muted-foreground">此会话暂无可用目录</div>}
     </div>
   )
-}
-
-interface ExecutionRow {
-  id: string
-  title: string
-  detail: string | null
-  name: string
-  status: 'done' | 'failed' | 'active' | 'unknown'
-}
-
-/** 只显示公开工具调用。完成和失败以 tool_result 为准，不把整轮结束推断为工具成功。 */
-export function executionRows(messages: SDKMessage[], live: SDKMessage[], running: boolean): ExecutionRow[] {
-  const all = [...messages, ...live]
-  const results = getCommandResults(all)
-  const tools = new Map<string, ExecutionRow>()
-  for (const message of all) {
-    if (message.type !== 'assistant') continue
-    const content = (message as SDKAssistantMessage).message?.content
-    if (!Array.isArray(content)) continue
-    for (const block of content) {
-      if (block.type !== 'tool_use' || typeof block.name !== 'string' || typeof block.id !== 'string') continue
-      const tool = block as SDKToolUseBlock
-      const failed = results.get(tool.id)
-      tools.set(tool.id, {
-        id: tool.id, name: tool.name, title: getToolDisplayName(tool.name),
-        detail: tool.input && typeof tool.input === 'object' ? getInputSummary(tool.name, tool.input) : null,
-        status: failed !== undefined ? failed ? 'failed' : 'done' : running && live.includes(message) ? 'active' : 'unknown',
-      })
-    }
-  }
-  return [...tools.values()]
 }
 
 function ExecutionSteps({ sessionId }: { sessionId: string }): React.ReactElement {

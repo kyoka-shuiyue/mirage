@@ -2,11 +2,13 @@ import * as React from 'react'
 import { useSetAtom } from 'jotai'
 import { ArrowUpRight, ChartNoAxesColumn, RefreshCw } from 'lucide-react'
 import { requestedUsageDayAtom, settingsOpenAtom, settingsTabAtom } from '@/atoms/settings-tab'
-import { formatHitRate, formatTokens } from '../settings/token-usage-format'
+import { formatExactTokens, formatHitRate, formatShare, formatTokens } from '../settings/token-usage-format'
+import { SegmentedPills } from '../settings/primitives/SettingsSegmentedControl'
+import { compactModelName } from '../chat/compact-model-name'
 import { UsageHeatmap } from '../settings/UsageHeatmap'
 import { usageColors } from '../settings/UsageDayPeek'
 import { useWelcomeUsage } from './useWelcomeUsage'
-import type { WelcomeUsage } from './welcome-usage'
+import { recentModelUsage, type WelcomeUsage } from './welcome-usage'
 
 interface CalendarProps {
   data: WelcomeUsage
@@ -46,6 +48,34 @@ export function WelcomeMetrics({ data }: { data: WelcomeUsage }): React.ReactEle
   )
 }
 
+const spans = [{ value: 'week', label: '7 天' }, { value: 'month', label: '30 天' }] as const
+
+export function WelcomeModels({ data }: { data: WelcomeUsage }): React.ReactElement {
+  const [range, setRange] = React.useState<'week' | 'month'>('week')
+  const span = range === 'week' ? 7 : 30
+  const { total, top } = React.useMemo(() => recentModelUsage(data.days, span), [data, span])
+  const colors = React.useMemo(() => usageColors(data.days), [data])
+  return (
+    <section className="welcome-models" aria-label="模型用量占比前三">
+      <div className="flex items-center justify-between gap-2">
+        <h3>模型占比</h3>
+        <SegmentedPills size="sm" options={spans} value={range} onChange={setRange} ariaLabel="模型占比时间范围" />
+      </div>
+      <div aria-live="polite">
+        {top.length === 0
+          ? <p>{total > 0 ? '暂无分模型明细' : `近 ${span} 天没有用量`}</p>
+          : top.map(({ model, count, share }) => (
+            <div className="welcome-model" key={model} aria-label={`${model}，${formatExactTokens(count)} Token，${formatShare(share)}`}>
+              <span>{compactModelName(model)}</span>
+              <b>{formatShare(share)}</b>
+              <div aria-hidden><i style={{ backgroundColor: colors.get(model), transform: `scaleX(${share})` }} /></div>
+            </div>
+          ))}
+      </div>
+    </section>
+  )
+}
+
 export const WelcomeUsagePanel = React.memo(function WelcomeUsagePanel(): React.ReactElement {
   const { data, error, loading, refresh } = useWelcomeUsage()
   const setTab = useSetAtom(settingsTabAtom)
@@ -73,6 +103,7 @@ export const WelcomeUsagePanel = React.memo(function WelcomeUsagePanel(): React.
         ? <WelcomeMetrics data={data} />
         : <p className="welcome-load-state">最近 53 周还没有用量记录。产生用量后，日历会自动更新。</p>)}
       {data && <WelcomeCalendar data={data} open={open} />}
+      {data && data.activeDays > 0 && <WelcomeModels data={data} />}
     </section>
   )
 })

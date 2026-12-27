@@ -4,19 +4,21 @@ import { cn } from '@/lib/utils'
 import { nextFollowState, nextWheelFollowState } from './follow-scroll'
 import { ROW_REVEAL_DURATION_MS, findArrivedKeys, planRowReveals } from './row-reveal'
 import { getToolDisplayName, getToolIcon } from './tool-utils'
-import { getCommandResults, groupCommandRuns } from './command-runs'
+import { groupCommandRuns, toolFailed, type ToolResults } from './command-runs'
+import { buildProcessNotes } from './process-notes'
 import type {
   SDKContentBlock,
   SDKToolUseBlock,
   SDKTextBlock,
   SDKThinkingBlock,
-  SDKMessage,
 } from '@proma/shared'
 
 interface ProcessBlockGroupProps {
   blocks: SDKContentBlock[]
-  allMessages?: SDKMessage[]
+  toolResults: ToolResults
   isStreaming?: boolean
+  stoppedByUser?: boolean
+  preparingTools?: ReadonlySet<SDKContentBlock>
   /** 惰性生成过程项；流式与历史态均渲染完整内容。 */
   renderChildren: () => React.ReactNode
   // 该过程组是否为整条消息的末尾项：是则流式中保留最后一段为正常显示，
@@ -24,13 +26,22 @@ interface ProcessBlockGroupProps {
   isMessageTail?: boolean
 }
 
-function CommandRun({ count, running, failures, children }: { count: number; running: boolean; failures: number; children: React.ReactNode }): React.ReactElement {
+interface CommandRunProps {
+  count: number
+  running: boolean
+  failures: number
+  unresolved: number
+  children: React.ReactNode
+}
+
+function CommandRun({ count, running, failures, unresolved, children }: CommandRunProps): React.ReactElement {
   const [open, setOpen] = React.useState(false)
   return (
     <div data-command-group="" data-command-running={running}>
       <button type="button" aria-expanded={open} onClick={() => setOpen(value => !value)} className="flex items-center gap-2 py-1 text-[13px] text-muted-foreground hover:text-foreground">
         <ChevronRight className={cn('size-3 transition-transform', open && 'rotate-90')} />
-        {running ? `正在运行 ${count} 个命令` : `运行了 ${count} 个命令`}
+        {count} 个命令
+        {unresolved > 0 && <span>{unresolved} 个{running ? '待返回' : '未确认'}</span>}
         {failures > 0 && <span className="text-destructive">{failures} 个失败</span>}
       </button>
       <div hidden={!open} className="space-y-2 border-l border-border/50 pl-3">{children}</div>
@@ -42,7 +53,6 @@ const MAX_PROCESS_GROUP_ICONS = 4
 const PROCESS_GROUP_VIEWPORT_HEIGHT = 320
 const PROCESS_GROUP_LIVE_CHILD_WINDOW = 4
 const PROCESS_GROUP_COLLAPSE_DURATION_MS = 500
-const EMPTY_MESSAGES: SDKMessage[] = []
 const PROGRESS_SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '])
 
 interface IndexedContentBlock {
@@ -76,9 +86,10 @@ export function buildAssistantTurnRenderItems(
   blocks: SDKContentBlock[],
   options: BuildAssistantTurnRenderItemsOptions = {},
 ): AssistantTurnRenderItem[] {
-  // 仅隐藏展示，保留模型返回的原始记录与索引；隐藏块不打断连续命令。
+  // 只保留实际可见的文字和工具行。思考、推理和流式空占位不打断命令，也不挤走末尾回答。
   const visibleBlocks = blocks.map((block, index) => ({ block, index }))
-    .filter(({ block }) => block.type !== 'thinking')
+    .filter(({ block }) => block.type === 'tool_use'
+      || (block.type === 'text' && typeof block.text === 'string' && block.text.trim()))
   if (visibleBlocks.length === 0) return []
 
   // 执行期间公开说明留在过程内，完成后再把末尾回答移到过程外。
@@ -208,8 +219,9 @@ const StableProcessChild = React.memo(
   (previous, next) => previous.child === next.child,
 )
 
-export function ProcessBlockGroup({ blocks, allMessages = EMPTY_MESSAGES, isStreaming, renderChildren, isMessageTail = false }: ProcessBlockGroupProps): React.ReactElement {
-  const commandResults = React.useMemo(() => getCommandResults(allMessages), [allMessages])
+export function ProcessBlockGroup({
+  blocks, toolResults, isStreaming, stoppedByUser, preparingTools, renderChildren, isMessageTail = false,
+}: ProcessBlockGroupProps): React.ReactElement {
   const initialDisplayMode: ProcessGroupDisplayMode = !isStreaming
     ? 'collapsed'
     : 'expanded'
@@ -488,19 +500,37 @@ export function ProcessBlockGroup({ blocks, allMessages = EMPTY_MESSAGES, isStre
     for (const key of reveal.delays.keys()) {
       if (!activeKeys.has(key)) reveal.delays.delete(key)
     }
-    return groupCommandRuns(blocks).map((run) => run.length === 1
-      ? rendered[run[0]!]
-      : <CommandRun key={childKeys[run[0]!]!} count={run.length}
-          running={!!isStreaming && run.some(index => {
-            const block = blocks[index]
-            return block?.type === 'tool_use' && (typeof block.id !== 'string' || !commandResults.has(block.id))
-          })}
-          failures={run.filter(index => {
-            const block = blocks[index]
-            return block?.type === 'tool_use' && typeof block.id === 'string' && commandResults.get(block.id) === true
-          }).length}>
-          {run.map(index => rendered[index])}
-        </CommandRun>)
+    const notes = buildProcessNotes(blocks, toolResults, { isStreaming, stoppedByUser, preparingTools })
+    return groupCommandRuns(blocks).map((run) => {
+      const first = run[0]!
+      const note = notes.get(first)
+      let row = rendered[first]
+      if (run.length > 1) {
+        let unresolved = 0
+        let failures = 0
+        for (const index of run) {
+          const block = blocks[index]
+          const failed = block?.type === 'tool_use' && typeof block.id === 'string' ? toolFailed(toolResults, block) : undefined
+          if (failed === undefined) unresolved += 1
+          else if (failed) failures += 1
+        }
+        row = (
+          <CommandRun count={run.length} running={!!isStreaming && !stoppedByUser && unresolved > 0} failures={failures} unresolved={unresolved}>
+            {run.map(index => rendered[index])}
+          </CommandRun>
+        )
+      }
+      return (
+        <React.Fragment key={childKeys[first]}>
+          {note && (
+            <p data-process-note="" data-agent-history-selection-excluded="true" className="text-sm leading-6 text-foreground/90">
+              {note}
+            </p>
+          )}
+          {row}
+        </React.Fragment>
+      )
+    })
   }
 
   return (

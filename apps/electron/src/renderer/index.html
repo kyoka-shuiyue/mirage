@@ -12,12 +12,14 @@
         var style = localStorage.getItem('proma-theme-style')
         var html = document.documentElement
 
-        html.dataset.palette = /^(tide|pine|clay|iris|ocean)$/.test(style) ? style
-          : mode !== 'special' ? 'tide' : /^(forest|terminal)-/.test(style) ? 'pine'
-          : style === 'slate-light' ? 'clay' : style === 'slate-dark' ? 'iris' : 'tide'
-        html.classList.toggle('dark', mode === 'dark'
-          || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
-          || (mode === 'special' && (!style || !style.endsWith('-light'))))
+        // 与 resolveAppearance 一致。旧模式只在缺少有效配色时作为兼容提示。
+        var palette = /^(tide|ocean|crystal|vellum|clay|pine|obsidian|carbon)$/.test(style) ? style
+          : style === 'iris' || style === 'slate-dark' ? 'obsidian'
+          : /^ocean-(light|dark)$/.test(style) ? 'ocean'
+          : /^(forest|terminal)-/.test(style) ? 'pine'
+          : style === 'slate-light' ? 'clay' : mode === 'dark' ? 'obsidian' : 'tide'
+        html.dataset.palette = palette
+        html.classList.toggle('dark', /^(pine|obsidian|carbon)$/.test(palette))
       })()
     </script>
   </head>

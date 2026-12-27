@@ -42,17 +42,20 @@ describe('Token 用量总览', () => {
 })
 
 describe('普通配色与旧配置兼容', () => {
-  test('四种颜色均可独立选择浅色、深色或跟随系统', () => {
+  test('旧浅色、深色或跟随系统设置不会改变八种外观的固定明暗', () => {
     for (const mode of ['dark', 'light', 'system'] as const) {
-      for (const palette of ['tide', 'pine', 'clay', 'iris'] as const) {
-        expect(resolveAppearance(mode, palette)).toEqual({ mode, palette })
+      for (const palette of ['tide', 'pine', 'clay', 'ocean', 'vellum', 'crystal', 'obsidian', 'carbon'] as const) {
+        const tone = ['pine', 'obsidian', 'carbon'].includes(palette) ? 'dark' : 'light'
+        expect(resolveAppearance(mode, palette)).toEqual({ mode: tone, palette })
       }
+      expect(resolveAppearance(mode, 'iris')).toEqual({ mode: 'dark', palette: 'obsidian' })
     }
   })
-  test('旧主题保留明暗，普通模式不误读旧风格', () => {
-    expect(resolveAppearance('special', 'forest-light')).toEqual({ mode: 'light', palette: 'pine' })
+  test('旧主题按原色系归入固定外观，经典蓝始终为浅色', () => {
+    expect(resolveAppearance('special', 'forest-light')).toEqual({ mode: 'dark', palette: 'pine' })
     expect(resolveAppearance('special', 'terminal-dark')).toEqual({ mode: 'dark', palette: 'pine' })
-    expect(resolveAppearance('special', 'slate-dark')).toEqual({ mode: 'dark', palette: 'iris' })
-    expect(resolveAppearance('light', 'slate-dark')).toEqual({ mode: 'light', palette: 'tide' })
+    expect(resolveAppearance('special', 'slate-dark')).toEqual({ mode: 'dark', palette: 'obsidian' })
+    expect(resolveAppearance('light', 'slate-dark')).toEqual({ mode: 'dark', palette: 'obsidian' })
+    expect(resolveAppearance('special', 'ocean-dark')).toEqual({ mode: 'light', palette: 'ocean' })
   })
 })

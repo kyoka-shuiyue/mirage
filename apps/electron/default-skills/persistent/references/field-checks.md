@@ -20,6 +20,8 @@ Freeze a combined candidate. Trace a real crossing between components, including
 
 ## Quality and alternative approaches
 
+三维网页先保存可复用的观察条件和已有好稿的恢复办法。用户限制单文件时，保留可逆的局部改动即可。分别看默认构图、转动后的新角度、放大与缩回，以及窄窗首次载入。用用户实际能做的操作，不把调试视角写进成品。某个角度更漂亮时，也要确认别的角度没有出现穿插、主体出框、叙事提前泄露或操作到头。发现退步，只撤回自己相关的改动，再重载交付版本。模型拿不到的画面不能靠推断验收。
+
 For a visual project, look at the important viewpoints together. Locate which surfaces, distances, obstructions or lighting account for the differences. Check attainable views after each edit. If one required view improves while another suffers, keep the earlier candidate available and try a different approach. Use measurements to direct the edit and the rendered result to judge it.
 
 When assets drive the quality, compare the strongest available, generated, suitably licensed or hand-made options in context. Try the most promising one in the actual deliverable and check that the intended experience still works. For a nonvisual task, the same question might be whether a short table lets a colleague find a decisive exception faster than a long explanation. Keep the better outcome, even if a proxy metric favors the other version.

@@ -8,6 +8,8 @@ import { singleWorkspace } from '@/lib/workspace-layout'
 import { registerPendingDraftSync } from '@/lib/agent-draft-sync'
 import { BrowserElementFeedbackBar } from './BrowserElementFeedback'
 import { BrowserReviewCanvas, reviewRegionBounds } from './BrowserReviewCanvas'
+import { matchesPickedViewport, reviewPixelRect } from './browser-review-image'
+import { draftReferences } from './BrowserDraftReferences'
 import { appendReviewBatchAtom, feedbackRecipients } from './browser-feedback-draft'
 import {
   addReviewNote, browserReviewBooksAtom, browserReviewKey, browserReviewOriginalsAtom, emptyReviewBook,
@@ -57,6 +59,61 @@ function controls(store: ReturnType<typeof createStore>, frame: BrowserReviewCon
 }
 
 describe('网页批注与前后对照', () => {
+  test('Given 点选与截图之间可能滚动、换页或调整布局 When 取参考图 Then 只接受同一会话同一网页的原位置', () => {
+    expect(matchesPickedViewport(page, anchor, snapshot)).toBe(true)
+    for (const field of ['height', 'width', 'scrollX', 'scrollY', 'pageWidth', 'pageHeight'] as const) {
+      expect(matchesPickedViewport(page, anchor, { ...snapshot, viewport: { ...viewport, [field]: viewport[field] + 1 } })).toBe(false)
+    }
+    for (const field of ['tabId', 'sessionId', 'pageKey'] as const) {
+      expect(matchesPickedViewport(page, anchor, { ...snapshot, [field]: 'other' })).toBe(false)
+    }
+  })
+  test('Given 有滚动偏移且截图被非等比取整 When 截取参考图 Then 使用原始像素并裁在可见范围内', () => {
+    const source = { ...snapshot, width: 1750, height: 810 }
+    expect(reviewPixelRect(source, anchor.rect)).toEqual({ x: 168, y: 129, width: 91, height: 124 })
+    expect(reviewPixelRect(source, { x: 1, y: 68, width: 43, height: 32 })).toEqual({ x: 0, y: 0, width: 35, height: 33 })
+    expect(reviewPixelRect(source, { x: 1020, y: 578, width: 50, height: 10 })).toEqual({ x: 1743, y: 806, width: 7, height: 4 })
+    expect(reviewPixelRect(source, { x: 0, y: 19, width: 5, height: 2 })).toBeNull()
+    expect(reviewPixelRect(source, { ...anchor.rect, width: 0 })).toBeNull()
+    expect(reviewPixelRect(source, { ...anchor.rect, x: Number.NaN })).toBeNull()
+  })
+
+  test('Given 两次框选的静帧不同 When 更新原版或删一条 Then 另一张图、建议和编号保持不变', () => {
+    const crop = 'data:image/png;base64,one'
+    const context = 'data:image/webp;base64,whole'
+    const thumbnail = 'data:image/webp;base64,tiny'
+    const first = { ...note(1, 'draft', region), reference: { crop, context, thumbnail, capturedAt: 1 } }
+    const later = { ...note(2, 'draft', region), reference: { crop: crop + 'two', capturedAt: 2 } }
+    const { store, current } = fixture([first, later])
+    store.set(rememberBrowserOriginalAtom, { ...snapshot, capturedAt: 125 }, true)
+    const { html } = controls(store)
+    expect(html).toContain('预览批注 1 的选区')
+    expect(html).toContain('查看批注 1 在原网页中的位置')
+    expect(html).toContain('修改建议')
+    expect(html).not.toContain('only-local-page-key')
+    expect(html).not.toContain(snapshot.dataUrl)
+    expect(html).not.toContain(context)
+    expect(html).toContain(thumbnail)
+    expect(html).toContain(crop)
+    expect(current().notes[0]?.reference?.crop).toBe(crop)
+    store.set(updateBrowserReviewAtom, page, book => removeReviewNote(book, 1))
+    expect(current().notes).toEqual([later])
+    expect(current().selected).toBe(2)
+    expect(controls(store).html).toContain('预览批注 2 的选区')
+  })
+
+  test('Given 65 张选区图 When 达到上限并关闭网页 Then 先释放旧图不丢建议，关闭后释放本页', () => {
+    const { store, current } = fixture([])
+    for (let i = 1; i <= 65; i++) store.set(updateBrowserReviewAtom, page, book =>
+      addReviewNote(book, region, { crop: 'data:image/png;base64,' + i, capturedAt: i }))
+    expect(current().notes.length).toBe(65)
+    expect(current().notes[0]?.reference).toBeNull()
+    expect(current().notes.at(-1)?.reference?.capturedAt).toBe(65)
+    expect(current().notes[0]?.location).toBe(region)
+    store.set(pruneBrowserReviewsAtom, { sessionId: 'owner', closed: true })
+    expect(store.get(browserReviewBooksAtom).size).toBe(0)
+  })
+
   test('Given 滚动并缩小显示的高分屏截图 When 反向拖动或拖出图片 Then 裁剪到视口并换算文档 CSS 坐标', () => {
     expect(reviewRegionBounds({ start: { x: 0.8, y: 0.6 }, end: { x: 0.2, y: 0.1 } }, viewport))
       .toEqual({ x: 224, y: 130, width: 600, height: 250 })
@@ -119,6 +176,55 @@ describe('网页批注与前后对照', () => {
 })
 
 describe('批注接收者和草稿', () => {
+  const ref = { crop: 'data:image/png;base64,private-crop', context: 'data:image/webp;base64,private-scope', capturedAt: 5 }
+  const refNote = { ...note(1, 'draft', region), reference: ref }
+
+  test('Given 选区和建议已加入同一会话 When 再次编辑 Then 同步替换一次、保留前后段落和富文本且图片留在本机', () => {
+    const { store } = fixture([refNote])
+    store.set(agentSessionDraftsAtom, new Map([['owner', '前文']]))
+    store.set(agentSessionDraftHtmlAtom, new Map([['owner', '<p><strong>前文</strong></p>']]))
+    store.set(appendReviewBatchAtom, page, 'draft', 'owner')
+    const message = () => store.get(agentSessionDraftsAtom).get('owner')!
+    const rich = () => store.get(agentSessionDraftHtmlAtom).get('owner')!
+    const books = () => store.get(browserReviewBooksAtom)
+    expect(draftReferences(books(), 'owner', message()).map(entry => entry.number)).toEqual([1])
+    expect(draftReferences(books(), 'other', message())).toHaveLength(0)
+    store.set(agentSessionDraftsAtom, new Map([['owner', message() + '\n\n后文']]))
+    store.set(agentSessionDraftHtmlAtom, new Map([['owner', rich() + '<p>后文</p>']]))
+    store.set(updateBrowserReviewAtom, page, book => ({ ...book, notes: book.notes.map(item =>
+      ({ ...item, status: 'draft', text: '改成 $& <蓝色>' })) }))
+    expect(store.set(appendReviewBatchAtom, page, 'draft', 'owner')?.updated).toBe(1)
+    expect(message()).not.toContain('批注内容1')
+    expect(message()).toEndWith('改成 $& <蓝色>\n\n后文')
+    expect(rich()).toStartWith('<p><strong>前文</strong></p>')
+    expect(rich()).toContain('改成 $&amp; &lt;蓝色&gt;')
+    expect(message().match(/网页反馈/g)).toHaveLength(1)
+    expect(rich() + message()).not.toMatch(/private-crop|private-scope|data:image|only-local-page-key|<img/)
+    expect(draftReferences(books(), 'owner', '')).toHaveLength(0)
+    expect(draftReferences(books(), 'owner', message().replace('改成', '手动修改'))).toHaveLength(0)
+    store.set(updateBrowserReviewAtom, page, book => removeReviewNote(book, 1))
+    expect(draftReferences(books(), 'owner', message())).toHaveLength(0)
+  })
+
+  test('Given 已手改草稿 When 从选区再次加入建议 Then 不覆盖用户的文字', () => {
+    const { store } = fixture([refNote])
+    store.set(appendReviewBatchAtom, page, 'draft', 'owner')
+    const text = store.get(agentSessionDraftsAtom).get('owner')!
+    store.set(agentSessionDraftsAtom, new Map([['owner', text + '（手改）']]))
+    store.set(updateBrowserReviewAtom, page, book => ({ ...book, notes: book.notes.map(item =>
+      ({ ...item, status: 'draft', text: '新建议' })) }))
+    expect(store.set(appendReviewBatchAtom, page, 'draft', 'owner')?.updated).toBe(0)
+    expect(store.get(agentSessionDraftsAtom).get('owner')).toContain('批注内容1（手改）')
+  })
+
+  test('Given 跨项目批注有图片 When 选择另一会话 Then 仅加入文本与范围且不显示草稿缩略图', () => {
+    const { store, current } = fixture([refNote], 'other')
+    store.set(appendReviewBatchAtom, page, 'draft', 'other')
+    const text = store.get(agentSessionDraftsAtom).get('other')!
+    expect(text).not.toMatch(/index.html|data:image|private-|only-local/)
+    expect(current().notes[0]?.draftText).toBeUndefined()
+    expect(draftReferences(store.get(browserReviewBooksAtom), 'other', text)).toHaveLength(0)
+  })
   test('Given 已有未落盘富文本 When 将两处批注加入所属会话 Then 先同步再追加，保留富文本且只写入一次', () => {
     const { store, current } = fixture([note(1), note(2, 'draft', region)])
     const unregister = registerPendingDraftSync('owner', () => {

@@ -22,6 +22,7 @@ import type {
   PromaPermissionMode,
   ProviderType,
   SendQueuedMessageOptions,
+  SDKAssistantMessage,
   SDKMessage,
   AgentAssistantDelta,
   AgentToolCallDelta,
@@ -47,7 +48,7 @@ import type {
 } from '@earendil-works/pi-coding-agent'
 import type { Transport as PiAgentTransport } from '@earendil-works/pi-ai'
 import type { AssistantMessageEvent } from '@earendil-works/pi-ai'
-import type { AgentToolResult } from '@earendil-works/pi-agent-core'
+import type { AgentMessage, AgentToolResult } from '@earendil-works/pi-agent-core'
 import type { AssistantMessage } from '@earendil-works/pi-ai/compat'
 import { Type, type TSchema } from 'typebox'
 import {
@@ -78,13 +79,15 @@ import {
   isAssistantPiMessage,
   normalizePermissionInput,
   restorePiInput,
+  stripPiAssistantError,
 } from './pi-message-adapter'
 import { DEFAULT_CONTEXT_WINDOW, buildModel, resolvePiReasoningCapability, toReasoningTransport } from './pi-model-registry'
 import { PendingPromptSkillActivationTracker } from './pi-skill-activation-tracker'
 import { PiInputReceiptTracker } from './pi-input-receipts'
 import { readMirageToolProgress, toolProgressResult } from './pi-tool-progress'
 import { createPiMcpLoadout, type PiMcpToolSource } from './pi-mcp-loadout'
-import { installWorkModeCheck, WorkModeCheck, type PiWorkMode } from './pi-work-mode'
+import { asRecord } from './pi-delivery-check'
+import { emptyReasoningLimit, installWorkModeCheck, userDeclinedTool, WorkModeCheck, type PiWorkMode } from './pi-work-mode'
 import type { ArtifactVerifier } from './pi-artifact-check'
 import { createPiRetryObserver, createPiRetryTerminalGate } from './pi-retry-control'
 import {
@@ -199,6 +202,8 @@ export interface PiAgentQueryOptions extends AgentQueryInput {
 
 interface ActivePiSession {
   session?: AgentSession
+  workCheck?: WorkModeCheck
+  enteredPlan?: boolean
   resourceLoader?: ResourceLoader
   ready: Promise<AgentSession>
   resolveReady: (session: AgentSession) => void
@@ -1004,7 +1009,7 @@ export function previousPendingTasks(messages: readonly unknown[]): Map<string, 
 
 function buildPromaProductToolDefinitions(
   sdk: PiSdk, canUseTool: PiAgentQueryOptions['canUseTool'], previous?: Map<string, PromaTaskItem>,
-  trackOutputs = false,
+  trackOutputs = false, creativeStages = false,
 ): ToolDefinition[] {
   const tasks = new Map<string, PromaTaskItem>()
   let nextTaskId = 1
@@ -1099,6 +1104,9 @@ function buildPromaProductToolDefinitions(
       promptSnippet: '更新可见进度任务。',
       parameters: Type.Object({
         taskId: Type.String({ description: '任务 ID。' }),
+        ...(creativeStages && { creativeStage: Type.Optional(Type.Union([
+          Type.Literal('draft'), Type.Literal('candidate'), Type.Literal('selected'),
+        ], { description: '仅复杂创作的主成果可顺带标记：首版可交付 draft、已尝试替代方案 candidate、已择优或无需再探索 selected。不改变任务状态或授权。' })) }),
         status: Type.Optional(Type.Union([
           Type.Literal('pending'),
           Type.Literal('in_progress'),
@@ -1418,7 +1426,50 @@ function wrapCustomToolDefinitions(
     wrapToolWithPermission(tool as unknown as ToolDefinition<TSchema, unknown, unknown>, { canUseTool }) as ToolDefinition)
 }
 
-export function installRuntimeGuardHooks(session: AgentSession, guard: AgentRuntimeGuard): void {
+/** 只看最近一批工具的结构化回执，忽略工具正文以及更早已处理的错误。 */
+function lastBatchFailed(messages: AgentMessage[]): boolean {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const item = messages[i]!
+    if (item.role === 'assistant' || item.role === 'user') break
+    if (item.role === 'toolResult' && (item.isError || asRecord(item.details)?.ok === false)) return true
+  }
+  return false
+}
+
+export function installRuntimeGuardHooks(
+  session: AgentSession,
+  guard: AgentRuntimeGuard,
+  work?: WorkModeCheck,
+  userDeclined: () => boolean = () => false,
+): () => boolean {
+  // 临时说明只附在本来就会发出的请求上，不改历史、不增发、不放宽停止条件。
+  const transform = session.agent.transformContext
+  let replyOnly = false
+  session.agent.transformContext = async (messages, signal) => {
+    const source = await transform?.(messages, signal) ?? messages
+    const notice = !signal?.aborted && guard.closingNotice()
+    // 上一批仍报缺件时，允许在原权限与原轮次内补救。等待用户时只说明阻塞。
+    const needsAction = notice && notice.lastReply && !work?.paused && !userDeclined()
+      && (work?.hasOutstandingWork || lastBatchFailed(messages))
+    replyOnly = !!notice && notice.lastReply && !needsAction
+    if (!notice) return source
+    const content = needsAction
+      ? '已到最后一轮，仍有未完成项。只在原授权内做必要的补救，不扩大范围。不能完成就说清缺口，不把未验证的结果说成成功。'
+      : notice.message
+    // Pi 的系统增量只对这一次请求生效。保留既有调用和回执，不改持久工具清单。
+    const toolsRemoved = replyOnly ? session.agent.state.tools.map(({ name }) => ({ name })) : undefined
+    return [...source, { role: 'system', content, timestamp: Date.now(), ...(toolsRemoved && { toolsRemoved }) }]
+  }
+  const before = session.agent.beforeToolCall
+  session.agent.beforeToolCall = async (context, signal) => {
+    const stop = guard.getLimitResultOverride()
+    // 费用在 assistant 结束时就可能已触顶。批后 terminate 无法拦住本批的写入。
+    // 即使模型忽略声明，答复专用轮也不再执行操作。短会话仍按原语义处理普通工具。
+    if (replyOnly || (stop && (stop.terminalReason === 'max_budget_usd' || context.toolCall.name === 'CompactContext'))) {
+      return { block: true, reason: stop?.errors[0] ?? '本轮只作答复。' }
+    }
+    return before?.(context, signal)
+  }
   const previousAfterToolCall = session.agent.afterToolCall
   session.agent.afterToolCall = async (context, signal) => {
     const previousResult = await previousAfterToolCall?.(context, signal)
@@ -1457,6 +1508,7 @@ export function installRuntimeGuardHooks(session: AgentSession, guard: AgentRunt
     }
     return previousDecision || undefined
   }
+  return () => replyOnly
 }
 
 export class PiAgentAdapter implements AgentProviderAdapter {
@@ -1530,18 +1582,26 @@ export class PiAgentAdapter implements AgentProviderAdapter {
       let pendingCompactionContinuation: string | undefined
       let automaticCompactionContinuations = 0
       let pendingTerminalResult: SDKMessage | undefined
+      let recoveredRun: AgentMessage[] | undefined
       /** 当前压缩是否紧随一个成功完成的主 Agent turn。 */
       let completedAgentTurnPendingCompaction = false
       const workCheck = input.workMode && !input.compactRequest && !input.outputFormat
-        ? new WorkModeCheck(input.workMode, cwd) : undefined
+        ? new WorkModeCheck({
+            ...input.workMode,
+            allowCreative: !active.enteredPlan && input.permissionMode !== 'plan' && input.workMode.allowCreative !== false,
+          }, cwd, model.input.includes('image'), runtimeGuard.closingNotice) : undefined
+      active.workCheck = workCheck
       const permission = input.canUseTool
-      const canUseTool: PiAgentQueryOptions['canUseTool'] = workCheck && permission
+      // 普通模式不加载增强检查，也要区分用户拒绝与可补救的工具错误。
+      let userDeclined = false
+      const canUseTool: PiAgentQueryOptions['canUseTool'] = permission
         ? async (...args) => {
             const result = await permission(...args)
-            workCheck.recordPermission(result, args[2].toolUseID, args[1])
+            userDeclined ||= userDeclinedTool(result)
+            workCheck?.recordPermission(result, args[2].toolUseID, args[1])
             return result
           }
-        : permission
+        : undefined
       const previous = workCheck && input.workMode?.persistent ? new Map<string, PromaTaskItem>() : undefined
       const customTools = [
         buildCurrentSessionCompactionTool(
@@ -1556,7 +1616,7 @@ export class PiAgentAdapter implements AgentProviderAdapter {
           input.runtimeEnv,
           workCheck?.verifier,
         ),
-        ...buildPromaProductToolDefinitions(sdk, canUseTool, previous, Boolean(workCheck?.verifier)),
+        ...buildPromaProductToolDefinitions(sdk, canUseTool, previous, Boolean(workCheck?.verifier), workCheck?.acceptsCreativeStage),
         ...wrapCustomToolDefinitions(input.customTools, canUseTool),
       ]
 
@@ -1726,7 +1786,7 @@ export class PiAgentAdapter implements AgentProviderAdapter {
           () => runWithPiCompletionsCompatibility(requestModel.api === 'openai-completions', () => providerStreamFn(requestModel, context, options)),
         )
       }
-      installRuntimeGuardHooks(session, runtimeGuard)
+      const isClosingReply = installRuntimeGuardHooks(session, runtimeGuard, workCheck, () => userDeclined)
       installCurrentSessionCompactionHooks(session)
       if (workCheck) {
         installWorkModeCheck(session, workCheck, () =>
@@ -1757,7 +1817,7 @@ export class PiAgentAdapter implements AgentProviderAdapter {
       // 延迟向 orchestrator 透传该 error，避免它先触发外层重试而重放整个 prompt。
       const retryTerminalGate = createPiRetryTerminalGate<{
         assistantMessage: AssistantMessage
-        sdkMessage: SDKMessage
+        sdkMessage: SDKAssistantMessage
         assistantUuid: string
       }>()
       let pendingNativeOverflowRecovery = false
@@ -1786,9 +1846,9 @@ export class PiAgentAdapter implements AgentProviderAdapter {
         assistantMessage: AssistantMessage
         sdkMessage: SDKMessage
         assistantUuid: string
-      }): void => {
+      }, counted = false): void => {
+        if (!counted) runtimeGuard.recordMessage(terminalRetryError.assistantMessage)
         finalAssistantUuids.set(terminalRetryError.assistantMessage, terminalRetryError.assistantUuid)
-        runtimeGuard.recordMessage(terminalRetryError.assistantMessage)
         queue.push(terminalRetryError.sdkMessage)
         resetAssistantStream()
       }
@@ -1805,7 +1865,10 @@ export class PiAgentAdapter implements AgentProviderAdapter {
               }
               const prompt = getPiUserMessageText(event.message)
               if (!prompt) break
-              if (prompt !== PI_COMPACTION_CONTINUATION_PROMPT) workCheck?.reset()
+              if (prompt !== PI_COMPACTION_CONTINUATION_PROMPT) {
+                userDeclined = false
+                workCheck?.reset()
+              }
               active.inputReceipts.consume(prompt)
               const pending = active.pendingSkillActivations.consume(prompt)
               if (pending) active.onSkillActivated?.(pending.activations, pending.userMessageUuid)
@@ -1849,6 +1912,7 @@ export class PiAgentAdapter implements AgentProviderAdapter {
                 && shouldDeferPiOverflowTerminalMessage(event.message as AssistantMessage, model.contextWindow)
               const shouldDeferAssistantTerminal = isAssistant && (
                 (event.message as AssistantMessage).stopReason === 'error' || shouldDeferNativeOverflow
+                || (workCheck?.acceptsCreativeStage && emptyReasoningLimit(event.message))
               )
               if (shouldDeferAssistantTerminal && converted?.type === 'assistant' && assistantUuid) {
                 // Native retry 会丢弃该失败 assistant；不应消耗 Mirage 的 turn/budget 配额。
@@ -1856,7 +1920,7 @@ export class PiAgentAdapter implements AgentProviderAdapter {
                 // 已经展示的 partial，避免用户同时看到断流残片和恢复后的完整回答。
                 retryTerminalGate.defer({
                   assistantMessage: event.message as AssistantMessage,
-                  sdkMessage: converted,
+                  sdkMessage: converted as SDKAssistantMessage,
                   assistantUuid,
                 })
               } else {
@@ -1898,17 +1962,49 @@ export class PiAgentAdapter implements AgentProviderAdapter {
                 break
               }
               if (terminalRetryError) {
-                emitTerminalRetryError(terminalRetryError)
+                // 只在原生重试和压缩都不接管后，允许 Persistent 在同一 transcript 中分步自救一次。
+                // 失败也计入轮次。费用上限已设但本次用量可能缺失时，保守地保留原错误。
+                runtimeGuard.recordMessage(terminalRetryError.assistantMessage)
+                if (input.maxBudgetUsd == null && !runtimeGuard.shouldStopBeforeNextTurn() && !active.interrupting
+                  && !compactContextRequested && !pendingNativeOverflowRecovery && !active.pendingInterruptPrompts.length
+                  && workCheck?.recoverEmptyOutput(session, terminalRetryError.assistantMessage)) {
+                  // 标题栏和设置按 assistant UUID 统计。仅保留渠道已报告的用量，
+                  // 让下一次请求使用独立 UUID，避免少计、泄漏推理或把可恢复错误展示为终态。
+                  const { sdkMessage, assistantMessage, assistantUuid } = terminalRetryError
+                  const usage = sdkMessage.message.usage
+                  if (usage && Object.values(usage).some(n => typeof n === 'number' && n > 0)) {
+                    finalAssistantUuids.set(assistantMessage, assistantUuid)
+                    queue.push({ ...stripPiAssistantError(sdkMessage), message: { ...sdkMessage.message, content: [] } })
+                  }
+                  resetAssistantStream()
+                  recoveredRun = recoveredRun ? [...recoveredRun, ...event.messages] : event.messages
+                  // 若恢复尚未开始就切到了计划模式，没有新的 agent_end，仍以本次真实错误结束。
+                  pendingTerminalResult = convertResultMessage(recoveredRun, session.sessionId)
+                  break
+                }
+                emitTerminalRetryError(terminalRetryError, true)
               }
               // Pi can start auto-compaction after agent_end but before session.prompt()
               // resolves. Defer the terminal result until then, otherwise the orchestrator's
               // result-drain timeout may dispose the session and abort compaction.
+              const limited = runtimeGuard.shouldStopBeforeNextTurn()
+              const canFinishAtLimit = limited && isClosingReply() && !userDeclined && !session.agent.hasQueuedMessages()
+                && !active.pendingInterruptPrompts.length && !workCheck?.incomplete && !workCheck?.hasOutstandingWork
               const terminalResult = convertResultMessage(
-                event.messages,
+                recoveredRun ? [...recoveredRun, ...event.messages] : event.messages,
                 session.sessionId,
-                runtimeGuard.getResultOverride(event.messages) ?? workCheck?.incomplete,
+                runtimeGuard.getResultOverride(event.messages, canFinishAtLimit) ?? workCheck?.incomplete,
               )
+              recoveredRun = undefined
               pendingTerminalResult = terminalResult
+              if (limited) {
+                // finishTurn 只停止底层循环。Pi 会话在 agent_end 后还会检查自动压缩与排队输入。
+                // 先保留真实的限制结果，再同步阻止会话续跑。abort 要等待本次事件退出，不能在此 await。
+                session.clearQueue()
+                active.inputReceipts.clear()
+                active.pendingSkillActivations.clear()
+                void session.abort().catch(() => {})
+              }
               completedAgentTurnPendingCompaction = shouldMarkCompactionAfterCompletedTurn(
                 terminalResult,
                 compactContextRequested,
@@ -2117,7 +2213,7 @@ export class PiAgentAdapter implements AgentProviderAdapter {
               currentInterrupt?.resolveAccepted()
               await session.prompt(prompt, { source: 'rpc' })
               persistPiEntryBindings()
-              if (compactContextRequested) {
+              if (compactContextRequested && !runtimeGuard.shouldStopBeforeNextTurn()) {
                 try {
                   await compactCurrentSessionAfterTurn(session, (message) => queue.push(message))
                 } catch (error) {
@@ -2200,6 +2296,7 @@ export class PiAgentAdapter implements AgentProviderAdapter {
     const active = this.activeSessions.get(sessionId)
     if (!active) return
     active.abortRequested = true
+    active.workCheck?.cancelQueuedRecovery()
     rejectPendingInterruptPrompts(active, createAbortError())
     if (!active.session) rejectActiveReady(active, createAbortError())
     active.session?.abortCompaction()
@@ -2216,7 +2313,7 @@ export class PiAgentAdapter implements AgentProviderAdapter {
     const session = await waitForActiveSession(active)
     if (active.abortRequested) throw createAbortError()
     if (active.runtimeGuard?.shouldStopBeforeNextTurn()) {
-      session.agent.clearAllQueues()
+      session.clearQueue()
       const stopOverride = active.runtimeGuard.getLimitResultOverride()
       throw new Error(stopOverride?.errors[0] ?? 'Agent 已达到运行限制，无法继续追加消息')
     }
@@ -2240,11 +2337,12 @@ export class PiAgentAdapter implements AgentProviderAdapter {
     if (active.runtimeGuard?.shouldStopBeforeNextTurn()) {
       active.pendingSkillActivations.discard(skillActivationId)
       active.inputReceipts.settle(receiptId, 'cancelled')
-      session.agent.clearAllQueues()
+      session.clearQueue()
       const stopOverride = active.runtimeGuard.getLimitResultOverride()
       throw new Error(stopOverride?.errors[0] ?? 'Agent 已达到运行限制，无法继续追加消息')
     }
     if (options?.interrupt) {
+      active.workCheck?.cancelQueuedRecovery()
       const accepted = new Promise<void>((resolve, reject) => {
         active.pendingInterruptPrompts.push({
           content,
@@ -2271,6 +2369,7 @@ export class PiAgentAdapter implements AgentProviderAdapter {
     try {
       if (message.priority === 'now') {
         const disposition = await session.steer(content)
+        if (disposition === 'queued') active.workCheck?.cancelQueuedRecovery()
         if (disposition === 'handled') {
           active.inputReceipts.settle(receiptId, 'handled')
           active.pendingSkillActivations.discard(skillActivationId)
@@ -2294,8 +2393,12 @@ export class PiAgentAdapter implements AgentProviderAdapter {
     // Pi 的公开 SDK 当前只暴露 clearQueue，不支持按消息 UUID 删除。
   }
 
-  async setPermissionMode(_sessionId: string, _mode: string): Promise<void> {
-    // Mirage 权限由工具包装层实时读取 sessionPermissionModes，自身无需同步给 Pi。
+  async setPermissionMode(sessionId: string, mode: string): Promise<void> {
+    // 实际授权仍由工具包装层实时读取。进入计划时另行撤销本次执行的可选改稿提示。
+    const active = this.activeSessions.get(sessionId)
+    if (!active || mode !== 'plan') return
+    active.enteredPlan = true
+    active.workCheck?.disableCreative()
   }
 
   dispose(): void {

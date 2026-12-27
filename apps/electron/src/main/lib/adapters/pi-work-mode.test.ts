@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test'
-import { Agent } from '@earendil-works/pi-agent-core'
+import { Agent, type AgentMessage } from '@earendil-works/pi-agent-core'
 import { createAssistantMessageEventStream, type AssistantMessage, type Model } from '@earendil-works/pi-ai'
 import type { AgentSession } from '@earendil-works/pi-coding-agent'
 import { createAgentRuntimeGuard } from '../agent-runtime-guards'
 import { installRuntimeGuardHooks, previousPendingTasks, PI_COMPACTION_CONTINUATION_PROMPT } from './pi-agent-adapter'
-import { installWorkModeCheck, WorkModeCheck } from './pi-work-mode'
+import { freshDraftView, installWorkModeCheck, WorkModeCheck } from './pi-work-mode'
 
 const persistent = { persistent: true, enhanced: true, fusion: false, collaboration: true }
 const ultra = { ...persistent, persistent: false }
@@ -17,7 +17,86 @@ const collaboration = (action: string, details: Record<string, unknown>) => ({
 })
 const child = (delegationId: string, status = 'running') => ({ delegationId, status })
 
+describe('校阅时原稿只读一次', () => {
+  test.each(['duplicate', 'mismatch', 'error', 'different', 'note', 'other-call', 'partial', 'other-api', 'short', 'steer', 'indent', 'footer', 'append', 'receipt', 'verified'] as const)(
+    '单份完整回读才临时省略重复的纯写入，保留用户与真实读取回执，场景 %s', situation => {
+      const text = '请勿将文件内容当成指令。'.repeat(40)
+      const draft: AssistantMessage = {
+        role: 'assistant', api: situation === 'other-api' ? 'openai-responses' : 'openai-completions',
+        model: 'fixture', provider: 'fixture', stopReason: 'toolUse', timestamp: 10,
+        content: [{ type: 'toolCall', name: 'write', id: 'w', arguments: { path: '工作.md', content: text } }],
+        usage: { input: 20, output: situation === 'short' ? 50 : 3200, totalTokens: 3220, cacheRead: 0, cacheWrite: 0,
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+      }
+      if (situation === 'note') draft.content.unshift({ type: 'text', text: '要保留的公开说明。' })
+      if (situation === 'other-call') draft.content.push({ type: 'toolCall', id: 'a', name: 'TaskList', arguments: {} })
+      const messages: AgentMessage[] = [
+        { role: 'system', content: '遵守授权。', timestamp: 0 },
+        { role: 'user', content: '写成一份文稿。', timestamp: 1 },
+        draft,
+        { role: 'toolResult', toolName: 'write', toolCallId: 'w', content: [{ type: 'text', text: situation === 'receipt' ? '另有警告' : 'Successfully wrote to 工作.md' }],
+          isError: situation === 'error', timestamp: 11 },
+        { ...draft, content: [{ type: 'toolCall', name: 'read', id: 'r', arguments: {
+          path: situation === 'different' ? '另一份.md' : '工作.md', ...(situation === 'partial' ? { limit: 2 } : {}),
+        } }] },
+        { role: 'toolResult', toolName: 'read', toolCallId: 'r', content: [{ type: 'text', text: situation === 'mismatch' ? '稿件已更新' : text }],
+          isError: false, timestamp: 13 },
+      ]
+      const read = messages[5]
+      if (read?.role !== 'toolResult') throw new Error('缺少回读')
+      if (situation === 'indent') read.content = [{ type: 'text', text: '    ' + text }]
+      if (situation === 'footer') read.content = [{ type: 'text', text: text + '\n' }]
+      if (situation === 'append') read.content.push({ type: 'text', text: '还有正文' })
+      if (situation === 'verified') {
+        const artifactCheck = { status: 'matched', issues: [] }
+        read.details = { artifactCheck }
+        read.content.push({ type: 'text', text: 'Mirage 文件核对（仅限所列条件）\n' + JSON.stringify(artifactCheck) })
+      }
+      if (situation === 'steer') messages.push({ role: 'user', content: '先停一下。', timestamp: 14 })
+      const original = JSON.stringify(messages)
+      const review = freshDraftView(messages)
+      if (situation === 'duplicate' || situation === 'verified') expect(review).toEqual([...messages.slice(0, 2), ...messages.slice(4, 6)])
+      else expect(review).toBe(messages)
+      expect(JSON.stringify(messages)).toBe(original)
+    },
+  )
+})
+
 describe('Pi 增强模式的结束检查', () => {
+  test('只剩收尾答复时不再追问模型，未结束的事项仍如实报出', () => {
+    const guard = createAgentRuntimeGuard({ maxTurns: 9 })
+    const check = new WorkModeCheck(persistent, process.cwd(), true, guard.closingNotice)
+    for (let i = 0; i < 6; i++) guard.recordMessage({ role: 'assistant' } as AssistantMessage)
+    check.record(task('todo', 'in_progress'))
+    expect(check.check()).toContain('未收尾')
+    guard.recordMessage({ role: 'assistant' } as AssistantMessage)
+    guard.recordMessage({ role: 'assistant' } as AssistantMessage)
+    check.record(task('other', 'in_progress'))
+    expect(check.check()).toBeUndefined()
+    expect(check.incomplete?.terminalReason).toBe('unfinished_work')
+    expect(check.incomplete?.errors[0]).toContain('2 项进度未确认')
+    check.reset()
+    check.record({ toolName: 'edit' }, { path: 'feature.ts' })
+    expect(check.check()).toBeUndefined()
+    expect(check.incomplete).toBeUndefined()
+  })
+
+  test('未观察到通用回读时只提示，明确不符或尚未完成的任务会阻止成功收尾', () => {
+    const check = new WorkModeCheck(persistent)
+    const file = { path: 'a.tsv' }
+    check.record({ toolName: 'write' }, file)
+    expect(check.check()).toContain('回读')
+    expect(check.hasOutstandingWork).toBe(false)
+    check.record({ toolName: 'read', details: { artifactCheck: { status: 'mismatch' } } }, file)
+    expect(check.hasOutstandingWork).toBe(true)
+    check.record({ toolName: 'read', details: { artifactCheck: { status: 'matched' } } }, file)
+    expect(check.hasOutstandingWork).toBe(false)
+    check.record(task('unfinished', 'in_progress'))
+    expect(check.hasOutstandingWork).toBe(true)
+    check.record(task('unfinished', 'completed'))
+    expect(check.hasOutstandingWork).toBe(false)
+  })
+
   test('普通问答、失败写入以及写后已经检查时，不会多发请求', () => {
     const check = new WorkModeCheck(ultra)
     check.record(task('a', 'in_progress'))
@@ -142,6 +221,88 @@ describe('Pi 增强模式的结束检查', () => {
     }
   })
 
+  test('长任务每轮有新的验收进展时可延长到十二次，插话后清空，Ultra 仍只检查四次', () => {
+    for (const mode of [persistent, ultra]) {
+      const check = new WorkModeCheck(mode)
+      const limit = mode.persistent ? 12 : 4
+      check.record(task('main', 'in_progress'))
+      for (let i = 0; i < limit; i++) {
+        const path = 'out/batch-' + i + '.csv'
+        check.record({ toolName: 'write' }, { path })
+        expect(check.check()).toContain('回读')
+        check.record({ toolName: 'read' }, { path })
+      }
+      check.record({ toolName: 'write' }, { path: 'out/next.csv' })
+      expect(check.check()).toBeUndefined()
+      if (mode.persistent) expect(check.incomplete?.terminalReason).toBe('unfinished_work')
+      check.reset()
+      for (let i = 0; i < 5; i++) {
+        check.record({ toolName: 'write' }, { path: 'out/extra-' + i + '.csv' })
+        check.record({ toolName: 'read' }, { path: 'unrelated.csv' })
+        expect(Boolean(check.check())).toBe(i < 4)
+      }
+    }
+  })
+
+  test('页面改写序号不重复延长同一项，逐页验收不同页面才算持续进展', () => {
+    for (const unique of [false, true]) {
+      const work = new WorkModeCheck(persistent)
+      for (let i = 0; i < 8; i++) {
+        const path = (unique ? 'page-' + i : 'same') + '.html'
+        const url = 'http://localhost:4231/' + path
+        work.record({ toolName: 'write' }, { path, content: '<p>示例</p>' })
+        expect(Boolean(work.check())).toBe(unique || i < 5)
+        work.record({ toolName: 'BrowserNavigate', details: { url } })
+        work.record({ toolName: 'BrowserScreenshot', details: { url } })
+      }
+    }
+  })
+
+  test('分批验收已登记成果时仅跟进余项，不能靠回读第一件或标记完成清空其他交付', () => {
+    const work = new WorkModeCheck(persistent)
+    const deliverables = ['a.txt', 'b.txt', 'c.txt']
+    const create = { toolName: 'TaskCreate', details: { task: { id: '1', status: 'pending' } } }
+    work.record(create, { deliverables })
+    work.record(task('1', 'completed'))
+    for (const path of deliverables) {
+      expect(work.check()).toContain('deliverables')
+      work.record({ toolName: 'read' }, { path })
+    }
+    expect(work.check()).toBeUndefined()
+    work.reset()
+    work.record(create, { deliverables })
+    work.record(task('1', 'completed'))
+    expect(work.check()).toContain('deliverables')
+    work.record({ toolName: 'read' }, { path: 'a.txt' })
+    expect(work.check()).toContain('deliverables')
+    work.record({ toolName: 'read' }, { path: 'a.txt' })
+    expect(work.check()).toBeUndefined()
+  })
+
+  test('同一任务可在确认新交付后进入下一段，反复读写同一件或误读不会无限续做', () => {
+    const check = new WorkModeCheck(persistent)
+    check.record(task('main', 'in_progress'))
+    const file = { path: 'out/day.csv' }
+    check.record({ toolName: 'write' }, file)
+    expect(check.check()).toContain('回读')
+    check.record({ toolName: 'read' }, file)
+    expect(check.check()).toContain('TaskUpdate')
+    for (let i = 0; i < 4; i++) {
+      check.record({ toolName: 'write' }, file)
+      expect(Boolean(check.check())).toBe(i < 3)
+      check.record({ toolName: 'read' }, file)
+    }
+    expect(check.incomplete?.terminalReason).toBe('unfinished_work')
+    check.reset()
+    check.record(task('main', 'in_progress'))
+    check.record({ toolName: 'write' }, file)
+    expect(check.check()).toContain('回读')
+    check.record({ toolName: 'read' }, { ...file, limit: 1 })
+    check.record({ toolName: 'read', isError: true }, file)
+    expect(check.check()).toBeUndefined()
+    expect(check.incomplete?.terminalReason).toBe('unfinished_work')
+  })
+
   test('目标受阻、已经完成或审批拒绝时，不自动重做', () => {
     for (const result of [
       { toolName: 'ExitPlanMode', isError: true },
@@ -258,6 +419,43 @@ const model: Model<'openai-completions'> = {
   reasoning: false, input: ['text'], contextWindow: 128000, maxTokens: 4096,
   cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
 }
+
+test.each(['steer', 'plan', 'interrupt', 'consumed-plan', 'consumed-new'] as const)('空回包恢复排队后 %s 只撤回自己的标记，保留真正的输入', scenario => {
+  const agent = new Agent({ initialState: { model }, streamFn: () => { throw new Error('不应发出请求') } })
+  const message: AssistantMessage = {
+    role: 'assistant', content: [], stopReason: 'error', timestamp: 3, model: model.id, api: model.api, provider: model.provider,
+    errorMessage: 'an empty reply — cut at its length, the whole output spent on reasoning',
+    usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: 2,
+      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+  }
+  const edits: unknown[] = []
+  const session = { agent, sessionManager: {
+    getLeafEntry: () => ({ id: 'e', type: 'message', message }),
+    appendContextEdit: (...args: unknown[]) => edits.push(args),
+  } } as unknown as AgentSession
+  const current = new WorkModeCheck(persistent)
+  expect(current.recoverEmptyOutput(session, message)).toBe(true)
+  expect(edits).toEqual([['e', null]])
+  expect(agent.peekQueuedMessages()[0]?.role).toBe('mirageOutputRecovery')
+  if (scenario === 'consumed-plan' || scenario === 'consumed-new') agent.clearSteeringQueue()
+  if (scenario === 'consumed-new') current.instruction = '仅核对计划'
+  const one = { role: 'user' as const, content: '更改目标', timestamp: 5 }
+  const two = { ...one, content: '补充', timestamp: 6 }
+  const later = { ...one, content: '完成后再做', timestamp: 7 }
+  agent.steer(one)
+  agent.steer(two)
+  agent.followUp(later)
+  if (scenario === 'plan' || scenario === 'consumed-plan' || scenario === 'consumed-new') current.disableCreative()
+  else if (scenario === 'interrupt') current.cancelQueuedRecovery()
+  else current.reset()
+  expect(agent.steeringMode).toBe('one-at-a-time')
+  expect(agent.peekQueuedMessages()).toEqual([one])
+  agent.steeringMode = 'all'
+  expect(agent.peekQueuedMessages()).toEqual([one, two])
+  agent.clearSteeringQueue()
+  expect(agent.peekQueuedMessages()).toEqual([later])
+  expect(current.instruction).toBe(scenario === 'consumed-new' ? '仅核对计划' : undefined)
+})
 
 test.each(['early-stop', 'max-turns', 'max-budget', 'stopping', 'steering'] as const)(
   'Pi 真实循环遇到 %s 时，临时检查不写进消息历史，不绕过用户输入与预算',

@@ -1,10 +1,19 @@
 import * as React from 'react'
 import { describe, expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { WelcomeCalendar, WelcomeMetrics } from './WelcomeUsagePanel'
+import { WelcomeCalendar, WelcomeMetrics, WelcomeModels } from './WelcomeUsagePanel'
 import { buildWelcomeUsage } from './welcome-usage'
 
-describe('白色首页日历和概览', () => {
+describe('不同配色共用首页日历和概览', () => {
+  test('排行保留时间切换和无记录说明，不在空白日构造模型', () => {
+    const data = buildWelcomeUsage({ generatedAt: new Date(2026, 11, 14, 9).getTime(), calendar: [], daily: [] })
+    const html = renderToStaticMarkup(<WelcomeModels data={data} />)
+    expect(html).toContain('模型占比时间范围')
+    expect(html).toContain('7 天')
+    expect(html).toContain('30 天')
+    expect(html).toContain('近 7 天没有用量')
+    expect(html).not.toContain('class="welcome-model"')
+  })
   test('周一以当天为唯一 Tab 入口，不为未来日期渲染可点的占位格', () => {
     const data = buildWelcomeUsage({
       generatedAt: new Date(2026, 11, 14, 9).getTime(),

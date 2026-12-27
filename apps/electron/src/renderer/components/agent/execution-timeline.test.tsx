@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { SDKContentBlock, SDKMessage } from '@proma/shared'
-import { getCommandResults, groupCommandRuns } from './command-runs'
+import { matchToolResults, groupCommandRuns, toolFailed } from './command-runs'
 import { buildAssistantTurnRenderItems } from './ProcessBlockGroup'
 
 const command = (id: string, name = 'Bash'): SDKContentBlock => ({ type: 'tool_use', id, name, input: { command: 'pwd' } })
@@ -22,17 +22,21 @@ describe('实时执行时间线', () => {
     expect(blocks[0]).toBe(thinking)
   })
   test('整轮仍在执行时，已返回的成功与失败命令均结束，未返回命令继续运行', () => {
+    const done = command('done')
+    const failed = command('failed')
+    const pending = command('pending')
     const messages: SDKMessage[] = [
+      { type: 'assistant', message: { content: [done, failed, pending] }, parent_tool_use_id: null },
       {type:'user',uuid:'results',message:{role:'user',content:[
         {type:'tool_result',tool_use_id:'done',content:'OK'},
         {type:'tool_result',tool_use_id:'failed',content:'exit 1',is_error:true},
       ]},parent_tool_use_id:null},
     ]
-    const results = getCommandResults(messages)
-    expect(results.has('done')).toBe(true)
-    expect(results.get('done')).toBe(false)
-    expect(results.get('failed')).toBe(true)
-    expect(results.has('pending')).toBe(false)
+    const results = matchToolResults(messages)
+    expect(results.has(done)).toBe(true)
+    expect(toolFailed(results, done)).toBe(false)
+    expect(toolFailed(results, failed)).toBe(true)
+    expect(results.has(pending)).toBe(false)
   })
   test('连续同类命令合并，解释文字和不同工具保持原顺序', () => {
     expect(groupCommandRuns([command('1'), command('2'), explanation, command('3'), command('4', 'Read'), command('5', 'Read')]))

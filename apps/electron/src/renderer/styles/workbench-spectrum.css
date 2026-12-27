@@ -1,0 +1,208 @@
+/* 配色决定材质、入射光和图表色阶。用量与正文共用原布局，壁纸保持自己的透光方式。 */
+/* 纹理沿输入框两端展开。小样与实窗共享光色和日历色阶，壁纸不继承这些图案。 */
+:root:not(.proma-wallpaper-active)[data-palette="tide"],
+.palette-choices button[data-palette="tide"] {
+  --wash: 208 49% 74%; --reflection: 37 56% 81%; --prism: 186 43% 77%;
+  --heat-faint: #c1d2e2; --heat-middle: #64839e; --heat-deep: #223954;
+  --surface-detail:
+    repeating-radial-gradient(ellipse 158px 32px at 19% 57%, transparent 0 20%, #48759040 20.6% 21.3%, #ffffff96 22.1% 23%, transparent 23.8% 31%),
+    repeating-radial-gradient(ellipse 163px 28px at 87% 56%, transparent 0 18%, #997e562b 18.8% 19.6%, #ffffffad 20% 21%, transparent 22% 30%);
+}
+:root:not(.proma-wallpaper-active)[data-palette="ocean"],
+.palette-choices button[data-palette="ocean"] {
+  --wash: 220 87% 64%; --reflection: 179 73% 58%; --prism: 204 99% 76%;
+  --primary: 214 76% 40%; --tab-indicator: 184 81% 31%;
+  --moon-tone: 216;
+  --sidebar-surface: 215 63% 94%; --content-area: 211 74% 98%;
+  --selection: 213 82% 88%;
+  --heat-faint: #9fe1df; --heat-middle: #338acc; --heat-deep: #133f91;
+  --surface-detail:
+    repeating-radial-gradient(ellipse 58% 118% at 40% -27%, transparent 0 6%, #fff9 6.1% 6.36%, transparent 6.55% 8%),
+    repeating-radial-gradient(ellipse 70% 127% at 60% 148%, transparent 0 3.3%, #0863b250 3.42% 3.6%, transparent 3.91% 5%),
+    linear-gradient(168deg, transparent 35%, #a3fcff7d 46%, transparent 51%);
+}
+:root:not(.proma-wallpaper-active)[data-palette="vellum"],
+.palette-choices button[data-palette="vellum"] {
+  --heat-faint: #f6d5a7; --heat-middle: #df8852; --heat-deep: #9a3b19;
+  --surface-detail:
+    radial-gradient(circle, #a66b2a7a 0 .62px, transparent .98px) 0 0 / 4.5px 4.5px,
+    radial-gradient(circle, #ffffffdd 0 .65px, transparent 1px) 2px 2px / 4.5px 4.5px,
+    linear-gradient(133deg,transparent 30%,#ffa05e4a 58%,#f9c47145 80%,transparent);
+}
+:root:not(.proma-wallpaper-active)[data-palette="clay"],
+.palette-choices button[data-palette="clay"] {
+  --wash: 4 85% 70%; --reflection: 173 46% 62%; --prism: 24 86% 71%;
+  --moon-tone: 10;
+  --sidebar-surface: 17 46% 92%; --content-area: 24 62% 97%;
+  --heat-faint: #f0c5b5; --heat-middle: #ce705c; --heat-deep: #8d3028;
+  --surface-detail:
+    repeating-radial-gradient(ellipse 41% 150% at 13% 181%, transparent 0 6%, #9b302c46 6.12% 6.34%, #ffffff90 6.45% 6.65%, transparent 6.8% 8.2%),
+    repeating-radial-gradient(ellipse 27% 76% at 81% 108%, transparent 0 6%, #14797659 6.15% 6.44%, transparent 6.8% 8.4%);
+}
+:root.dark:not(.proma-wallpaper-active)[data-palette="pine"],
+.palette-choices button[data-palette="pine"] {
+  --moon-tone: 157;
+  --heat-faint: #204c44; --heat-middle: #55b896; --heat-deep: #d7f49e;
+  --surface-detail:
+    repeating-linear-gradient(106deg, #fffe 0 .4px, transparent .9px 6px, #c6ffc871 6.2px 6.8px, transparent 7.1px 11px),
+    linear-gradient(107deg,transparent 2%,#5ef9b14a 12%,transparent 23%,transparent 80%,#b1e7534f 89%,transparent 97%);
+}
+
+:root:not(.proma-wallpaper-active)[data-palette="crystal"],
+.palette-choices button[data-palette="crystal"] {
+  --surface-detail:
+    conic-gradient(from 202deg at 90% 42%,transparent 0 17deg,#fff9 18deg 39deg,transparent 40deg 76deg,#269bc826 77deg 112deg,transparent 113deg 360deg),
+    conic-gradient(from 242deg at 11% 61%,transparent 0 24deg,#fff9 25deg 48deg,transparent 49deg 89deg,#40b4cb44 90deg 117deg,transparent 118deg 360deg),
+    repeating-linear-gradient(60deg,#ffffffbd 0 .8px,transparent 1px 19px),
+    repeating-linear-gradient(120deg,#ffffff93 0 .8px,transparent 1px 19px);
+  --tone: 202; --tint: 186; --moon-tone: 191;
+  --primary: 190 88% 29%; --tab-indicator: 209 74% 42%;
+  --wash: 177 78% 64%; --reflection: 202 98% 74%; --prism: 192 86% 88%;
+  --sidebar-surface: 184 54% 95%; --content-area: 184 65% 99%;
+  --selection: 209 91% 92%; --user-bubble: 199 66% 94%;
+  --ink-button: 218 38% 19%; --ink-on-button: 199 94% 98%;
+  --heat-faint: #a3e7e0; --heat-middle: #33a7ba; --heat-deep: #145676;
+}
+
+:root.dark:not(.proma-wallpaper-active)[data-palette="obsidian"],
+.palette-choices button[data-palette="obsidian"][data-tone] {
+  --surface-detail:
+    radial-gradient(circle, #d0f6ff 0 .95px, transparent 1.3px) 15px 8px / 89px 43px,
+    radial-gradient(circle, #9ebaff 0 .75px, transparent 1px) 6px 16px / 47px 33px,
+    radial-gradient(circle, #ffffffc9 0 .58px, transparent 1px) 4px 3px / 27px 23px,
+    radial-gradient(circle, #e6eeff94 0 .51px, transparent .88px) 3px 16px / 17px 29px,
+    repeating-radial-gradient(ellipse 76% 94% at 45% -13%, transparent 0 53%, #bbddff66 53.04% 53.22%, transparent 53.5% 64%);
+  --tone: 228; --tint: 221; --moon-tone: 225;
+  --sidebar-surface: 233 26% 6%; --content-area: 231 13% 8%;
+  --foreground: 223 28% 94%; --muted-foreground: 222 14% 72%;
+  --primary: 221 100% 78%; --tab-indicator: 193 85% 70%;
+  --wash: 216 92% 54%; --reflection: 210 93% 65%; --prism: 190 77% 55%;
+  --card: 230 12% 12%; --input-surface: 226 15% 12.5%; --popover: 228 14% 14%;
+  --selection: 226 21% 18%; --selection-ink: 220 49% 93%; --user-bubble: 225 16% 17%;
+  --muted: 228 12% 16%; --accent: 228 19% 20%; --border: 226 11% 23%; --input: 224 13% 34%;
+  --ink-button: 217 72% 96%; --ink-on-button: 229 33% 13%;
+  --heat-faint: #353e64; --heat-middle: #707cce; --heat-deep: #a2d3ff;
+}
+
+:root.dark:not(.proma-wallpaper-active)[data-palette="carbon"],
+.palette-choices button[data-palette="carbon"][data-tone] {
+  --surface-detail:
+    radial-gradient(ellipse at 55% 45%,#ffead099 0 .75px,transparent 1.04px) 0 0 / 5px 5px,
+    repeating-linear-gradient(0deg, transparent 0 8px, #171a1f53 8px 9px, #fff2 9px 10px),
+    linear-gradient(100deg, transparent 3%, #ffa14357 11%, transparent 22%, transparent 74%, #4bc3dd55 87%, transparent 98%);
+  --tone: 22; --tint: 166; --moon-tone: 19;
+  --sidebar-surface: 24 6% 7.5%; --content-area: 24 5% 9.5%;
+  --foreground: 35 29% 92%; --muted-foreground: 33 10% 71%;
+  --primary: 18 98% 73%; --tab-indicator: 158 46% 68%;
+  --wash: 15 91% 60%; --reflection: 204 66% 58%; --prism: 174 65% 47%;
+  --card: 22 6% 14%; --input-surface: 24 6% 15%; --popover: 20 6% 16%;
+  --selection: 20 12% 20%; --selection-ink: 33 54% 92%; --user-bubble: 17 10% 18%;
+  --muted: 23 8% 19%; --accent: 20 13% 22%; --border: 20 7% 25%; --input: 21 8% 35%;
+  --ink-button: 35 55% 94%; --ink-on-button: 22 18% 15%;
+  --heat-faint: #673c32; --heat-middle: #d5724c; --heat-deep: #ffcd95;
+}
+
+/* 强度同时用亮度表达。图例与日历用完全相同的五阶，空白日另用边线。 */
+:root:not(.proma-wallpaper-active)[data-palette] {
+  .usage-heatmap {
+    --heat-base: hsl(var(--card));
+    --heat-empty: color-mix(in srgb, hsl(var(--foreground)) 8%, var(--heat-base));
+    [data-level="1"] { --heat: var(--heat-faint); }
+    [data-level="2"] { --heat: color-mix(in oklab, var(--heat-faint), var(--heat-middle)); }
+    [data-level="3"] { --heat: var(--heat-middle); }
+    [data-level="4"] { --heat: color-mix(in oklab, var(--heat-middle), var(--heat-deep)); }
+    [data-level="5"] { --heat: var(--heat-deep); }
+  }
+}
+
+/* 无图主题在窄边上给焦点反馈，避免光穿过正文。驻留时不循环。 */
+@media (prefers-contrast: no-preference) and (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
+  :root.proma-main-window[data-palette]:not(.proma-wallpaper-active) {
+    .conversation-column > [data-input-mode] > div:first-child:not(.plan-mode-border,.border-dashed) {
+      position: relative;
+      &::after {
+        content: '';
+        pointer-events: none;
+        position: absolute;
+        inset: -1px;
+        padding: 1.2px;
+        border-radius: inherit;
+        mask: linear-gradient(white,white) content-box, linear-gradient(white,white);
+        mask-composite: exclude;
+        background:
+          linear-gradient(108deg,transparent 39%,#ffffffdb 48%,#fffe 51%,transparent 61%) 130% 0 / 240% 100% no-repeat,
+          linear-gradient(113deg,hsl(var(--primary)),hsl(var(--silk)) 29%,hsl(var(--rim)) 56%,hsl(var(--glint)) 77%,hsl(var(--primary)));
+        opacity: .19;
+      }
+      &:focus-within::after { opacity: .94; }
+    }
+    .conversation-column.welcome-home > [data-input-mode]::after {
+      content: '';
+      pointer-events: none;
+      position: absolute;
+      z-index: -1;
+      inset: -66px 0 -32px;
+      background: var(--surface-detail);
+      mask-image: radial-gradient(ellipse 23% 41% at 13% 56%,black,transparent),
+        radial-gradient(ellipse 24% 40% at 87% 56%,black,transparent);
+      opacity: .68;
+    }
+    .welcome-usage .welcome-model i {
+      background-image: linear-gradient(100deg,hsl(var(--primary) / .24),transparent 40%, hsl(var(--rim) / .42));
+    }
+    .input-toolbar-row :is(.chat-mode-trigger, .model-selector-trigger):is(:hover,[data-state=open]) {
+      box-shadow: inset 0 1px 0 hsl(var(--glint) / .3),inset 0 0 0 1px hsl(var(--primary) / .18);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .conversation-column > [data-input-mode] > div:first-child:not(.plan-mode-border,.border-dashed)::after {
+        transition: opacity 150ms ease-out;
+      }
+      .conversation-column.welcome-home > [data-input-mode]::after {
+        transition: opacity .3s ease-out, transform .52s cubic-bezier(.2,.72,.36,1);
+      }
+      .conversation-column.welcome-home > [data-input-mode]:focus-within::after {
+        transform: scaleY(1.09);
+        opacity: .89;
+      }
+      .conversation-column > [data-input-mode] > div:first-child:not(.plan-mode-border,.border-dashed):focus-within::after {
+        animation: mirage-edge-sweep 690ms cubic-bezier(.21,.62,.27,1) both;
+      }
+    }
+  }
+  :root.proma-main-window.dark[data-palette]:not(.proma-wallpaper-active) {
+    .conversation-column.welcome-home > [data-input-mode] {
+      &::before {
+        inset: -99px 0 -56px;
+        opacity: .52;
+        background:
+          radial-gradient(ellipse 39% 22% at 18% 56%,hsl(var(--silk) / .68),transparent),
+          radial-gradient(ellipse 36% 30% at 86% 58%,hsl(var(--rim) / .65),transparent),
+          radial-gradient(ellipse 46% 29% at 50% 66%,hsl(var(--glint) / .49),transparent),
+          radial-gradient(ellipse 64% 41% at 50% 60%,hsl(var(--silk) / .21), transparent);
+      }
+      &:focus-within::before { opacity: .65; }
+      &::after { opacity: .82; }
+    }
+    .conversation-column.welcome-home .welcome-usage {
+      background: linear-gradient(123deg,#ffffff06,transparent 50%,hsl(var(--rim) / .04)) hsl(var(--card) / .94);
+      border-color: hsl(var(--foreground) / .115);
+      box-shadow: inset 0 1px 0 #ffffff08,0 14px 40px -20px #0009;
+    }
+    .conversation-column > [data-input-mode] > div:first-child:not(.plan-mode-border,.border-dashed) {
+      background-image: linear-gradient(155deg,hsl(var(--silk) / .07),transparent 46%,hsl(var(--glint) / .032));
+      box-shadow: inset 0 1px #ffffff0a, 0 1px 4px #0003, 0 14px 27px -14px #0009;
+      &:focus-within { box-shadow: 0 0 0 3px hsl(var(--primary) / .055), 0 12px 30px -14px #0009; }
+    }
+    .input-toolbar-row .composer-send {
+      background-image: linear-gradient(156deg,#fff5,transparent 58%,hsl(var(--rim) / .3));
+      box-shadow: inset 0 1px 0 #ffffffb0, 0 2px 6px #0003;
+    }
+    .workbench-sidebar {
+      background-image: linear-gradient(162deg,transparent 39%,hsl(var(--silk) / .042));
+    }
+  }
+}
+@keyframes mirage-edge-sweep {
+  from { background-position: 130% 0, 0 0; }
+  to { background-position: -30% 0, 0 0; }
+}

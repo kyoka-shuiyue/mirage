@@ -16,10 +16,7 @@ import App from './App'
 import {
   themeModeAtom,
   themeStyleAtom,
-  wallpaperStyleAtom,
-  wallpaperPaletteAtom,
-  systemIsDarkAtom,
-  resolvedThemeAtom,
+  displayedThemeAtom,
   applyThemeToDOM,
   initializeTheme,
 } from './atoms/theme'
@@ -89,6 +86,9 @@ import './styles/globals.css'
 import './styles/white-workbench.css'
 import './styles/welcome-home.css'
 import './styles/wallpaper-workbench.css'
+import './styles/vellum.css'
+import './styles/workbench-finish.css'
+import './styles/workbench-spectrum.css'
 import 'katex/dist/katex.min.css'
 
 // ===== 窗口类型检测 =====
@@ -108,23 +108,20 @@ if (isMainWindow || isWorkspaceMemoryWindow) {
 /**
  * 主题初始化组件
  *
- * 负责从主进程加载主题设置、监听系统主题变化、
+ * 负责加载主题设置、订阅其他窗口的更改，
  * 并将最终主题同步到 DOM。
  */
 function ThemeInitializer(): null {
   const setThemeMode = useSetAtom(themeModeAtom)
   const setThemeStyle = useSetAtom(themeStyleAtom)
-  const setSystemIsDark = useSetAtom(systemIsDarkAtom)
-  const themeMode = useAtomValue(themeModeAtom)
-  const themeStyle = useAtomValue(themeStyleAtom)
-  const systemIsDark = useAtomValue(systemIsDarkAtom)
+  const theme = useAtomValue(displayedThemeAtom)
 
-  // 初始化：从主进程加载设置 + 订阅系统主题变化
+  // 只订阅已保存的主题，系统外观不改变用户选中的配色。
   useEffect(() => {
     let isMounted = true
     let cleanup: (() => void) | undefined
 
-    initializeTheme(setThemeMode, setSystemIsDark, setThemeStyle).then((fn) => {
+    initializeTheme(setThemeMode, setThemeStyle).then((fn) => {
       if (isMounted) {
         cleanup = fn
       } else {
@@ -137,13 +134,11 @@ function ThemeInitializer(): null {
       isMounted = false
       cleanup?.()
     }
-  }, [setThemeMode, setSystemIsDark, setThemeStyle])
+  }, [setThemeMode, setThemeStyle])
 
-  const wallpaperStyle = useAtomValue(wallpaperStyleAtom)
-  const wallpaperPalette = useAtomValue(wallpaperPaletteAtom)
   React.useLayoutEffect(() => {
-    applyThemeToDOM(themeMode, themeStyle, systemIsDark, wallpaperStyle, wallpaperPalette)
-  }, [themeMode, themeStyle, systemIsDark, wallpaperStyle, wallpaperPalette])
+    applyThemeToDOM(theme)
+  }, [theme])
 
   return null
 }

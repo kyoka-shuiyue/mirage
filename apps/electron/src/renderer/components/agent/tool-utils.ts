@@ -278,6 +278,12 @@ export function getInputSummary(
     }
 
     case 'BrowserDrag': {
+      switch (input.canvasDirection) {
+        case 'left': return '画布向左拖动'
+        case 'right': return '画布向右拖动'
+        case 'up': return '画布向上拖动'
+        case 'down': return '画布向下拖动'
+      }
       return typeof input.sourceRef === 'string' && typeof input.targetRef === 'string'
         ? `${input.sourceRef} → ${input.targetRef}`
         : null
@@ -288,6 +294,7 @@ export function getInputSummary(
     }
 
     case 'BrowserScroll': {
+      if (input.canvasWheel === true && typeof input.deltaY === 'number') return '画布滚轮 ' + input.deltaY + 'px'
       return typeof input.selector === 'string' ? input.selector : typeof input.position === 'string' ? input.position : typeof input.deltaY === 'number' ? `${input.deltaY}px` : null
     }
 

@@ -5,6 +5,7 @@ import { agentSessionsAtom } from '@/atoms/agent-atoms'
 import { visibleWorkspaceAgentIdsAtom } from '@/atoms/workspace-layout'
 import { flushPendingDraftSync } from '@/lib/agent-draft-sync'
 import { appendReviewBatchAtom, feedbackRecipients, sharesReviewProject } from './browser-feedback-draft'
+import { capturePickedReference, type ReviewImage } from './browser-review-image'
 import {
   addReviewNote, browserReviewBooksAtom, browserReviewKey, browserReviewOriginalsAtom, emptyReviewBook,
   originalKey, rememberBrowserOriginalAtom, removeReviewNote, updateBrowserReviewAtom,
@@ -78,8 +79,8 @@ export function useBrowserReview(sessionId: string, tabId: string, url: string, 
     setFrame(null)
   }, [stopNative])
 
-  const insert = React.useCallback((location: ReviewLocation) => {
-    update(previous => addReviewNote(previous, location))
+  const insert = React.useCallback((location: ReviewLocation, reference?: ReviewImage) => {
+    update(previous => addReviewNote(previous, location, reference))
     setFrame(null)
   }, [update])
 
@@ -92,8 +93,26 @@ export function useBrowserReview(sessionId: string, tabId: string, url: string, 
       active.current = null
       setPicking(false)
       if (change.status === 'selected') {
-        insert({ kind: 'element', element: change.element })
-        void window.electronAPI.setAgentBrowserElementPick({ ...request, enabled: false }).catch(() => undefined)
+        const location: ReviewLocation = { kind: 'element', element: change.element }
+        const stop = window.electronAPI.setAgentBrowserElementPick({ ...request, enabled: false })
+        const anchor = change.element.anchor
+        if (!anchor) {
+          void stop.catch(() => undefined)
+          insert(location)
+          return
+        }
+        // 先关高亮，再读同一窗口。编辑器展开会改变原生网页高度，须等取景结束。
+        const current = ++revision.current
+        setOperation('pick')
+        const capture = stop.then(() => current === revision.current ? capturePickedReference(page, anchor) : undefined)
+        let timer: number
+        const timeout = new Promise<undefined>(resolve => { timer = window.setTimeout(resolve, 1800) })
+        void Promise.race([capture, timeout]).catch(() => undefined).then(reference => {
+          window.clearTimeout(timer)
+          if (current !== revision.current) return
+          setOperation(null)
+          insert(location, reference)
+        })
       } else if (change.status === 'failed') {
         setNotice({ text: '没有读到这个元素，请重新点选。', error: true })
       }
@@ -104,7 +123,7 @@ export function useBrowserReview(sessionId: string, tabId: string, url: string, 
       unsubscribe()
       stopNative()
     }
-  }, [sessionId, tabId, url, insert, cancel, stopNative])
+  }, [sessionId, tabId, url, insert, cancel, stopNative, page])
 
   // 对照、框选时原生视图已卸载。重新截图或定位必须等待同一网页完成布局 IPC。
   const restorePage = async (): Promise<boolean> => {
@@ -218,7 +237,9 @@ export function useBrowserReview(sessionId: string, tabId: string, url: string, 
       flushPendingDraftSync(target.id)
       const result = store.set(appendReviewBatchAtom, page, batch, target.id)
       if (result) {
-        setNotice({ text: `已将 ${result.count} 条批注加入「${result.target}」草稿，请在输入框确认发送。` })
+        setNotice({ text: result.updated
+          ? `已更新「${result.target}」草稿，共 ${result.count} 条批注，请确认后发送。`
+          : `已将 ${result.count} 条批注加入「${result.target}」草稿，请在输入框确认发送。` })
         return
       }
     } catch {
@@ -241,10 +262,11 @@ export function useBrowserReview(sessionId: string, tabId: string, url: string, 
       setNotice(null)
       update(previous => ({ ...previous, notes: previous.notes.map(note => note.number === number ? { ...note, ...patch } : note) }))
     },
-    addRegion: (rect: BrowserViewBounds) => {
+    addRegion: (rect: BrowserViewBounds, reference?: ReviewImage) => {
       if (frame?.mode !== 'region') return
       const { page: label, pageKey, viewport } = frame.current
-      insert({ kind: 'region', page: label, anchor: { pageKey, viewport, rect } })
+      insert({ kind: 'region', page: label, anchor: { pageKey, viewport, rect } }, reference)
+      if (!reference) setNotice({ text: '未能保存选区图，仍可填写建议或定位。', error: true })
     },
   }
 }

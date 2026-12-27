@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { useAtomValue, useSetAtom, useStore } from 'jotai'
-import { Check, ImagePlus, RotateCcw, Trash2 } from 'lucide-react'
+import { Check, Eye, ImagePlus, RotateCcw, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { SettingsCard, SettingsRow, SegmentedPills } from './primitives'
 import { adjustWallpaperAtom, changeWallpaperImageAtom, wallpaperActiveAtom, wallpaperAtom } from '@/atoms/wallpaper'
@@ -8,9 +8,12 @@ import { applyWallpaperAdjustments, wallpaperSurface, wallpaperVariables, WALLPA
 import { Switch } from '@/components/ui/switch'
 import { Slider } from '@/components/ui/slider'
 import { Button } from '@/components/ui/button'
-import type { WallpaperSettings } from '../../../types'
+import { WALLPAPER_BASES, type WallpaperBase, type WallpaperSettings } from '../../../types'
+import { wallpaperPaletteAtom } from '@/atoms/theme'
+import { PalettePreview } from './PalettePreview'
 import './wallpaper-settings.css'
 
+const bases = Object.keys(WALLPAPER_BASES) as WallpaperBase[]
 const modes = [{ value: 'preset', label: '预设' }, { value: 'custom', label: '自定义' }] as const
 const sliders = [
   ['reveal', '整体透出程度'],
@@ -98,6 +101,7 @@ function FineTuning({ adjust, disabled }: { adjust: Adjustment; disabled: boolea
 export function WallpaperSettingsCard(): React.ReactElement {
   const wallpaper = useAtomValue(wallpaperAtom)
   const active = useAtomValue(wallpaperActiveAtom)
+  const base = useAtomValue(wallpaperPaletteAtom)
   const save = useSetAtom(adjustWallpaperAtom)
   const changeImage = useSetAtom(changeWallpaperImageAtom)
   const [busy, setBusy] = React.useState(false)
@@ -107,6 +111,11 @@ export function WallpaperSettingsCard(): React.ReactElement {
 
   const adjust: Adjustment = changes => {
     void save(changes).catch(() => toast.error('壁纸设置保存失败，已恢复之前的效果'))
+  }
+
+  function setBase(id: WallpaperBase): void {
+    if (!base || id === base || busy) return
+    adjust(id === 'ocean' ? { classicBlue: true } : { classicBlue: false, palette: id })
   }
 
   async function image(action: Parameters<typeof changeImage>[0]): Promise<void> {
@@ -136,8 +145,25 @@ export function WallpaperSettingsCard(): React.ReactElement {
           onCheckedChange={on => void image(on ? 'enable' : 'disable')} />}
       </div>
     </SettingsRow>
-    {active && <section className="p-4">
-      <div className="mb-4 flex">
+    {active && base && <section className="p-4">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h3 className="text-sm font-medium">壁纸底色</h3>
+        <PalettePreview selected={base} options={bases} labels={WALLPAPER_BASES} onApply={setBase}>
+          <Eye aria-hidden size={15} />预览工作台
+        </PalettePreview>
+      </div>
+      <div role="group" className="wallpaper-bases" aria-label="壁纸底色">
+        {bases.map(id => <button key={id} type="button" disabled={busy} data-base={id}
+          aria-pressed={id === base} onClick={() => setBase(id)}>
+          <span className="base-pane" aria-hidden><i /></span>
+          <span className="base-caption">
+            <i aria-hidden />{WALLPAPER_BASES[id]}
+            {id === base && <Check size={14} strokeWidth={2.5} aria-hidden />}
+          </span>
+        </button>)}
+      </div>
+      <div className="mb-3 mt-5 flex items-center justify-between gap-2">
+        <h3 className="text-sm font-medium">透明度与模糊</h3>
         <SegmentedPills value={custom ? 'custom' : 'preset'} options={modes} size="sm" ariaLabel="壁纸模式"
           disabled={busy} onChange={mode => {
             if ((mode === 'custom') !== custom) adjust(mode === 'custom'

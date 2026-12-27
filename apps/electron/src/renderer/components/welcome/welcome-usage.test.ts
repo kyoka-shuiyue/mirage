@@ -3,7 +3,7 @@ import { createStore } from 'jotai'
 import { buildTokenUsageReport, type UsageRecord } from '../../../main/lib/token-usage-report'
 import { localDateKey } from '../settings/token-usage-format'
 import { createWelcomeUsageAtom } from './useWelcomeUsage'
-import { buildWelcomeUsage, type WelcomeUsageSource } from './welcome-usage'
+import { buildWelcomeUsage, recentModelUsage, type WelcomeUsageSource } from './welcome-usage'
 
 // 元旦是周五。用本地零点附近的记录，避免 UTC 日期和自然周边界被混淆。
 const at = (offset: number): number => new Date(2027, 0, 1 + offset, 0, 1).getTime()
@@ -14,6 +14,32 @@ const record = (offset: number, usage: Partial<UsageRecord>): UsageRecord => ({
 const empty = (generatedAt: number): WelcomeUsageSource => ({ generatedAt, calendar: [], daily: [] })
 
 describe('欢迎页用量和设置页采用同一份本机记录', () => {
+  test('模型排行跨年汇总最近 7 和 30 个自然日，当天计入，未来与范围外记录不计入', () => {
+    const report = buildTokenUsageReport([
+      record(-30, { input: 900, model: 'old' }), record(-29, { input: 150, model: 'b' }),
+      record(-7, { input: 50, model: 'b' }), record(-6, { cacheRead: 50, model: 'a' }),
+      record(-3, { input: 10, model: 'c' }), record(-1, { output: 5, model: 'd' }),
+      record(0, { output: 35, model: 'a' }), record(1, { output: 500, model: 'next' }),
+    ], {}, 'all', at(0))
+    const { days } = buildWelcomeUsage(report)
+    expect(recentModelUsage(days, 7)).toEqual({ total: 100, top: [
+      { model: 'a', count: 85, share: .85 }, { model: 'c', count: 10, share: .1 },
+      { model: 'd', count: 5, share: .05 },
+    ] })
+    const month = recentModelUsage(days, 30)
+    expect(month.total).toBe(300)
+    expect(month.top.map(item => item.model)).toEqual(['b', 'a', 'c'])
+    expect(month.top[0]?.share).toBeCloseTo(2 / 3)
+  })
+
+  test('没有用量或缺少模型明细时不制造排行，缺项也不从分母扣除', () => {
+    const data = buildWelcomeUsage(empty(at(0)))
+    expect(recentModelUsage(data.days, 7)).toEqual({ total: 0, top: [] })
+    const report = buildTokenUsageReport([record(0, { output: 20 })], {}, 'all', at(0))
+    const mixed = buildWelcomeUsage({ ...report, calendar: [...report.calendar.filter(day => day.total > 0), { date: localDateKey(at(-2)), total: 80 }] })
+    expect(recentModelUsage(mixed.days, 7).top[0]?.share).toBe(.2)
+  })
+
   test('跨年时只累加本周一以来的四类用量，按输入侧总量计算命中率', () => {
     const report = buildTokenUsageReport([
       record(-5, { input: 100_000 }), record(-4, { input: 900 }),

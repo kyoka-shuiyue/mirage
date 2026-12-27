@@ -5,7 +5,7 @@ import { createStore, Provider } from 'jotai'
 import { agentSessionsAtom, agentWorkspacesAtom, unviewedCompletedSessionIdsAtom } from '@/atoms/agent-atoms'
 import { appModeAtom } from '@/atoms/app-mode'
 import { activeTabIdAtom, sidebarCollapsedAtom, tabsAtom } from '@/atoms/tab-atoms'
-import { systemIsDarkAtom, themeModeAtom, themeStyleAtom } from '@/atoms/theme'
+import { themeModeAtom, themeStyleAtom } from '@/atoms/theme'
 import { wallpaperAtom, wallpaperDataUrlAtom } from '@/atoms/wallpaper'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { GlassSurface } from '@/components/ui/GlassSurface'
@@ -20,12 +20,12 @@ function renderSidebar(store: ReturnType<typeof createStore>): string {
 }
 
 describe('左侧栏的命令与会话', () => {
-  test('浅绿侧栏保留折射，壁纸只让资料和设置按钮独立接光', () => {
+  test('浅色侧栏保留折射，壁纸只让资料和设置按钮独立接光', () => {
     const store = createStore()
-    store.set(themeStyleAtom, 'pine')
+    store.set(themeStyleAtom, 'crystal')
     store.set(themeModeAtom, 'light')
     expect(renderSidebar(store)).toContain('class="glass-surface"')
-    store.set(themeModeAtom, 'dark')
+    store.set(themeStyleAtom, 'pine')
     expect(renderSidebar(store)).not.toContain('glass-surface')
     store.set(themeModeAtom, 'light')
     store.set(wallpaperAtom, { ...store.get(wallpaperAtom), enabled: true })
@@ -37,46 +37,45 @@ describe('左侧栏的命令与会话', () => {
     expect(identity).toContain('aria-label="打开设置"')
   })
 
-  test('白色侧栏使用实底，仅松间侧栏有指针反光，切回深色时一并卸载', () => {
+  test('五套浅色保留各自的光色，三套深色卸载折射，不受旧明暗设置影响', () => {
     const store = createStore()
-    for (const style of ['pine', 'tide', 'clay', 'iris'] as const) {
+    for (const style of ['pine', 'tide', 'clay', 'ocean', 'vellum', 'crystal', 'obsidian', 'carbon'] as const) {
       store.set(themeModeAtom, 'light')
       store.set(themeStyleAtom, style)
       const html = renderSidebar(store)
-      expect(html.includes('class="glass-light"')).toBe(style === 'pine')
-      expect(html.includes('class="glass-surface"')).toBe(style !== 'tide')
+      const light = !['pine', 'obsidian', 'carbon'].includes(style)
+      expect(html.includes('class="glass-light"')).toBe(light)
+      if (light) expect(html).toContain('data-glass-tint="' + style + '"')
       store.set(themeModeAtom, 'dark')
-      expect(renderSidebar(store)).not.toContain('glass-light')
+      expect(renderSidebar(store).includes('glass-light')).toBe(light)
     }
   })
 
   test('澄海和浅色壁纸给输入框创建折射，切入深色时卸载', () => {
     const store = createStore()
     store.set(themeModeAtom, 'system')
-    store.set(systemIsDarkAtom, false)
     store.set(themeStyleAtom, 'tide')
     const renderInputGlass = () => renderToStaticMarkup(
       <Provider store={store}><GlassSurface /></Provider>,
     )
-    expect(renderSidebar(store)).not.toContain('glass-surface')
+    expect(renderSidebar(store)).toContain('data-glass-tint="tide"')
     expect(renderInputGlass()).toContain('data-glass-tint="tide"')
-    store.set(systemIsDarkAtom, true)
+    store.set(themeStyleAtom, 'obsidian')
     expect(renderInputGlass()).toBe('')
-    store.set(systemIsDarkAtom, false)
     store.set(wallpaperAtom, { ...store.get(wallpaperAtom), enabled: true })
     store.set(wallpaperDataUrlAtom, 'data:image/png;base64,AA==')
     expect(renderInputGlass()).toContain('data-glass-tint="tide"')
     const sidebar = renderSidebar(store)
     expect(sidebar.split('sidebar-identity')[0]).not.toContain('glass-surface')
     expect(sidebar).toContain('lucide-square-pen')
-    store.set(systemIsDarkAtom, true)
+    store.set(wallpaperAtom, { ...store.get(wallpaperAtom), palette: 'carbon' })
     expect(renderInputGlass()).toBe('')
   })
 
   test('所有主题的工作区图标一致，材质变化不替换命令入口', () => {
     const store = createStore()
     store.set(wallpaperDataUrlAtom, 'data:image/png;base64,AA==')
-    for (const palette of ['pine', 'clay', 'iris', 'tide', 'ocean'] as const) {
+    for (const palette of ['pine', 'clay', 'tide', 'ocean', 'vellum', 'crystal', 'obsidian', 'carbon'] as const) {
       store.set(themeStyleAtom, palette)
       for (const mode of ['light', 'dark'] as const) {
         store.set(themeModeAtom, mode)

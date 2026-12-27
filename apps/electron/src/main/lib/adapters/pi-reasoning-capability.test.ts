@@ -8,6 +8,44 @@ import { createReasoningCapabilityExtension } from './pi-reasoning-capability'
 import { resolvePiThinkingLevel } from '../agent-thinking-level'
 import type { PiAgentQueryOptions } from './pi-agent-adapter'
 
+describe('Kimi K3.2 Flash 在小浣熊的真实请求编码', () => {
+  test('Agent 与 Chat 保留实际路由，五档一一对应，旧关闭值使用最低档', async () => {
+    const modelId = 'raccoon/sn-kimi-k3-2-flash'
+    const fixture = { baseUrl: 'http://127.0.0.1:1', apiKey: 'fixture', modelId }
+    const sdk = await import('@earendil-works/pi-coding-agent')
+    const capability = await resolvePiReasoningCapability('custom', modelId)
+    const levels = ['low', 'medium', 'high', 'xhigh', 'max'] as const
+    expect(capability).toMatchObject({ mode: 'adjustable', levels, defaultLevel: 'max' })
+    const { model } = await buildModel(sdk, {
+      provider: 'custom', model: modelId, sessionId: 'kimi-test', apiKey: fixture.apiKey, baseUrl: fixture.baseUrl,
+      permissionMode: 'plan', prompt: 'fixture', systemPrompt: '', piAgentDir: '.', piSessionDir: '.',
+    })
+    const transport = toReasoningTransport(model.api)
+    expect(transport).toBe('openai-completions')
+    const adapter = new OpenAIAdapter('custom')
+    for (const saved of [...levels, 'off'] as const) {
+      const level = resolvePiThinkingLevel({}, { reasoningLevel: saved }, 'custom', modelId, capability)
+      const expected = saved === 'off' ? 'low' : saved
+      expect(level).toBe(expected)
+      const request = adapter.buildStreamRequest({ ...fixture, history: [], userMessage: 'fixture', readImageAttachments: () => [],
+        thinkingEnabled: true, thinkingLevel: level, reasoningCapability: capability })
+      let rewrite: ((event: { payload: unknown }) => unknown) | undefined
+      createReasoningCapabilityExtension({ capability, modelId, transport, thinkingLevel: level })({
+        on: (_name: string, handler: typeof rewrite) => { rewrite = handler },
+      } as unknown as ExtensionAPI)
+      let captured: unknown
+      await streamSimple(model, { messages: [{ role: 'user', content: 'fixture', timestamp: 1 }] }, {
+        apiKey: fixture.apiKey, reasoning: expected, maxRetries: 0,
+        onPayload: payload => { captured = rewrite!({ payload }); throw new Error('测试截断，禁止联网') },
+      }).result()
+      for (const body of [captured, JSON.parse(request.body) as unknown]) {
+        expect(body).toMatchObject({ model: modelId, reasoning_effort: expected })
+        expect(body).not.toHaveProperty('thinking')
+      }
+    }
+  }, 30_000)
+})
+
 describe('DeepSeek 1214 的思考强度', () => {
   const levels = ['off', 'low', 'high', 'xhigh', 'max'] as const
 

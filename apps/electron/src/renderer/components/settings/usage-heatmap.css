@@ -94,6 +94,34 @@
   i:first-child { margin-left: 3px; }
   i:last-child { margin-right: 3px; }
 }
+/* 首页保留完整周数。扩大日期色块，少量阴影区分空白日与最低用量。 */
+.usage-heatmap.welcome-calendar {
+  --heat-gap: 1.55px;
+  .usage-heat-footer { margin-top: 7px; }
+  .usage-grid button, .usage-heat-scale i { border-radius: 25%; }
+}
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  .welcome-calendar {
+    --day-rim: hsl(var(--foreground) / .09);
+    --day-empty: color-mix(in srgb, hsl(var(--foreground)) 6%, hsl(var(--card)));
+    [data-level="0"] {
+      background-color: var(--day-empty);
+      box-shadow: inset 0 0 0 .65px var(--day-rim);
+    }
+    :is(.usage-grid button, .usage-heat-scale i):not([data-level="0"]) {
+      background-image: linear-gradient(164deg, #fff2, #fff0 45%, #1016200d);
+      box-shadow: inset 0 1px 0 #ffffff29, inset 0 -.7px 0 #08141c18;
+    }
+  }
+  :root.proma-wallpaper-active:not(.dark) .welcome-calendar {
+    --day-empty: color-mix(in srgb, hsl(var(--primary)) 4%, rgb(249 252 255 / .86));
+    --day-rim: hsl(var(--foreground) / .13);
+  }
+  :root.dark .welcome-calendar {
+    --day-empty: color-mix(in srgb, hsl(var(--foreground)) 8%, hsl(var(--card)));
+    --day-rim: #ffffff0d;
+  }
+}
 @media (hover:hover) and (pointer:fine) {
   .usage-grid button:hover {
     z-index: 2;

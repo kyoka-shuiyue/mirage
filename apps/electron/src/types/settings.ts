@@ -42,14 +42,28 @@ export interface ShortcutOverrides {
   }
 }
 
-/** 主题模式 */
+/** 保留旧主题模式字段，兼容已保存的设置与其他窗口。 */
 export type ThemeMode = 'light' | 'dark' | 'system' | 'special'
 
-/** 普通界面的配色与明暗模式独立选择。保留旧 ID，以兼容已有设置及壁纸。 */
-export const PALETTES = { tide: '澄海', pine: '松间', clay: '陶砂', iris: '紫藤', ocean: '经典蓝' } as const
+/** 每种配色只有一个外观。顺序与设置和键盘预览一致。 */
+export const PALETTES = {
+  tide: '澄海', ocean: '潮汐蓝', crystal: '白昼冷晶', vellum: '云笺',
+  clay: '陶砂', pine: '松间', obsidian: '黑曜深空', carbon: '暖炭微光',
+} as const
 export type Palette = keyof typeof PALETTES
+export const PALETTE_MODES = {
+  tide: 'light', ocean: 'light', crystal: 'light', vellum: 'light',
+  clay: 'light', pine: 'dark', obsidian: 'dark', carbon: 'dark',
+} as const satisfies Record<Palette, 'light' | 'dark'>
+/** 底色只负责壁纸上方的单色玻璃。与主题复用旧 ID，独立保存。 */
+export const WALLPAPER_BASES = {
+  tide: '澄海白', pine: '松枝绿', clay: '陶砂杏', ocean: '经典蓝', graphite: '石墨灰',
+} as const
+export type WallpaperBase = keyof typeof WALLPAPER_BASES
+
 export const THEME_STYLES = [
-  'tide', 'pine', 'clay', 'iris', 'ocean',
+  'tide', 'pine', 'clay', 'ocean', 'vellum', 'crystal', 'obsidian', 'carbon',
+  'iris', // 已下架，仅用于读取旧设置。
   'default',
   'ocean-light',
   'ocean-dark',
@@ -125,8 +139,8 @@ export interface WallpaperSettings {
   enabled: boolean
   /** 仅壁纸模式使用经典蓝。缺省时继承旧版 ocean 主题。 */
   classicBlue?: boolean
-  /** 壁纸的独立配色。切到经典蓝再切回时，恢复上次选择。 */
-  palette?: Exclude<Palette, 'ocean'>
+  /** 与工作台主题独立。保留旧 ID 以便只读兼容，经典蓝沿用 classicBlue。 */
+  palette?: Exclude<WallpaperBase, 'ocean'> | 'iris' | 'crystal' | 'obsidian' | 'carbon'
   /** 受管壁纸目录内的文件名，不含路径 */
   fileName?: string
   /** 最近选择的预设。未选择时使用清透。 */

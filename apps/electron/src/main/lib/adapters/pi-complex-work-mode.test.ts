@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { readbackKey } from '../agent-collaboration-evidence'
 import { WorkModeCheck } from './pi-work-mode'
 
 const ultra = { enhanced: true, persistent: false, fusion: false, collaboration: true }
@@ -15,6 +16,24 @@ const read = (work: WorkModeCheck, path: string, status?: string) => work.record
 }, { path })
 
 describe('复杂任务中只补存在差异的验收项', () => {
+  test('子任务页面按已登记路径逐页收取，其他本地站点和无路径截图均不能抵消', () => {
+    const work = new WorkModeCheck(together)
+    const key = (name: string) => 'page:' + readbackKey(name)
+    const preview = (entry: string) => work.record({
+      toolName: 'BrowserScreenshot', details: { url: 'http://127.0.0.1:5000/' + entry, bytes: 143 },
+    })
+    for (const examined of [[], ['other.html'], ['one.html'], ['two.html', 'one.html']]) {
+      work.reset()
+      work.record({
+        ...delegation('delegate_agents', { delegations: [{ ...a(1, 'completed'), workEvidence: { writes: 2, pageWrites: 2 } }] }),
+        mirageReadbacks: { a: [key('one.html'), key('two.html')] },
+      })
+      work.record({ toolName: 'BrowserScreenshot' })
+      for (const file of examined) preview(file)
+      expect(Boolean(work.check())).toBe(examined.length < 2)
+    }
+  })
+
   test('静态检查、无关测试和重新运行原用例有各自的效力，路径与指令不泄露', () => {
     const work = new WorkModeCheck(ultra)
     run(work, 'bun test export.test.ts', true)
@@ -93,7 +112,8 @@ describe('复杂任务中只补存在差异的验收项', () => {
     const work = new WorkModeCheck(ultra)
     const image = { toolName: 'GenerateImage', details: { path: 'pic.png', review: 'unavailable' } }
     work.record(image)
-    work.record({ toolName: 'read', content: [{ type: 'image' }], details: { imageUnsupportedByModel: 'text' } }, { path: 'pic.png' })
+    work.record({ toolName: 'read', content: [{ type: 'image', data: 'aGVsbG8=' }], details: { imageUnsupportedByModel: 'text' } }, { path: 'pic.png' })
+    work.record({ toolName: 'read', content: [{ type: 'image', data: '' }] }, { path: 'pic.png' })
     work.record({ toolName: 'read', content: [{ type: 'text' }] }, { path: 'pic.png' })
     work.record({ toolName: 'VisionRelay', details: { ok: false } }, { imagePath: 'pic.png' })
     expect(work.check()).toContain('别重复生图')
@@ -102,7 +122,7 @@ describe('复杂任务中只补存在差异的验收项', () => {
     work.record({ toolName: 'VisionRelay', details: { ok: true } }, { imagePath: 'pic.png' })
     expect(work.check()).toBeUndefined()
     work.record(image)
-    work.record({ toolName: 'read', content: [{ type: 'image' }] }, { path: 'pic.png' })
+    work.record({ toolName: 'read', content: [{ type: 'image', data: 'aGVsbG8=' }] }, { path: 'pic.png' })
     expect(work.check()).toBeUndefined()
   })
 

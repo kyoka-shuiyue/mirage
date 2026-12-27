@@ -11,7 +11,7 @@ describe('新建会话的统一欢迎页', () => {
   test('明暗、配色和壁纸切换不替换问候和月影，模式选择只保留在侧栏', () => {
     const store = createStore()
     store.set(wallpaperDataUrlAtom, 'data:image/png;base64,AA==')
-    for (const style of ['tide', 'ocean', 'pine', 'clay', 'iris'] as const) {
+    for (const style of ['tide', 'ocean', 'pine', 'clay', 'vellum', 'crystal', 'obsidian', 'carbon'] as const) {
       store.set(themeStyleAtom, style)
       for (const theme of ['light', 'dark'] as const) {
         store.set(themeModeAtom, theme)

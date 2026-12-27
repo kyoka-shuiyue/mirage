@@ -19,6 +19,7 @@ import { ImageLightbox, type LightboxImage } from '@/components/ui/image-lightbo
 import { ContentBlock } from './ContentBlock'
 import { TurnFileChangesSummary, buildTurnFileNameMap } from './TurnFileChangesSummary'
 import { TurnSkillUsageSummary } from './TurnSkillUsageSummary'
+import { matchToolResults } from './command-runs'
 import { ProcessBlockGroup, buildAssistantTurnRenderItems } from './ProcessBlockGroup'
 import { extractToolResultText, TASK_TOOL_NAMES } from './task-progress'
 import { normalizeThinkTagsInContentBlocks } from './thinking-tag-parser'
@@ -404,6 +405,7 @@ export function AssistantTurnRenderer({ turn, allMessages, basePath, onFork, onR
   }
 
   const enrichedBlocks: EnrichedBlock[] = []
+  const preparingTools = new Set<SDKContentBlock>()
   let hasError = false
   let errorContent: SDKAssistantMessage | null = null
 
@@ -424,6 +426,8 @@ export function AssistantTurnRenderer({ turn, allMessages, basePath, onFork, onR
     if (Array.isArray(blocks)) {
       for (const block of blocks) {
         for (const normalizedBlock of normalizeThinkTagsInContentBlocks([block])) {
+          // toolcall_start / delta 尚在拼接参数，此时工具可能还没有真正启动。
+          if (msgAny._partial === true && normalizedBlock.type === 'tool_use') preparingTools.add(normalizedBlock)
           enrichedBlocks.push({ block: normalizedBlock, parentToolUseId: aMsg.parent_tool_use_id })
         }
       }
@@ -472,6 +476,21 @@ export function AssistantTurnRenderer({ turn, allMessages, basePath, onFork, onR
     })
   }, [topLevelBlocks, isStreaming])
 
+  // 有些渠道会在下一轮复用调用 ID。只向前查到下一次用户输入，保留被压缩或
+  // 权限提示分开的工具回执。旧 Agent / Task 的后台通知仍需跨整段历史查找。
+  const toolResults = React.useMemo(() => {
+    const first = turn.assistantMessages[0]
+    const start = first ? allMessages.indexOf(first) : -1
+    if (start < 0) return matchToolResults(turn.turnMessages)
+    let end = start + 1
+    while (end < allMessages.length) {
+      const message = allMessages[end]!
+      if (message.type === 'user' && isUserInputMessage(message as SDKUserMessage)) break
+      end += 1
+    }
+    return matchToolResults(allMessages.slice(start, end))
+  }, [turn, allMessages])
+
   // 本轮「文件名 → 绝对路径」映射：与 footer chips 同源，供正文内联文件引用补全裸文件名
   const turnFileMap = React.useMemo(
     () => buildTurnFileNameMap(turn.turnMessages),
@@ -514,6 +533,7 @@ export function AssistantTurnRenderer({ turn, allMessages, basePath, onFork, onR
         key={i}
         block={block}
         allMessages={allMessages}
+        toolResults={toolResults}
         basePath={basePath}
         animate={animate}
         index={i}
@@ -552,8 +572,10 @@ export function AssistantTurnRenderer({ turn, allMessages, basePath, onFork, onR
               <ProcessBlockGroup
                 key={groupKey}
                 blocks={groupBlocks}
-                allMessages={allMessages}
+                toolResults={toolResults}
                 isStreaming={isStreaming}
+                stoppedByUser={stoppedByUser}
+                preparingTools={preparingTools}
                 renderChildren={() => item.items.map((groupItem) => (
                   <React.Fragment key={groupItem.index}>
                     {renderProcessGroupBlock(groupItem.block, groupItem.index)}

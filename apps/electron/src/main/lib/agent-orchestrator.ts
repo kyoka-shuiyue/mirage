@@ -83,6 +83,7 @@ import { validateToolInput } from './agent-tool-input-validator'
 import { isSessionPlanMarkdownPath } from './agent-plan-file-policy'
 import { estimateTokenCount, WRITE_CONTENT_TOKEN_THRESHOLD } from './agent-tool-token-estimator'
 import { buildPiBuiltinTools } from './adapters/pi-builtin-tools'
+import { piToolFactory } from './adapters/pi-tool-definition'
 import { stopDelegationsForRun } from './agent-collaboration-tools'
 import { getAgentVaultRoots, getVaultUserContext } from './vault-service'
 import { startPiMcpTools, type PiMcpServers } from './adapters/pi-mcp-tools'
@@ -1133,8 +1134,7 @@ export class AgentOrchestrator {
         ? undefined
         : startPiMcpTools(this.buildMcpServers(workspaceSlug, proxyUrl, currentProjectRoot), desktopRun)
       if (externalConfigDisabled) console.log('[Agent 编排] 本项目已禁用外部配置：跳过外部 Skills、AGENTS.md、记忆与用户 MCP')
-      const piSdk = await import('@earendil-works/pi-coding-agent')
-      const builtinMcpResult = await buildPiBuiltinTools(piSdk, {
+      const builtinMcpResult = await buildPiBuiltinTools(piToolFactory, {
         sessionId,
         channelId,
         modelId: selectedModelId,
@@ -1642,6 +1642,7 @@ export class AgentOrchestrator {
       const memoryRefreshOpportunity = workspaceSlug && !externalConfigDisabled && !automationContext && !input.triggeredBy && !memoryGuidance?.needsCollaborationProfile
         ? claimWorkspaceMemoryRefreshOpportunity(workspaceSlug)
         : undefined
+      const fusionWorkerLabel = chatMode === 'fusion' ? describeFusionWorker(fusionWorker) : undefined
       const systemPromptAppend = buildSystemPrompt({
         workspaceName: workspace?.name,
         workspaceSlug,
@@ -1662,7 +1663,7 @@ export class AgentOrchestrator {
         ultraMode,
         persistentMode,
         externalConfigDisabled,
-        ...(chatMode === 'fusion' ? { fusionWorkerLabel: describeFusionWorker(fusionWorker) } : {}),
+        fusionWorkerLabel,
       }) + (automationContext ? `\n\n## 定时任务执行上下文\n\n${automationContext}` : '')
       const handleSessionId = (sdkSessionId: string, piSessionFile?: string): void => {
         // 仅在 session_id 真正变化时才持久化。Pi 在同一 artifact 的每条消息都可能回调，
@@ -1733,7 +1734,10 @@ export class AgentOrchestrator {
         permissionMode: initialPermissionMode,
         canUseTool,
         ...(followWork && {
-          workMode: { persistent: persistentMode, fusion: chatMode === 'fusion', collaboration: collaborationAvailable, enhanced: ultraMode },
+          workMode: {
+            persistent: persistentMode, fusion: chatMode === 'fusion', collaboration: collaborationAvailable, enhanced: ultraMode,
+            allowCreative: fusionWorkerLabel !== null,
+          },
         }),
         systemPrompt: systemPromptAppend + buildPiAdditionalDirectoriesPrompt(allAdditionalDirectories),
         ...(instructionFiles.length > 0 && { projectInstructionFiles: instructionFiles }),

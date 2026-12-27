@@ -1,8 +1,8 @@
-/* 所有主题的欢迎页共用同一滚动空间和编辑器。材质变化不影响居中、滚动或热力图列数。 */
+/* 标题、编辑器、完整用量依次排列。明暗、配色、壁纸都不改变布局。 */
 :root[data-palette].proma-main-window .conversation-column.welcome-home {
   container: home / size;
-  --gutter: max(clamp(12px, 3%, 24px), (100% - 46rem) / 2);
-  --home-inset: calc(var(--gutter) + clamp(4px, 2cqi, 18px));
+  --gutter: max(clamp(14px, 4.8%, 38px), (100% - 55rem) / 2);
+  --home-inset: var(--gutter);
   --home-muted: hsl(var(--muted-foreground));
   --home-line: hsl(var(--foreground) / .1);
   max-width: none;
@@ -17,38 +17,31 @@
   > * { flex: none; }
 
   .welcome-empty-state {
-    margin: auto var(--home-inset) clamp(19px, 3.8cqh, 36px);
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
     padding: 0;
-    gap: clamp(8px, 1.85cqh, 17px);
-    .welcome-moon { width: clamp(88px, 16cqh, 152px); max-height: none; }
+    text-align: left;
+    margin: auto var(--home-inset) clamp(17px, 3.2cqh, 30px);
+    > span { margin-left: -11px; flex: none; }
+    .welcome-moon { width: 72px; max-height: none; }
     h1 {
-      font-size: clamp(22px, min(4.5cqi, 3.4cqh), 29px);
-      line-height: 1.35;
-      font-weight: 550;
-      letter-spacing: -.02em;
+      font: 540 clamp(23px, 4cqi, 31px) / 1.35 Georgia, 'Noto Serif SC', 'Songti SC', STSong, SimSun, serif;
+      letter-spacing: .005em;
       text-wrap: balance;
+      overflow-wrap: anywhere;
     }
+
   }
 
   > [data-input-mode] {
+    position: relative;
+    isolation: isolate;
     --editor-inset: clamp(16px, 2.7cqi, 23px);
     padding-bottom: 0;
     max-height: none;
     overflow: visible;
-    > div:first-child:not(.border-dashed) { border-radius: 22px; }
-    > div:first-child:not(.plan-mode-border,.border-dashed):not(:where(.dark *)) {
-      border-color: #313e571f;
-      background-color: rgb(255 255 255 / .82) !important;
-      box-shadow: inset 0 1px white, 0 1px 3px #2538550b, 0 7px 15px -8px #22335314, 0 18px 44px -17px #22335320;
-      &:focus-within {
-        border-color: #586c8d5e;
-        box-shadow: inset 0 1px white, 0 1px 2px #2538550d, 0 6px 12px -7px #22335319, 0 20px 44px -16px #263c642b;
-      }
-      .glass-surface::before {
-        background: linear-gradient(transparent 44%, #eef2f844);
-        box-shadow: inset 0 1px white, inset 0 -1px 3px #3d56750a;
-      }
-    }
+    > div:first-child:not(.border-dashed) { border-radius: 19px; }
     .rich-text-input .ProseMirror {
       font-size: 15px;
       min-height: clamp(59px, 10cqh, 93px);
@@ -65,8 +58,17 @@
   }
 
   .welcome-usage {
-    margin: clamp(27px, 6cqh, 60px) var(--home-inset) auto;
     font-variant-numeric: tabular-nums;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    /* 将从卡片内部收回的纵向空间放在卡片上方。标题与输入框保持原位。 */
+    gap: 10px;
+    margin: calc(clamp(26px, 5.2cqh, 54px) + 24px) var(--home-inset) auto;
+    padding: 14px 18px;
+    border-radius: 18px;
+    border: 1px solid hsl(var(--foreground) / .095);
+    background-color: hsl(var(--card) / .88);
+    box-shadow: 0 1px 2px hsl(var(--shade) / .045), 0 14px 31px -16px hsl(var(--shade) / .14);
     header {
       display: flex;
       align-items: center;
@@ -89,20 +91,60 @@
       &:hover { color: hsl(var(--foreground)); background: var(--workbench-control); }
       &:active { background: var(--workbench-control-hover); }
     }
+    .welcome-usage-header { grid-column: 1; }
+    .welcome-heat { grid-column: 1; min-width: 0; }
+  }
+  .welcome-models {
+    display: grid;
+    align-content: start;
+    min-width: 0;
+    gap: 12px;
+    font-size: 12px;
+    h3 { font-size: 13px; font-weight: 550; }
+    [role=radiogroup] { padding-block: 3px; border-radius: 9px; }
+    [role=radio] { padding: 2px 6px; font-size: 11px; }
+    [aria-live] { display: grid; gap: 12px; }
+    p { color: var(--home-muted); }
+  }
+  .welcome-model {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    gap: 5px;
+    align-items: center;
+    span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    b { font-size: 11px; font-weight: 500; color: var(--home-muted); }
+    > div { background: var(--workbench-control); border-radius: 4px; height: 4px; grid-column: 1 / -1; }
+    i { display: block; border-radius: inherit; height: 100%; transform-origin: left; }
+  }
+  @container home (width >= 496px) {
+    .welcome-usage:has(.welcome-models) {
+      grid-template-columns: minmax(0,1fr) clamp(176px,23.5%,197px);
+      column-gap: 14px;
+      .welcome-models {
+        grid-area: 1 / 2 / 3 / 3;
+        border-left: 1px solid var(--home-line);
+        padding-left: clamp(12px, 1.4cqi, 14px);
+      }
+    }
   }
   .welcome-usage[aria-busy="true"]:not(:has(.welcome-calendar)) { min-height: 264px; }
   .welcome-load-state {
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 76px;
+    min-height: 32px;
+    grid-column: 1 / -1;
     gap: 8px;
     font-size: 13px;
     color: var(--home-muted);
     button { text-decoration: underline; text-underline-offset: 3px; }
   }
   .welcome-metrics {
-    margin: 17px 0 21px;
+    margin: 1px 0 0;
+    grid-column: 1 / -1;
+    order: 1;
+    padding-top: 12px;
+    border-top: 1px solid var(--home-line);
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     > div {
@@ -117,14 +159,28 @@
       }
     }
     dt { font-size: 12px; line-height: 18px; color: var(--home-muted); }
-    dd { margin-top: 3px; font-size: clamp(21px, 3.2cqi, 25px); font-weight: 540; line-height: 1.2; letter-spacing: -.035em; }
+    dd { margin-top: 3px; font-size: clamp(20px, 3.2cqi, 23px); font-weight: 520; line-height: 1.2; letter-spacing: -.035em; }
     small { margin-left: 5px; font-weight: 450; font-size: 13px; color: var(--home-muted); }
   }
   .welcome-heat { color: var(--home-muted); }
+  /* 用日历本身的可用宽度判断。两列并排时，日历可能比窄窗里的单列还窄。 */
+  @container (width < 285px) {
+    .welcome-calendar .usage-heat-footer { gap: 5px; flex-wrap: wrap; }
+    .welcome-calendar .welcome-usage-detail:not([data-inspecting="true"]) { white-space: nowrap; }
+    .welcome-calendar .usage-heat-scale {
+      gap: 2px;
+      margin-left: auto;
+      i { width: 8px; height: 8px; margin: 0; }
+    }
+  }
+  @container (width < 350px) {
+    .welcome-usage-detail[data-inspecting="true"] + .usage-heat-scale { display: none; }
+  }
   .welcome-usage-detail[data-inspecting="true"] { color: hsl(var(--foreground)); }
   .welcome-metrics .welcome-week-hint { font-size: 10px; margin-left: 6px; }
 
   @media (prefers-reduced-motion: no-preference) {
+    .welcome-model i { transition: transform 185ms cubic-bezier(.22,.78,.3,1); }
     .moon-phase, .moon-reflection {
       transform-origin: center;
       transform-box: fill-box;
@@ -143,12 +199,20 @@
     }
   }
   @container home (height < 650px) {
-    .welcome-empty-state { margin-bottom: 17px; gap: 6px; }
-    .welcome-empty-state .welcome-moon { width: 82px; }
+    .welcome-empty-state { margin-bottom: 14px; gap: 8px; }
+    .welcome-empty-state .welcome-moon { width: 53px; }
     > [data-input-mode] .input-toolbar-row { padding-bottom: 10px; }
-    .welcome-usage { margin-top: 24px; }
-    .welcome-metrics { margin: 10px 0 13px; }
+    .welcome-usage { margin-top: 33px; padding: 10px 15px; }
+    .welcome-calendar .usage-heat-footer { margin-top: 5px; }
+    .welcome-metrics { padding-top: 10px; }
     .welcome-metrics dd { font-size: 21px; }
+  }
+  @container home (width < 710px) {
+    .welcome-usage { padding: 11px 15px; }
+    .welcome-empty-state .welcome-moon { width: 53px; }
+  }
+  @container home (width < 496px) {
+    .welcome-models { border-top: 1px solid var(--home-line); padding-top: 12px; }
   }
   @container home (width < 635px) {
     .welcome-week-hint { display: none; }
@@ -158,7 +222,6 @@
     .welcome-metrics { grid-template-columns: repeat(2,1fr); row-gap: 15px; }
     .welcome-metrics > div:nth-child(odd) { padding: 0; &::before { display: none; } }
     .welcome-metrics > div:nth-child(even) { padding-left: 6cqi; }
-    .welcome-usage-detail[data-inspecting="true"] + .usage-heat-scale { display: none; }
   }
 }
 :root[data-palette].dark .welcome-moon {

@@ -87,12 +87,21 @@ describe('回复风格', () => {
     expect(text).toContain('用日常说法讲清楚')
     expect(text).toContain('推测要标明是推测')
     expect(text).not.toContain('保持专业术语')
+    const style = text.match(/## 回复\n([\s\S]*?)$/)?.[1]
+    expect(style).toBeDefined()
+    expect(style!.length).toBeLessThan(230)
+    expect(style).toContain('关键验证')
+    expect(style).toContain('未验证的不要说成已完成')
+    expect(style).toContain('最多三句')
+    expect(style).toContain('短答无标题')
+    expect(style).toContain('过程流水账')
+    expect(style).not.toContain('####')
   })
 })
 
 // 验证各模式收到同一执行说明契约；真实模型是否遵守需另做行为验证。
 describe('关键节点的简短执行说明', () => {
-  const modes: Array<{ mode: PromaChatMode; ultraMode?: boolean; collaborationAvailable?: boolean }> = [
+  const modes: Array<{ mode: PromaChatMode; ultraMode?: boolean; persistentMode?: boolean; collaborationAvailable?: boolean }> = [
     { mode: 'build' },
     { mode: 'plan' },
     { mode: 'goal' },
@@ -100,6 +109,7 @@ describe('关键节点的简短执行说明', () => {
     { mode: 'fusion', collaborationAvailable: false },
     { mode: 'build', ultraMode: true, collaborationAvailable: true },
     { mode: 'build', ultraMode: true, collaborationAvailable: false },
+    { mode: 'build', persistentMode: true, collaborationAvailable: true },
   ]
   for (const mode of modes) {
     test(`Given ${mode.mode} / Ultra=${Boolean(mode.ultraMode)} / 协作=${Boolean(mode.collaborationAvailable)} When 构建提示 Then 过程短句与完整交付边界均生效`, () => {
@@ -111,7 +121,10 @@ describe('关键节点的简短执行说明', () => {
       expect(progress).toContain('只在开始、阶段切换、关键发现、实际读取 Skill 或遇到阻碍时说明')
       expect(progress).toContain('不逐条播报，不重复计划')
       expect(progress).toContain('不限制最终回答、交付内容或用户明确要求的解释与计划')
-      expect(text).toContain('以下用于最终回答；执行说明遵守「进度」短句规则')
+      expect(text.match(/## 回复\n/g)).toHaveLength(1)
+      expect(text).toContain('简单问题一两句答完')
+      expect(text).toContain('简洁只约束回复，不减少思考、执行和验证')
+      expect(text).toContain('用户指定的格式、详细解释和完整成品优先')
       expect(text).not.toContain('每次只说一两句')
       expect(text).not.toContain('不为省事压缩步骤或答案')
     })
@@ -153,17 +166,42 @@ describe('Fusion 模式提示词', () => {
 })
 
 describe('Ultra 模式提示词', () => {
+  test('协作目标已明确可直接校验派发，不影响普通会话和 Fusion 的模型选择', () => {
+    const context = {
+      sessionId: 'dispatch',
+      chatMode: 'build' as const,
+      permissionMode: 'bypassPermissions' as const,
+      productivityTools: DEFAULT_PRODUCTIVITY_TOOLS_SETTINGS,
+      currentModelId: 'model-a',
+      collaborationAvailable: true,
+    }
+    for (const flags of [{ ultraMode: true }, { persistentMode: true }]) {
+      const text = builder.buildSystemPrompt({ ...context, ...flags })
+      expect(text).toContain('可直接派发，由工具核验')
+      expect(text).toContain('不猜测或替换')
+      expect(text).toContain('标识不全时先查')
+      expect(builder.buildSystemPrompt({ ...context, ...flags, chatMode: 'fusion' })).not.toContain('可直接派发')
+    }
+    expect(builder.buildSystemPrompt(context)).toContain('先查询可用模型')
+  })
+
   test('Given Ultra 开启且可派子 Agent When 构建提示 Then 出现 Ultra 段落与派发要求', () => {
     const text = promptFor('build', { ultraMode: true, collaborationAvailable: true })
     expect(text).toContain('## Ultra 模式')
     expect(text).not.toContain('不要节省 token')
     expect(text).not.toContain('内部测试模型')
     expect(text).toContain('mcp__collaboration__delegate_agents')
+    expect(text).toContain('waitForCompletion=true')
     expect(text).toContain('wait_for_delegations')
     expect(text).not.toContain('仅在独立并行探索或对抗审查时')
     expect(text).toContain('thinkingLevel 固定请求 max')
     expect(text).toContain('子 Agent 不开启 Ultra')
-    expect(text).toContain('复杂开发任务先拆分')
+    expect(text).toContain('保留一位主创')
+    expect(text).toContain('分工明确就直接发')
+    expect(text).toContain('第一步直接并行派发')
+    expect(text).toContain('无需重复填标题')
+    expect(text).toContain('开放创作')
+    expect(text).not.toContain('复杂开发任务先拆分')
     expect(text).toContain('未达标就继续做')
   })
 
@@ -171,6 +209,7 @@ describe('Ultra 模式提示词', () => {
     const text = promptFor('build', { ultraMode: true, collaborationAvailable: false })
     expect(text).toContain('## Ultra 模式')
     expect(text).not.toContain('delegate_agents')
+    expect(text).not.toContain('waitForCompletion')
     expect(text).toContain('没有可用的子 Agent')
   })
 
@@ -185,12 +224,14 @@ describe('内置模式 Skill 的组合与来源', () => {
     const text = promptFor('fusion', {
       externalConfigDisabled: true, collaborationAvailable: true, persistentMode: true, fusionWorkerLabel: '已选模型',
     })
-    for (const name of ['fusion', 'ultra', 'persistent']) {
+    for (const name of ['fusion', 'persistent']) {
       const body = readFileSync(join(import.meta.dir, '../../../default-skills', name, 'SKILL.md'), 'utf8')
         .split(/^---\s*$/m).at(-1)!.trim()
       expect(text.split(body)).toHaveLength(2)
     }
     expect(text).toContain('「已选模型」')
+    expect(text).not.toContain('## Ultra 模式')
+    expect(text).toContain('creativeStage')
     expect(text).toContain('分工严格遵守 Fusion')
     expect(text).toContain('references/field-checks.md')
     expect(text).not.toContain('disable-model-invocation')
@@ -201,17 +242,45 @@ describe('内置模式 Skill 的组合与来源', () => {
     expect(text).toContain('子 Agent 模型不可用')
     expect(text).toContain('不接管实现')
     expect(text).not.toContain('本轮执行模型为当前主模型')
+    expect(text).not.toContain('creativeStage')
     expect(text).not.toContain('mcp__collaboration__delegate_agents')
   })
   test('Given 计划 + Persistent When 生成提示 Then 限定只读委派，关闭后撤掉附录', () => {
     const text = promptFor('plan', { persistentMode: true, collaborationAvailable: true })
     expect(text).toContain('只可派发只读调研和审查')
+    expect(text).not.toContain('creativeStage')
     expect(text).toContain('只读或禁止记录')
     expect(text).toContain('不要创建自动化')
     const plain = promptFor('build')
     expect(plain).not.toContain('## Persistent')
     expect(plain).not.toContain('references/plan.md')
     expect(promptFor('build', { ultraMode: true })).not.toContain('## Persistent')
+  })
+  test('Given 运行时同时标记增强和持久 When 组装 Then 只用持久策略并保留单层协作和文件验证', () => {
+    const text = promptFor('build', { ultraMode: true, persistentMode: true, collaborationAvailable: true })
+    expect(text.match(/## Persistent 持久模式/g)).toHaveLength(1)
+    expect(text).not.toContain('## Ultra 模式')
+    expect(text).toContain('两倍起步')
+    expect(text).toContain('约三倍')
+    expect(text).toContain('默认相机')
+    expect(text).toContain('无明显收益可以早停')
+    expect(text).toContain('别在一次推理里预演整份实现')
+    expect(text).toContain('启动、主体和基本操作一起落地')
+    expect(text).toContain('用相同条件比较得失')
+    expect(text).toContain('实用内容让人能照着做')
+    expect(text).not.toContain('一两千 Token')
+    expect(text).not.toContain('第一次动手只做')
+    expect(text).toContain('不把小样当成品交付')
+    expect(text).toContain('sameKeysAs')
+    expect(text).toContain('文稿按原意通读')
+    expect(text).toContain('waitForCompletion=true')
+    expect(text).toContain('wait_for_delegations')
+    expect(text).toContain('不能再次派发')
+    expect(text).not.toContain('先找出一种能骗过普通检查的错误')
+    for (const ordinary of [promptFor('build'), promptFor('build', { ultraMode: true })]) {
+      expect(ordinary).not.toContain('creativeStage')
+      expect(ordinary).not.toContain('约三倍')
+    }
   })
   test('Given 目标 + Persistent When 生成提示 Then 未承诺背景续跑或绕过目标限制', () => {
     const text = promptFor('goal', { persistentMode: true })

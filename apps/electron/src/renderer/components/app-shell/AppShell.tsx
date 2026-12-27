@@ -23,6 +23,7 @@ import { productivityToolsAtom } from '@/atoms/ui-preferences'
 import { useProjectActions } from '@/hooks/useProjectActions'
 import { WorkspaceMemoryChangeObserver } from '@/components/agent-skills/WorkspaceMemoryChangeObserver'
 import { settingsOpenAtom } from '@/atoms/settings-tab'
+import { palettePreviewAtom } from '@/atoms/theme'
 import { WindowControls } from '@/components/WindowControls'
 import { SettingsPanel } from '@/components/settings/SettingsPanel'
 import { detectIsWindows } from '@/lib/platform'
@@ -86,6 +87,7 @@ export function AppShell(): React.ReactElement {
   const splitPanelOpen = useAtomValue(splitSidePanelOpenAtom)
   const automationForm = useAtomValue(automationFormAtom)
   const settingsOpen = useAtomValue(settingsOpenAtom)
+  const previewing = useAtomValue(palettePreviewAtom) !== null
   const setSettingsOpen = useSetAtom(settingsOpenAtom)
   const appContentRef = React.useRef<HTMLDivElement>(null)
 
@@ -404,7 +406,7 @@ export function AppShell(): React.ReactElement {
             inert 同时暂停后台焦点与原生网页，设置面板仍独占交互。 */}
         <div
           ref={appContentRef}
-          className={cn('flex h-full w-full', getWindowTitlebarContentInsetClass(isWindows), settingsOpen && 'invisible pointer-events-none')}
+          className={cn('flex h-full w-full', getWindowTitlebarContentInsetClass(isWindows), settingsOpen && 'pointer-events-none', settingsOpen && !previewing && 'invisible')}
         >
             {/* 左侧边栏：可折叠，可拖拽调整宽度 */}
             <div className="proma-alpha-sidebar relative z-[60] crt-sidebar">
@@ -464,7 +466,7 @@ export function AppShell(): React.ReactElement {
         </div>
         {currentWorkspace && <WorkspaceMemoryChangeObserver workspaceSlug={currentWorkspace.slug} />}
         {settingsOpen && (
-          <div className="absolute inset-0 z-[60]">
+          <div className={cn('absolute inset-0 z-[60]', previewing && 'invisible pointer-events-none')}>
             <SettingsPanel onClose={() => setSettingsOpen(false)} />
           </div>
         )}

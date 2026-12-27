@@ -37,7 +37,7 @@
     },
     "apps/electron": {
       "name": "@proma/electron",
-      "version": "0.19.126-mk.126",
+      "version": "0.19.147-mk.147",
       "dependencies": {
         "@codemirror/language": "^6.12.4",
         "@codemirror/state": "^6.7.1",
@@ -64,6 +64,7 @@
         "typebox": "1.3.27",
       },
       "devDependencies": {
+        "@electron/asar": "3.4.1",
         "@electron/rebuild": "^4.2.0",
         "@emoji-mart/data": "^1.2.1",
         "@emoji-mart/react": "^1.1.1",
@@ -193,7 +194,7 @@
     },
     "packages/shared": {
       "name": "@proma/shared",
-      "version": "0.1.101",
+      "version": "0.1.103",
       "devDependencies": {
         "typescript": "^5.0.0",
       },

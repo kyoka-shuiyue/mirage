@@ -1,7 +1,7 @@
 import { expect, mock, spyOn, test } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import type { AgentMessage, AgentSendInput, AgentSessionMeta, SDKMessage } from '@proma/shared'
-import type { DelegationWorkEvidence } from './agent-collaboration-evidence'
+import { readbackKey, type DelegationWorkEvidence } from './agent-collaboration-evidence'
 import { AgentEventBus } from './agent-event-bus'
 import { setAgentStopper, setHeadlessAgentRunner, type HeadlessAgentRunCallbacks } from './agent-headless-runner-registry'
 
@@ -103,7 +103,13 @@ interface Result {
 }
 interface Tool {
   name: string
-  execute: (id: string, input: object, signal?: AbortSignal) => Promise<{ details: Result; content: Array<{ text: string }> }>
+  description: string
+  parameters: { properties: Record<string, unknown>; required?: string[] }
+  execute: (id: string, input: object, signal?: AbortSignal) => Promise<{
+    details: Result
+    content: Array<{ text: string }>
+    mirageReadbacks?: Record<string, string[]>
+  }>
 }
 type Context = Parameters<typeof buildPiCollaborationTools>[1]
 const sdk = { defineTool: (tool: unknown) => tool } as unknown as Parameters<typeof buildPiCollaborationTools>[0]
@@ -198,6 +204,186 @@ function toolPair(name: string, input: Record<string, unknown>, isError = false)
     ] } },
   ]
 }
+
+test('仅 Ultra 和 Persistent 主会话提供可选的批量等待，普通模式和旧调用仍立即返回', async () => {
+  const persistent = createSession('持续', main.channelId, 'project', main.modelId)
+  persistent.persistentMode = true
+  const items = [{ task: '核对' }]
+  for (const owner of [fixture(), fixture({ chatMode: 'fusion' })]) {
+    const { parameters } = owner.tools.find(tool => tool.name.endsWith('__delegate_agents'))!
+    expect(parameters.properties).not.toHaveProperty('waitForCompletion')
+    expect(parameters.properties).not.toHaveProperty('timeoutSeconds')
+    const response = await owner.call('delegate_agents', { items, waitForCompletion: true, timeoutSeconds: 0 })
+    expect(response).not.toHaveProperty('status')
+    expect(response.delegations[0]!.status).toBe('running')
+    finishRun(runs.at(-1)!, '完成')
+  }
+  for (const owner of [fixture({ delegationPolicy: { ultraMode: true } }), fixture({}, persistent)]) {
+    const { parameters } = owner.tools.find(tool => tool.name.endsWith('__delegate_agents'))!
+    expect(parameters.properties).toMatchObject({ waitForCompletion: { type: 'boolean' }, timeoutSeconds: { type: 'number' } })
+    expect(parameters.required).toEqual(['items'])
+    for (const waitForCompletion of [undefined, false, 'true']) {
+      const response = await owner.call('delegate_agents', { items, waitForCompletion, timeoutSeconds: 0 })
+      expect(response).not.toHaveProperty('status')
+      expect(response.delegations[0]!.status).toBe('running')
+      finishRun(runs.at(-1)!, '完成')
+    }
+    const response = await owner.call('delegate_agents', { items, waitForCompletion: true, timeoutSeconds: 0 })
+    expect(response).toMatchObject({ status: 'timeout', allSucceeded: false, runningCount: 1 })
+    finishRun(runs.at(-1)!, '完成')
+  }
+})
+
+test('已知完整目标时增强模式的工具说明与直接派发策略一致，普通和 Fusion 仍保留原说明', () => {
+  const getCatalog = (owner: ReturnType<typeof fixture>) =>
+    owner.tools.find(tool => tool.name.endsWith('__list_available_agent_models'))!.description
+  const enhanced = { ultraMode: true }
+  expect(getCatalog(fixture({ delegationPolicy: enhanced }))).toContain('直接派发，工具核验')
+  expect(getCatalog(fixture())).toContain('先调用此工具')
+  expect(getCatalog(fixture({ chatMode: 'fusion', delegationPolicy: enhanced }))).toContain('先调用此工具')
+})
+
+test('同次等待先并行启动不同模型，只等本批，保留权限、单层限制和私有回读凭据', async () => {
+  const policy = { ultraMode: true }
+  const owner = fixture({ delegationPolicy: policy })
+  policy.ultraMode = false
+  await owner.call('delegate_agent', { task: '本批之外' })
+  const other = runs.at(-1)!
+  const tool = owner.tools.find(item => item.name.endsWith('__delegate_agents'))!
+  const before = runs.length
+  let returned = false
+  const pending = tool.execute('collect', {
+    items: [{ task: '写入' }, { task: '核验', ...worker, permissionMode: 'plan', thinkingLevel: 'low' }],
+    waitForCompletion: true, timeoutSeconds: 1,
+  }).then(value => { returned = true; return value })
+  expect(runs.length - before).toBe(2)
+  const first = runs[before]!
+  const second = runs[before + 1]!
+  expect(first.input).toMatchObject(main)
+  expect(second.input).toMatchObject({ ...worker, permissionModeOverride: 'plan' })
+  const child = sessions.get(second.input.sessionId)!
+  expect(child).toMatchObject({ ultraMode: false, persistentMode: false, reasoningLevel: 'max' })
+  expect(fixture({ delegationPolicy: { ultraMode: true } }, child).tools).toEqual([])
+  finishRun(second, '核验完成')
+  await Bun.sleep(0)
+  expect(returned).toBe(false)
+  const path = 'private/output.txt'
+  transcripts.get(first.input.sessionId)!.push(...toolPair('Write', { file_path: path }))
+  finishRun(first, '写入完成')
+  const wrapped = await pending
+  expect(wrapped.details).toMatchObject({
+    status: 'completed', mode: 'all', allSucceeded: true, succeededCount: 2, completedCount: 2, runningCount: 0,
+    createdCount: 2, failures: [], failedCount: 0, executionFailedCount: 0,
+    delegations: [{ resultSummary: '写入完成', workEvidence: { writes: 1, unreadFiles: 1 } }, { resultSummary: '核验完成' }],
+    effectiveModels: [{ modelId: main.modelId }, { modelId: worker.modelId }],
+    effectivePermissionModes: [{ permissionMode: 'bypassPermissions' }, { permissionMode: 'plan' }],
+    configuredThinkingLevels: [{ thinkingLevel: 'max' }, { thinkingLevel: 'max' }],
+  })
+  const id = wrapped.details.delegations[0]!.delegationId
+  expect(wrapped.mirageReadbacks).toEqual({ [id]: [readbackKey(path)] })
+  expect(wrapped.content[0]!.text).toBe(JSON.stringify(wrapped.details))
+  expect(wrapped.content[0]!.text).not.toContain(path)
+  expect(wrapped.content[0]!.text).not.toContain(readbackKey(path))
+  expect(sessions.get(other.input.sessionId)!.delegationStatus).toBe('running')
+  finishRun(other, '独立完成')
+})
+
+test('同批纯答复只给模型一次任务与实际结果，原始详情、对应关系和顺序不变', async () => {
+  const owner = fixture({ delegationPolicy: { ultraMode: true } })
+  const tool = owner.tools.find(item => item.name.endsWith('__delegate_agents'))!
+  const before = runs.length
+  const pending = tool.execute('read-only-pair', {
+    items: [{ task: '第一项' }, { task: '第二项', ...worker }], waitForCompletion: true, timeoutSeconds: 1,
+  })
+  finishRun(runs[before + 1]!, '乙的答案')
+  finishRun(runs[before]!, '甲的答案')
+  const response = await pending
+  const text = response.content[0]!.text
+  expect(JSON.parse(text)).toMatchObject({
+    status: 'completed', allSucceeded: true, failures: [], succeededCount: 2,
+    delegations: [
+      { goal: '第一项', resultSummary: '甲的答案', modelId: main.modelId, delegationId: response.details.delegations[0]!.delegationId },
+      { goal: '第二项', resultSummary: '乙的答案', modelId: worker.modelId, delegationId: response.details.delegations[1]!.delegationId },
+    ],
+  })
+  expect(text.length).toBeLessThan(JSON.stringify(response.details).length / 2)
+  expect(response.details.delegations[0]!.childSessionId).toBe(runs[before]!.input.sessionId)
+  expect(response.details).toHaveProperty('configuredThinkingLevels')
+  expect(text).not.toContain('parentSessionId')
+})
+
+test('等齐不能掩盖未启动项、执行失败或取消，空批次也不会等待其他任务', async () => {
+  const { call } = fixture({ chatMode: 'fusion', delegationPolicy: { ultraMode: true, fusionWorker: worker } })
+  const rejected = { task: '替换锁定的模型', ...main }
+  const partial = call('delegate_agents', { items: [rejected, { task: '有效' }], waitForCompletion: true })
+  const valid = runs.at(-1)!
+  const empty = await call('delegate_agents', { items: [rejected], waitForCompletion: true, timeoutSeconds: 0 })
+  expect(empty).toMatchObject({
+    status: 'not_started', createdCount: 0, failedCount: 1, failures: [{ index: 0 }],
+    delegations: [], succeededCount: 0, allSucceeded: false,
+  })
+  finishRun(valid, '完成')
+  expect(await partial).toMatchObject({
+    status: 'completed', allSucceeded: false, succeededCount: 1, createdCount: 1,
+    failures: [{ index: 0 }], failedCount: 1, executionFailedCount: 0,
+  })
+  const failed = call('delegate_agents', { items: [{ task: '失败' }, { task: '中止' }], waitForCompletion: true })
+  finishRun(runs.at(-2)!, '错误输出', { resultSubtype: 'error', resultErrors: ['失败原因'] })
+  finishRun(runs.at(-1)!, '迟到的答复', { stoppedByUser: true })
+  expect(await failed).toMatchObject({
+    status: 'completed', allSucceeded: false, completedCount: 2, succeededCount: 0, failedCount: 0,
+    executionFailedCount: 1, cancelledCount: 1, delegations: [{ status: 'failed' }, { status: 'cancelled' }],
+  })
+})
+
+test('取消后返工成功，原批次迟到的重放仍返回首轮状态', async () => {
+  const { call, parent } = fixture({ delegationPolicy: { ultraMode: true } })
+  const before = runs.length
+  const batch = { items: [{ task: '起草' }], waitForCompletion: true }
+  const initial = call('delegate_agents', batch, 'first')
+  finishRun(runs.at(-1)!, '中途取消', { stoppedByUser: true })
+  const original = await initial
+  expect(original).toMatchObject({ allSucceeded: false, cancelledCount: 1 })
+  const delegationId = original.delegations[0]!.delegationId
+  const revised = call('continue_delegation', { delegationId, message: '返工' })
+  finishRun(runs.at(-1)!, '已完成返工')
+  expect((await revised).delegation.resultSummary).toBe('已完成返工')
+  const retry = fixture({ delegationPolicy: { ultraMode: true } }, parent)
+  expect(await retry.call('delegate_agents', batch, 'first')).toEqual(original)
+  expect(runs.length - before).toBe(2)
+})
+
+test('超时或受阻时重放同一批只等待原任务，取消一次等待不干扰另一次', async () => {
+  const { call } = fixture({ delegationPolicy: { ultraMode: true } })
+  const before = runs.length
+  const batch = { items: [{ task: '等待审批' }], waitForCompletion: true }
+  const controller = new AbortController()
+  controller.abort(new Error('未启动即取消'))
+  await expect(call('delegate_agents', batch, 'cancel', controller.signal)).rejects.toThrow('未启动即取消')
+  expect(runs).toHaveLength(before)
+  const initial = await call('delegate_agents', { ...batch, timeoutSeconds: 0.005 }, 'repeat')
+  expect(initial).toMatchObject({ status: 'timeout', runningCount: 1, allSucceeded: false })
+  const { childSessionId: sessionId, delegationId } = initial.delegations[0]!
+  const waiting = call('delegate_agents', batch, 'repeat')
+  const request = { sessionId, requestId: 'permission', toolName: 'Bash', toolInput: {}, description: '执行', dangerLevel: 'normal' as const }
+  bus.emit(sessionId, { kind: 'proma_event', event: { type: 'permission_request', request } })
+  expect(await waiting).toMatchObject({
+    status: 'blocked', runningCount: 1, allSucceeded: false,
+    delegations: [{ delegationId, pendingBlockedEvents: [{ type: 'permission' }] }],
+  })
+  bus.emit(sessionId, { kind: 'proma_event', event: { type: 'permission_resolved', requestId: request.requestId, behavior: 'allow' } })
+  const stop = new AbortController()
+  const interrupted = call('delegate_agents', batch, 'repeat', stop.signal)
+  const replay = call('delegate_agents', batch, 'repeat')
+  stop.abort(new Error('仅取消等待'))
+  await expect(interrupted).rejects.toThrow('仅取消等待')
+  finishRun(runs[before]!, '审批后完成')
+  const result = await replay
+  expect(result).toMatchObject({ status: 'completed', allSucceeded: true, delegations: [{ delegationId, resultSummary: '审批后完成' }] })
+  expect(await call('delegate_agents', batch, 'repeat')).toEqual(result)
+  expect(await call('wait_for_delegations')).toMatchObject({ status: 'completed', succeededCount: 1 })
+  expect(runs.length - before).toBe(1)
+})
 
 test('Ultra 与 Fusion 收取当前轮次的工具事实，普通模式不带字段，续做清空上轮结果且不改变聚合状态', async () => {
   const ultra = fixture({ delegationPolicy: { ultraMode: true } })

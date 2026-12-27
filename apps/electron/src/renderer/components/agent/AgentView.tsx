@@ -38,6 +38,7 @@ import { ExitPlanModeBanner } from './ExitPlanModeBanner'
 import { PlanModeDashedBorder } from './PlanModeDashedBorder'
 import { AttachmentPreviewItem } from '@/components/chat/AttachmentPreviewItem'
 import { QuotedSelectionChip } from '@/components/diff/QuotedSelectionChip'
+import { BrowserDraftReferences } from '@/components/browser/BrowserDraftReferences'
 import { RichTextInput, type RichTextInputHandle } from '@/components/ai-elements/rich-text-input'
 import { InputToolbarOverflow, type ToolbarItem } from '@/components/ai-elements/InputToolbarOverflow'
 import {
@@ -2918,6 +2919,7 @@ function AgentViewInner({ sessionId, embedded = false }: AgentViewProps): React.
               </div>
             )}
 
+            <BrowserDraftReferences sessionId={sessionId} />
             <AgentScopedRichTextInput
               ref={richTextInputRef}
               sessionId={sessionId}

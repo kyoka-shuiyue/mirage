@@ -4,7 +4,7 @@
 
 <p align="center"><b>Mirage 是本地优先的桌面 AI Agent。</b>让不同模型分工，在同一个窗口里改代码、跑命令、看网页。</p>
 
-<p align="center"><b>简体中文</b> · <a href="./README.en.md">English</a> · <a href="#快速开始">从源码启动</a> · <a href="#功能图鉴">全部功能</a></p>
+<p align="center"><b>简体中文</b> · <a href="./README.en.md">English</a> · <a href="https://github.com/kyoka-shuiyue/mirage/releases/tag/0.19.147-mk.147">下载 Windows x64 安装包</a> · <a href="#快速开始">从源码启动</a> · <a href="#功能图鉴">全部功能</a></p>
 
 <p align="center"><b><a href="https://www.bilibili.com/video/BV1sdSJzgEXs/">观看演示 · 2 分 30 秒</a></b>　·　<a href="https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/Lunar-Seas.zip">下载片中的《月面志》（ZIP）</a></p>
 
@@ -14,7 +14,7 @@
 
 <p align="center">经典蓝 · <a href="./assets/readme/studio-night.webp">看深色效果</a> · <a href="./assets/readme/mirage-daybreak.png">新月湖景壁纸原图</a></p>
 
-> 公开源码为 **0.19.126-mk.126**。截图和视频取自 **mk.132–135 开发版**，使用示例会话和用量。新版主题、网页批注缩略图等细节与公开版有差异。
+> 当前源码和 Windows x64 安装包均为 **0.19.147-mk.147**。安装包未签名，发布页提供 SHA-256。截图和视频录自 mk.132–135，使用示例会话和用量。
 
 ## Fusion · 让两个模型分工
 
@@ -165,7 +165,7 @@
 
 ## 快速开始
 
-从源码启动 Mirage **mk.126**，需要 Git 和 [Bun](https://bun.sh/) 1.3 或更高版本。
+从源码启动 Mirage **mk.147**，需要 Git 和 [Bun](https://bun.sh/) 1.3 或更高版本。
 
 ```bash
 git clone https://github.com/kyoka-shuiyue/mirage.git
@@ -204,4 +204,4 @@ Mirage 从 [Proma 社区版](https://github.com/proma-ai/Proma) 衍生而来。�
 
 本项目采用 [GNU AGPL-3.0](./LICENSE)。Proma 部分版权归原作者所有。Mirage 修改与新增部分版权归 [kyoka-shuiyue](https://github.com/kyoka-shuiyue) 所有。第三方组件保留各自的许可与署名。
 
-<!-- README 1.0.6 · Mirage 0.19.126-mk.126 · UI previews mk.132–135 · 2026-12-26 -->
+<!-- README 1.0.7 · Mirage 0.19.147-mk.147 · UI previews mk.132–135 · 2026-12-27 -->

@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
-import { mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
+import { mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { BrowserPreviewHttpServer } from './browser-preview-http'
@@ -33,6 +33,24 @@ describe('授权 HTTP 网页预览', () => {
     const url = await server.register(join(directory, 'index.html'), false)
     expect((await fetch(url)).status).toBe(200)
     expect((await fetch(new URL('app.js', url))).status).toBe(403)
+  })
+  test('给定有效预览，画布只匹配授权 HTML 文件，核验不为过期授权续期', async () => {
+    const file = await realpath(join(directory, 'index.html'))
+    const now = Date.now()
+    const clock = spyOn(Date, 'now').mockReturnValue(now)
+    try {
+      const url = await server.register(file)
+      expect(server.matchesPreviewFile(url, file)).toBe(true)
+      expect(server.matchesPreviewFile('https://example.com/', file)).toBe(false)
+      expect(server.matchesPreviewFile(new URL('other.html', url).href, file)).toBe(false)
+      expect(server.matchesPreviewFile(new URL('app.js', url).href, join(directory, 'app.js'))).toBe(false)
+      expect(server.matchesPreviewFile(url, join(directory, 'other.html'))).toBe(false)
+      expect(server.matchesPreviewFile(url, join(directory, 'other', 'index.html'))).toBe(false)
+      clock.mockReturnValue(now + 3_600_000)
+      expect(server.matchesPreviewFile(url, file)).toBe(true)
+      clock.mockReturnValue(now + 3_600_001)
+      expect(server.matchesPreviewFile(url, file)).toBe(false)
+    } finally { clock.mockRestore() }
   })
   test('给定关闭后重新打开，撤销旧 URL 且可重新提供网页；重复关闭保持幂等', async () => {
     const old = await server.register(join(directory, 'index.html'))

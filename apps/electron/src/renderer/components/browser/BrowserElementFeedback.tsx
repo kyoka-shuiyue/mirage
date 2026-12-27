@@ -5,6 +5,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { reviewBatch, type ReviewNote } from './browser-review-state'
+import { ReviewPhoto } from './ReviewPhoto'
 import type { BrowserReviewController } from './useBrowserElementFeedback'
 
 export function BrowserElementPickButton({ picking, disabled, onClick }: {
@@ -48,17 +49,19 @@ function NoteItem({ note, review }: { note: ReviewNote; review: BrowserReviewCon
   React.useEffect(() => {
     if (!selected || !ref.current) return
     const list = ref.current.parentElement
-    if (list) list.scrollTop = ref.current.offsetTop - (list.clientHeight - ref.current.clientHeight) / 2
+    if (list) list.scrollLeft = ref.current.offsetLeft - (list.clientWidth - ref.current.clientWidth) / 2
   }, [selected])
   return (
     <Button ref={ref} type="button" variant="ghost" size="sm"
       aria-pressed={selected} onClick={() => review.select(note.number)}
-      className={cn('flex h-7 w-full min-w-0 justify-start gap-2 rounded-md px-1.5 font-normal', selected && 'bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary')}
+      className={cn('review-note-tab flex shrink-0 justify-start gap-1.5 rounded-lg px-1.5 font-normal', selected && 'bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary')}
     >
-      <span className="shrink-0 text-[11px] tabular-nums">#{note.number}</span>
-      <span className="min-w-0 flex-1 truncate text-left">{note.amendment || note.text || noteTitle(note)}</span>
-      <span className={cn('shrink-0 text-[11px] text-muted-foreground', note.status === 'done' && 'text-emerald-700 dark:text-emerald-400', note.status === 'revise' && 'text-amber-700 dark:text-amber-400')}>
-        {stateLabels[note.status]}
+      {note.reference && <img src={note.reference.crop} alt="" draggable={false} className="h-7 w-10 shrink-0 rounded object-cover" />}
+      <span className="flex min-w-0 flex-col gap-0.5 text-left text-[11px] leading-[14px]">
+        <span className="truncate">{note.amendment || note.text || noteTitle(note)}</span>
+        <span className={cn('tabular-nums text-muted-foreground', note.status === 'done' && 'text-emerald-700 dark:text-emerald-400', note.status === 'revise' && 'text-amber-700 dark:text-amber-400')}>
+          #{note.number} · {stateLabels[note.status]}
+        </span>
       </span>
     </Button>
   )
@@ -107,7 +110,7 @@ function FeedbackEditor({ review, note }: { review: BrowserReviewController; not
     <div
       role="group" aria-label="网页元素反馈" className="flex min-w-0 flex-col gap-1.5 px-2 pb-2 text-xs"
       onKeyDown={event => {
-        if (event.nativeEvent.isComposing) return
+        if (event.nativeEvent.isComposing || !event.currentTarget.contains(event.target as Node)) return
         if (event.key === 'Escape') {
           event.stopPropagation()
           event.preventDefault()
@@ -120,37 +123,43 @@ function FeedbackEditor({ review, note }: { review: BrowserReviewController; not
       }}
     >
       {book.notes.length > 1 && (
-        <div role="group" aria-label="批注列表" className="relative max-h-[84px] overflow-y-auto overscroll-contain rounded-lg bg-muted/40 p-0.5">
+        <div role="group" aria-label="批注列表" className="review-note-tabs relative flex gap-1 overflow-x-auto overscroll-contain py-0.5">
           {book.notes.map(item => <NoteItem key={item.number} note={item} review={review} />)}
         </div>
       )}
-      <div className="flex min-w-0 items-center gap-1">
-        <span className="shrink-0 pl-0.5 font-medium text-primary">#{number}</span>
-        <span className="min-w-0 flex-1 truncate" title={`${noteTitle(note)} · ${page}`}>{noteTitle(note)}</span>
-        {!draft && <Button type="button" variant="ghost" size="icon-sm" aria-label={`编辑批注 ${number}`} onClick={() => edit(number, { status: 'draft' })}><Pencil /></Button>}
-        <Button type="button" variant="ghost" className={small} disabled={!anchor || !!review.operation} aria-label={`定位批注 ${number}`} onClick={() => void review.run('reveal', location)}><Crosshair />定位</Button>
-        <Button type="button" variant="ghost" size="icon-sm" aria-label={`删除批注 ${number}`} className="text-muted-foreground hover:text-destructive" onClick={() => review.remove(number)}><Trash2 /></Button>
+      <div className={cn('review-note-card', note.reference && 'with-photo')}>
+        {note.reference && <ReviewPhoto key={number} image={note.reference} number={number} />}
+        <div className="review-suggestion">
+          <div className="flex min-w-0 items-center gap-0.5">
+            <span className="shrink-0 pl-0.5 font-medium text-primary">#{number}</span>
+            <span className="min-w-0 flex-1 truncate px-1 font-medium" title={`${noteTitle(note)} · ${page}`}>{note.reference ? '修改建议' : noteTitle(note)}</span>
+            {!draft && <Button type="button" variant="ghost" size="icon-sm" aria-label={`编辑批注 ${number}`} onClick={() => edit(number, { status: 'draft' })}><Pencil /></Button>}
+            <Button type="button" variant="ghost" className={small} disabled={!anchor || !!review.operation} aria-label={`定位批注 ${number}`} onClick={() => void review.run('reveal', location)}><Crosshair />定位</Button>
+            <Button type="button" variant="ghost" size="icon-sm" aria-label={`删除批注 ${number}`} className="text-muted-foreground hover:text-destructive" onClick={() => review.remove(number)}><Trash2 /></Button>
+          </div>
+          {note.reference === null && <span className="text-[11px] text-muted-foreground">选区图已从内存释放，仍可定位。</span>}
+          {!draft && (
+            <div className="max-h-[72px] overflow-y-auto whitespace-pre-wrap break-words px-0.5 leading-5 [overflow-wrap:anywhere]">
+              {note.text}
+              {!revising && note.amendment && <div className="text-muted-foreground">补充意见 · {note.amendment}</div>}
+            </div>
+          )}
+          {(draft || revising) && (
+            <Textarea
+              key={`${number}-${status}`} autoFocus aria-label={draft ? '反馈内容' : '补充意见'}
+              placeholder={draft ? (note.reference ? '这里想怎么改？' : '告诉 Agent 你想怎么改') : '还有哪里需要调整？'}
+              value={draft ? note.text : note.amendment} rows={2} maxLength={2000}
+              className="min-h-11 min-w-0 resize-none bg-background px-2.5 py-1.5 !text-xs leading-4 focus-visible:ring-2"
+              onChange={event => edit(number, draft ? { text: event.target.value } : { amendment: event.target.value })}
+            />
+          )}
+          {draft && note.amendment && (
+            <div className="max-h-14 overflow-y-auto whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
+              补充意见 · {note.amendment}
+            </div>
+          )}
+        </div>
       </div>
-      {!draft && (
-        <div className="max-h-[72px] overflow-y-auto whitespace-pre-wrap break-words px-0.5 leading-5 [overflow-wrap:anywhere]">
-          {note.text}
-          {!revising && note.amendment && <div className="text-muted-foreground">补充意见 · {note.amendment}</div>}
-        </div>
-      )}
-      {(draft || revising) && (
-        <Textarea
-          key={`${number}-${status}`} autoFocus aria-label={draft ? '反馈内容' : '补充意见'}
-          placeholder={draft ? '告诉 Agent 你想怎么改' : '还有哪里需要调整？'}
-          value={draft ? note.text : note.amendment} rows={2} maxLength={2000}
-          className="min-h-11 min-w-0 resize-none bg-background px-2.5 py-1.5 !text-xs leading-4 focus-visible:ring-2"
-          onChange={event => edit(number, draft ? { text: event.target.value } : { amendment: event.target.value })}
-        />
-      )}
-      {draft && note.amendment && (
-        <div className="max-h-14 overflow-y-auto whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
-          补充意见 · {note.amendment}
-        </div>
-      )}
       {!draft && (
         <div className="flex min-w-0 flex-wrap items-center gap-1">
           <span className={cn('mr-auto text-muted-foreground', status === 'done' && 'text-emerald-700 dark:text-emerald-400')}>{stateLabels[status]}</span>
@@ -177,6 +186,7 @@ function FeedbackEditor({ review, note }: { review: BrowserReviewController; not
               </Button>
             )}
           </div>
+          {note.reference && !review.crossProject && <span className="review-local-hint">截图仅本机可见，草稿只发送位置和建议。</span>}
           {blank && book.notes.length > 1 && <span className="text-[11px] text-muted-foreground">请先补全或删除空白批注。</span>}
           {!target && <span role="alert" className="text-[11px] text-destructive">原目标不可用，请重新指定接收会话。</span>}
           {review.crossProject && <span className="text-[11px] text-muted-foreground">跨项目仅带批注文字与区域尺寸，省略网页名称、链接和元素内容。</span>}
@@ -219,6 +229,7 @@ export function BrowserElementFeedbackBar({ review, disabled }: { review: Browse
           )}
           {selected && (
             <Button variant="ghost" type="button" className={cn(small, 'ml-auto text-primary')} aria-expanded={book.expanded} aria-label="批注清单" onClick={() => review.expand(!book.expanded)}>
+              {!book.expanded && selected.reference && <img className="h-5 w-7 rounded object-cover" draggable={false} src={selected.reference.crop} alt="" />}
               批注 {completed > 0 ? `${completed}/` : ''}{book.notes.length}{book.expanded ? <ChevronDown /> : <ChevronUp />}
             </Button>
           )}

@@ -178,10 +178,52 @@
 
 }
 
-/* 同一套材质分别取当前配色的操作色、气泡和阅读底色。 */
+/* 壁纸只取一种色相。底色样片和工作台读取相同变量，透明度仍由预设、分区滑杆决定。 */
+:root.proma-wallpaper-active[data-wallpaper-palette="tide"], .wallpaper-bases [data-base="tide"] {
+  --base-tone: 216; --base-tint: 220 11% 97%; --base-ink: 220 7% 19%;
+}
+:root.proma-wallpaper-active[data-wallpaper-palette="pine"], .wallpaper-bases [data-base="pine"] {
+  --base-tone: 158; --base-tint: 151 38% 88%; --base-ink: 162 61% 26%;
+}
+:root.proma-wallpaper-active[data-wallpaper-palette="clay"], .wallpaper-bases [data-base="clay"] {
+  --base-tone: 25; --base-tint: 27 62% 90%; --base-ink: 16 62% 39%;
+}
+:root.proma-wallpaper-active.theme-ocean-light, .wallpaper-bases [data-base="ocean"] {
+  --base-tone: 209; --base-tint: 209 75% 91%; --base-ink: 206 61% 35%;
+}
+:root.proma-wallpaper-active[data-wallpaper-palette="graphite"], .wallpaper-bases [data-base="graphite"] {
+  --base-tone: 215; --base-tint: 215 10% 13%; --base-ink: 215 11% 80%;
+}
+:root[data-palette].proma-wallpaper-active[data-wallpaper-palette] {
+  --tone: var(--base-tone);
+  --tint: var(--tone);
+  --moon-tone: var(--tone);
+  --primary: var(--base-ink);
+  --tab-indicator: var(--primary);
+  --sidebar-surface: var(--base-tint);
+  --selection: var(--tone) 24% 90%;
+  --user-bubble: var(--tone) 36% 92%;
+  --content-area: var(--tone) 36% 97%;
+  &:not(.dark) {
+    --wp-side-hsl: var(--base-tint);
+    --wp-input-hsl: var(--tone) 44% 96%;
+    --wp-icon: hsl(var(--tone) 33% 21%);
+  }
+  &[data-wallpaper-palette="graphite"] {
+    --night: 215 10%;
+    --selection: 215 12% 23%;
+    --user-bubble: 215 9% 20%;
+    --content-area: 215 8% 12%;
+    --wp-input-hsl: 215 9% 18%;
+    --card: 215 8% 15%;
+    --input-surface: 215 10% 16%;
+    --foreground: 215 11% 95%;
+    --muted-foreground: 215 9% 78%;
+  }
+}
+
+/* 浅色壁纸的操作色与底色共用一个色相。 */
 :root[data-palette].proma-wallpaper-active[data-wallpaper-palette]:not(.dark) {
-  --wp-side-hsl: var(--tone) 42% 94%;
-  --wp-input-hsl: var(--tone) 64% 97%;
   .workbench-sidebar {
     .mode-btn-selected { color: hsl(var(--primary)) !important; }
     .sidebar-compose {
@@ -198,7 +240,7 @@
   }
 }
 
-/* 普通经典蓝与壁纸经典蓝共用强调色，保留各自的表面与布局。 */
+/* 潮汐蓝沿用经典蓝的高对比按钮。 */
 :root[data-palette]:not(.dark):is(.proma-wallpaper-active.theme-ocean-light, [data-palette="ocean"]:not(.proma-wallpaper-active)) {
   --foreground: 217 32% 15%;
   --muted-foreground: 215 19% 33%;
@@ -209,6 +251,16 @@
   --sidebar-surface: 211 41% 95%;
   --paper-hover: rgb(34 78 111 / .075);
 
+  /* 无图主题使用实色操作按钮，文字与图标一同切换为白色。 */
+  &:not(.proma-wallpaper-active) .workbench-sidebar .sidebar-compose {
+    color: #fff;
+    > svg { color: inherit; }
+    &:hover {
+      background: linear-gradient(177deg, #2e6a9b, #1b507e);
+      color: #fff;
+      filter: none;
+    }
+  }
   .workbench-sidebar {
     .mode-btn-selected { color: #225780 !important; }
     .sidebar-compose {

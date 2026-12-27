@@ -6,6 +6,8 @@ import { AGENT_IPC_CHANNELS } from '@proma/shared'
 import { assertSafeBrowserDestination, assertSafeBrowserDestinationWithFallback, assertSafeBrowserDownloadUrl, assertSafeBrowserUrl, isSupportedBrowserPopupUrl, isTransientBrowserPopupUrl, USER_NEW_TAB_URL } from './browser-policy'
 import { createAuthorizedPreviewUrl, isAuthorizedPreviewProtocol } from './browser-preview-service'
 import { browserPreviewHttpServer } from './browser-preview-http'
+import { dispatchCanvasGesture, isCanvasFileAllowed, type BrowserCanvasGesture } from './browser-canvas-gesture'
+import { uniformPreviewFrame } from './browser-preview-frame'
 import { BrowserCdpTimeoutError, BrowserOperationAbortedError, BROWSER_OBSERVE_TIMEOUT_MS, resolveBrowserObserveAxDepth, throwIfBrowserOperationAborted, withBrowserCdpTimeout } from './browser-cdp'
 import { parseBrowserPressAction } from './browser-key-policy'
 import { browserObservationNameLimit, prioritizeBrowserObservationCandidates, resolveBrowserObserveMaxElements } from './browser-observation-policy'
@@ -61,10 +63,14 @@ type BrowserTabRecord = {
   refs: Map<string, RefEntry>
   /** 页面文档/观察代际；导航、关闭、调试器恢复后即失效。 */
   generation: number
+  /** 手势和截图对照用的文档代次，重新生成元素引用不改变它。 */
+  documentGeneration: number
   /** 防止 UI 与 Agent 在同一 Tab 上交错下发命令。 */
   commandTail: Promise<void>
   isLocalPreview: boolean
   localPreviewPath?: string
+  /** 只在通过预览入口加载原文件后才允许向这份文档分派原生画布手势。 */
+  localPreviewUrl?: string
   /** 仅表示来源：由 Agent 创建的标签始终保留标识，不随当前工作标签切换而丢失。 */
   openedByAgent: boolean
   /** 此标签是页面 window.open / target=_blank 创建的真实 child window。 */
@@ -412,6 +418,11 @@ export class BrowserController {
   }
 
   private invalidateTabDocument(tab: BrowserTabRecord): void {
+    tab.documentGeneration++
+    this.invalidateTabReferences(tab)
+  }
+
+  private invalidateTabReferences(tab: BrowserTabRecord): void {
     void tab.elementPicker?.cancel()
     tab.refs.clear()
     tab.generation++
@@ -476,7 +487,8 @@ export class BrowserController {
     if (agentTabId) {
       const tab = browserSession.tabs.get(agentTabId)
       if (tab) {
-        this.invalidateTabDocument(tab)
+        // 停止操作让旧引用失效，原文档未变时仍需安全松开已经按下的按键。
+        this.invalidateTabReferences(tab)
         try { tab.view.webContents.stop() } catch { /* WebContents 已销毁 */ }
         this.trace(browserSession, tab, 'tab', 'Agent 已停止浏览器操作；已发送指令的结果未知，请重新观察页面。', 'unknown')
       }
@@ -615,6 +627,7 @@ export class BrowserController {
       state: emptyTabState(tabId),
       refs: new Map(),
       generation: 0,
+      documentGeneration: 0,
       commandTail: Promise.resolve(),
       isLocalPreview,
       openedByAgent: claimAsAgent,
@@ -699,7 +712,8 @@ export class BrowserController {
     })
     view.webContents.on('did-stop-loading', () => this.updateNavigationState(browserSession, tab))
     view.webContents.on('page-title-updated', () => this.updateNavigationState(browserSession, tab))
-    view.webContents.on('did-navigate', () => {
+    view.webContents.on('did-navigate', (_event, url, httpResponseCode) => {
+      if (url !== tab.localPreviewUrl || httpResponseCode !== 200) tab.localPreviewUrl = undefined
       // 只在主框架真正完成跨文档导航时清理旧站点图标；新页面随后会通过 page-favicon-updated 重新发布。
       tab.favicon = null
       tab.popupInitialNavigationPending = false
@@ -1147,11 +1161,14 @@ export class BrowserController {
     return structuredClone(this.buildState(browserSession))
   }
 
-  async previewOpen(sessionId: string, inputPath: string, tabId: string | undefined, allowedRoots: string[], baseDir?: string, signal?: AbortSignal): Promise<BrowserViewState> {
+  async previewOpen(
+    sessionId: string, inputPath: string, tabId: string | undefined, allowedRoots: string[],
+    baseDir?: string, signal?: AbortSignal, refresh = false,
+  ): Promise<BrowserViewState & { previewLoaded?: boolean }> {
     const browserSession = this.getOrCreateSession(sessionId, allowedRoots)
     this.assertRiskDisclaimerAcknowledged()
     const preview = await createAuthorizedPreviewUrl(inputPath, browserSession.allowedRoots, baseDir)
-    return this.openResolvedPreview(sessionId, preview, tabId, signal, true)
+    return this.openResolvedPreview(sessionId, preview, tabId, signal, true, refresh)
   }
 
   /** 仅供主进程已完成文件授权校验的 UI 入口调用。 */
@@ -1167,7 +1184,10 @@ export class BrowserController {
     return this.openResolvedPreview(sessionId, preview, undefined, undefined, false)
   }
 
-  private async openResolvedPreview(sessionId: string, preview: { url: string; filePath: string }, tabId: string | undefined, signal: AbortSignal | undefined, fromAgent: boolean): Promise<BrowserViewState> {
+  private async openResolvedPreview(
+    sessionId: string, preview: { url: string; filePath: string }, tabId: string | undefined,
+    signal: AbortSignal | undefined, fromAgent: boolean, refresh = false,
+  ): Promise<BrowserViewState & { previewLoaded?: boolean }> {
     const browserSession = this.getOrCreateSession(sessionId)
     const releaseAgentOperation = this.acquireAgentOperation(browserSession)
     try {
@@ -1184,11 +1204,20 @@ export class BrowserController {
       return this.runTabOperation(browserSession, tab, signal ?? (fromAgent ? browserSession.agentAbortController.signal : undefined), async (operationSignal) => {
         tab.isLocalPreview = true
         try {
-          if (tab.view.webContents.getURL() !== preview.url) await this.loadUrl(tab, preview.url, operationSignal)
+          // 相同路径复用授权 URL。仅在 Agent 明确要求时重载本地交付物，普通打开保留页面交互状态。
+          const load = (fromAgent && refresh) || tab.view.webContents.getURL() !== preview.url
+          if (load) {
+            tab.localPreviewUrl = preview.url
+            await this.loadUrl(tab, preview.url, operationSignal)
+          }
           this.trace(browserSession, tab, 'navigate', `预览本地文件 ${preview.filePath.split(/[\\/]/).pop() ?? preview.filePath}`, 'verified')
           this.updateNavigationState(browserSession, tab)
-          return structuredClone(this.buildState(browserSession))
+          const state = structuredClone(this.buildState(browserSession))
+          if (!fromAgent) return state
+          const previewLoaded = load && state.agentTabId === tab.tabId && tab.view.webContents.getURL() === preview.url
+          return { ...state, previewLoaded }
         } catch (error) {
+          tab.localPreviewUrl = undefined
           this.trace(browserSession, tab, 'navigate', error instanceof BrowserOperationAbortedError ? '本地预览已停止，结果未知' : '本地预览加载失败', error instanceof BrowserOperationAbortedError ? 'unknown' : 'failed')
           throw error
         }
@@ -1645,6 +1674,73 @@ export class BrowserController {
     })
   }
 
+  async canvasGesture(sessionId: string, gesture: BrowserCanvasGesture, signal?: AbortSignal) {
+    this.assertRiskDisclaimerAcknowledged()
+    const browserSession = this.getSession(sessionId)
+    const tab = this.getAgentTab(browserSession, gesture.tabId)
+    const contents = tab.view.webContents
+    const generation = tab.generation
+    const documentGeneration = tab.documentGeneration
+    const file = tab.localPreviewPath
+    const url = tab.localPreviewUrl
+    const roots = browserSession.allowedRoots
+    const action = 'canvasDirection' in gesture ? 'drag' : 'scroll'
+    return this.runTabOperation(browserSession, tab, signal ?? browserSession.agentAbortController.signal, async (operationSignal) => {
+      let dispatched = false
+      let pointerDown = false
+      const samePreview = () => this.isManagedTabCurrent(browserSession, tab) && !contents.isDestroyed()
+        && tab.documentGeneration === documentGeneration && roots === browserSession.allowedRoots
+        && tab.isLocalPreview && tab.localPreviewPath === file && tab.localPreviewUrl === url
+        && !!file && !!url && contents.getURL() === url && browserPreviewHttpServer.matchesPreviewFile(url, file)
+      const presented = () => browserSession.agentTabId === tab.tabId && browserSession.activeTabId === tab.tabId
+        && this.isTabPresented(sessionId, tab.tabId) && tab.state.visible && tab.attachedOwner === this.owner
+        && !!this.owner && !this.owner.isDestroyed() && this.owner.isVisible() && !this.owner.isMinimized()
+        && tab.view.getVisible() && !tab.reviewing && !tab.elementPicker?.isPicking
+      try {
+        this.assertCurrentDocument(tab, generation, operationSignal)
+        const zoom = contents.getZoomFactor()
+        const check = () => {
+          this.assertCurrentDocument(tab, generation, operationSignal)
+          if (!samePreview()) throw new Error('请先用 BrowserPreviewOpen 打开当前会话已授权的本地 HTML 预览。')
+          if (contents.isLoadingMainFrame()) throw new Error('本地预览仍在加载，请等页面就绪后再操作画布。')
+          if (!presented() || contents.getZoomFactor() !== zoom) {
+            throw new Error('请确认当前 Agent 工作标签是可见且已就绪的本地预览，随后重新截图。')
+          }
+        }
+        check()
+        if (!file || !url || !await isCanvasFileAllowed(file, roots)) throw new Error('当前会话无权操作此预览文件，或文件已失效。')
+        await dispatchCanvasGesture(gesture, zoom, async (method, params) => {
+          check()
+          if (method === 'Input.dispatchMouseEvent') {
+            dispatched = true
+            // CDP 请求发出后即使等待被中止，底层输入也可能已执行。不能重复松键。
+            if (params?.type === 'mousePressed') pointerDown = true
+            if (params?.type === 'mouseReleased') pointerDown = false
+          }
+          return this.cdp(tab, method, params, undefined, operationSignal)
+        }, objectId => this.cdp(tab, 'Runtime.releaseObject', { objectId }, 1_000))
+        check()
+        const summary = 'canvasDirection' in gesture
+          ? `拖动画布向${({ left: '左', right: '右', up: '上', down: '下' })[gesture.canvasDirection]}`
+          : `向画布发送滚轮 ${gesture.deltaY}px`
+        this.trace(browserSession, tab, action, summary, 'dispatched')
+        return { ...gesture, tabId: tab.tabId, url, documentGeneration, status: 'dispatched' as const, note: '手势已发送，请用 BrowserScreenshot 确认页面效果。' }
+      } catch (error) {
+        // 取消、缩放或遮挡时仅在原文档的视口外松键。文件检查期间也可能发生重载或撤权。
+        if (pointerDown && file && samePreview() && await isCanvasFileAllowed(file, roots)
+          && samePreview() && presented() && !contents.isLoadingMainFrame()) {
+          await this.cdp(tab, 'Input.dispatchMouseEvent', {
+            type: 'mouseReleased', x: -1, y: -1, button: 'left', buttons: 0, clickCount: 0,
+          }, 1_000).catch(() => undefined)
+        }
+        if (this.isManagedTabCurrent(browserSession, tab)) {
+          this.trace(browserSession, tab, action, dispatched ? '画布操作中断，效果未知' : '未发送画布操作', dispatched ? 'unknown' : 'failed')
+        }
+        throw error
+      }
+    })
+  }
+
   /** Native pointer drag. It intentionally does not synthesize page JavaScript DragEvent/DataTransfer objects. */
   async drag(sessionId: string, sourceRef: string, targetRef: string, tabId?: string, signal?: AbortSignal): Promise<BrowserViewState> {
     if (!sourceRef || !targetRef) throw new Error('拖拽需要源元素和目标元素。')
@@ -1918,14 +2014,23 @@ export class BrowserController {
     })
   }
 
-  async screenshot(sessionId: string, tabId?: string, signal?: AbortSignal): Promise<{ tabId: string; url: string; mimeType: string; base64: string }> {
+  async screenshot(sessionId: string, tabId?: string, signal?: AbortSignal, checkPreview = false): Promise<{
+    tabId: string; url: string; documentGeneration: number; mimeType: string; base64: string; uniformFrame?: boolean
+  }> {
     const browserSession = this.getOrCreateSession(sessionId)
     this.assertRiskDisclaimerAcknowledged()
     const tab = this.getAgentTab(browserSession, tabId)
+    const documentGeneration = tab.documentGeneration
     return this.runTabOperation(browserSession, tab, signal ?? browserSession.agentAbortController.signal, async (operationSignal) => {
-      throwIfBrowserOperationAborted(operationSignal)
+      const checkDocument = () => {
+        throwIfBrowserOperationAborted(operationSignal)
+        if (!this.isManagedTabCurrent(browserSession, tab) || tab.view.webContents.isDestroyed() || tab.documentGeneration !== documentGeneration) {
+          throw new Error('截图时页面已变化或标签已关闭，请重新截图。')
+        }
+      }
+      checkDocument()
       const image = await withBrowserCdpTimeout(() => tab.view.webContents.capturePage(), 'Page.captureScreenshot', BROWSER_OBSERVE_TIMEOUT_MS + 3_000, operationSignal)
-      throwIfBrowserOperationAborted(operationSignal)
+      checkDocument()
       if (image.isEmpty()) {
         this.trace(browserSession, tab, 'screenshot', '截图为空，已拒绝返回无效图片', 'failed')
         throw new Error('截图为空：浏览器页面尚未完成可捕获布局，请稍后重试或改用 BrowserObserve。')
@@ -1942,7 +2047,11 @@ export class BrowserController {
       }
       if (buffer.byteLength > MAX_SCREENSHOT_BYTES) throw new Error('截图过大，请缩小页面或改用 browser_observe。')
       this.trace(browserSession, tab, 'screenshot', '截取当前页面', 'verified')
-      return { tabId: tab.tabId, url: tab.state.url, mimeType: 'image/png', base64: buffer.toString('base64') }
+      const uniformFrame = checkPreview && tab.isLocalPreview && uniformPreviewFrame(image)
+      return {
+        tabId: tab.tabId, url: tab.state.url, documentGeneration, mimeType: 'image/png', base64: buffer.toString('base64'),
+        ...(uniformFrame && { uniformFrame: true }),
+      }
     })
   }
 

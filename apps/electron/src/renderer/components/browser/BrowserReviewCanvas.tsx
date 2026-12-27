@@ -3,6 +3,7 @@ import { Eye, RotateCw, X } from 'lucide-react'
 import type { BrowserReviewSnapshot, BrowserReviewViewport, BrowserViewBounds } from '@proma/shared'
 import { Button } from '@/components/ui/button'
 import type { BrowserReviewController } from './useBrowserElementFeedback'
+import { captureReviewImage, type ReviewImage } from './browser-review-image'
 
 interface Point { x: number; y: number }
 interface Selection { start: Point; end: Point }
@@ -26,17 +27,18 @@ function point(event: React.PointerEvent<HTMLDivElement>): Point {
 
 function RegionCanvas({ snapshot, onSelect, onError }: {
   snapshot: BrowserReviewSnapshot
-  onSelect: (rect: BrowserViewBounds) => void
+  onSelect: (rect: BrowserViewBounds, reference?: ReviewImage) => void
   onError: () => void
 }): React.ReactElement {
   const drag = React.useRef<{ pointer: number; start: Point } | null>(null)
+  const source = React.useRef<HTMLImageElement>(null)
   const helpId = React.useId()
   const focusRegion = React.useCallback((node: HTMLDivElement | null) => { node?.focus() }, [])
   const [selection, setSelection] = React.useState<Selection | null>(null)
   const [tooSmall, setTooSmall] = React.useState(false)
   const commit = (value: Selection): void => {
     const rect = reviewRegionBounds(value, snapshot.viewport)
-    if (rect) onSelect(rect)
+    if (rect) onSelect(rect, captureReviewImage(snapshot, rect, source.current))
     else {
       setSelection(null)
       setTooSmall(true)
@@ -95,7 +97,7 @@ function RegionCanvas({ snapshot, onSelect, onError }: {
             }
           }}
         >
-          <img src={snapshot.dataUrl} draggable={false} alt="待框选的网页" className="pointer-events-none block size-full" onError={onError} />
+          <img ref={source} src={snapshot.dataUrl} draggable={false} alt="待框选的网页" className="pointer-events-none block size-full" onError={onError} />
           {selection && <div
             aria-hidden="true"
             className="pointer-events-none absolute border-2 border-primary bg-primary/10 shadow-[0_0_0_9999px_rgb(0_0_0/0.25)]"

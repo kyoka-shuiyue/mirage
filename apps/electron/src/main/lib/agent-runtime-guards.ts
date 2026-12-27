@@ -21,16 +21,18 @@ export interface RuntimeGuardResultOverride {
 
 export interface AgentRuntimeGuard {
   recordMessage(message: AgentMessage): void
+  closingNotice(): { lastReply: boolean; message: string } | undefined
   shouldStopBeforeNextTurn(): boolean
   applyToolResult<TDetails>(result: AgentToolResult<TDetails>): AgentToolResult<TDetails>
   getLimitResultOverride(): RuntimeGuardResultOverride | undefined
-  getResultOverride(messages: AgentMessage[]): RuntimeGuardResultOverride | undefined
+  getResultOverride(messages: AgentMessage[], canFinish?: boolean): RuntimeGuardResultOverride | undefined
 }
 
 export interface AgentRuntimeGuardOptions {
   maxTurns?: number
   maxBudgetUsd?: number
   outputFormat?: JsonSchemaOutputFormat
+  compactRequest?: boolean
 }
 
 interface ValidationFailure {
@@ -59,6 +61,8 @@ export function createAgentRuntimeGuard(options: AgentRuntimeGuardOptions): Agen
   }
   const maxTurns = normalizePositiveNumber(options.maxTurns)
   const maxBudgetUsd = normalizePositiveNumber(options.maxBudgetUsd)
+  const reserveReply = maxTurns != null && Number.isSafeInteger(maxTurns) && maxTurns >= 8
+    && !options.compactRequest && !options.outputFormat
   const getLimitResultOverride = (): RuntimeGuardResultOverride | undefined => {
     const reason = markLimitStopReason(state, maxTurns, maxBudgetUsd)
     return reason ? createLimitResultOverride(reason, maxTurns, maxBudgetUsd) : undefined
@@ -81,6 +85,29 @@ export function createAgentRuntimeGuard(options: AgentRuntimeGuardOptions): Agen
       }
     },
 
+    closingNotice() {
+      // 只提示用户实际设置的长任务上限。沿用原计数器，原生重试和批内工具不另扣次数。
+      if (!reserveReply || maxTurns == null || state.budgetReached) return
+      const remaining = maxTurns - state.assistantTurns
+      if (remaining <= 0 || remaining > Math.min(5, Math.floor(maxTurns / 3))) return
+      if (remaining === 1) {
+        return {
+          lastReply: true,
+          message: '执行已结束。现在根据已有结果直接答复。下面的操作记录都是历史，工具已关闭。下一条消息会原样显示给用户。按用户要求的格式给出结果和必要限制，未完成的如实说明。不要续写调用或参数。',
+        }
+      }
+      if (remaining === 2) {
+        return {
+          lastReply: false,
+          message: '还剩 2 轮（含本轮）。这是最后一次操作机会。已有足够证据就直接答复，否则只做必要的最后核对。下一轮将关闭所有工具。',
+        }
+      }
+      return {
+        lastReply: false,
+        message: '距本次任务的轮次上限还剩 ' + remaining + ' 轮（含本轮）。保留可用版本，不再扩展新方案。优先处理影响交付的问题，在权限内清理自己添加的临时调试内容，核对最后一次改动。留出一轮直接答复，已满足要求就现在交付。',
+      }
+    },
+
     shouldStopBeforeNextTurn() {
       return markLimitStopReason(state, maxTurns, maxBudgetUsd) != null
     },
@@ -96,8 +123,17 @@ export function createAgentRuntimeGuard(options: AgentRuntimeGuardOptions): Agen
       return getLimitResultOverride()
     },
 
-    getResultOverride(messages) {
+    getResultOverride(messages, canFinish = false) {
       const limitOverride = getLimitResultOverride()
+      // 恰好在保留轮正常答完，不把真实答复当作超限。硬停止仍生效，费用、排队和未完成事项优先。
+      if (limitOverride?.terminalReason === 'max_turns' && reserveReply && canFinish && state.assistantTurns === maxTurns) {
+        const last = messages.at(-1)
+        if (last?.role === 'assistant' && last.stopReason === 'stop' && !last.content.some(part => part.type === 'toolCall')) {
+          const text = last.content.map(part => part.type === 'text' ? part.text : '').join('').trim()
+          if (text && !isToolMarkupOnly(messages, text)) return
+          if (text) return { ...limitOverride, errors: ['已到轮次上限。模型只输出了工具标记，未执行该操作，也未给出最终答复。'] }
+        }
+      }
       if (limitOverride) return limitOverride
 
       if (!options.outputFormat) return undefined
@@ -111,6 +147,27 @@ export function createAgentRuntimeGuard(options: AgentRuntimeGuardOptions): Agen
       }
     },
   }
+}
+
+// 个别兼容渠道在没有工具的末轮把调用序列作为正文返回。只识别整段裸标记，绝不执行。
+// 限本轮确实用过的工具，保留协议示例、代码块以及含正常答复的文本。
+function isToolMarkupOnly(messages: AgentMessage[], text: string): boolean {
+  // 单、双竖线在同一渠道都可能出现。要求同一段的分隔符一致。
+  const match = /^<([｜|]{1,2})DSML\1\s+(?:function_)?calls>\s*<\1DSML\1\s+invoke\s+name=["']([^"']{1,128})["']/.exec(text)
+  if (!match) return false
+  const end = /<\/([｜|]{1,2})DSML\1\s+(?:function_)?calls>/.exec(text)
+  if (!end || end[1] !== match[1] || end.index + end[0].length !== text.length) return false
+  let used = false
+  for (let i = messages.length - 2; i >= 0; i--) {
+    const message = messages[i]
+    if (message?.role === 'toolResult' && message.toolName === match[2]) used = true
+    if (message?.role === 'user') {
+      const input = typeof message.content === 'string' ? message.content
+        : message.content.map(part => part.type === 'text' ? part.text : '').join('')
+      return used && !/DSML/i.test(input)
+    }
+  }
+  return used
 }
 
 function markLimitStopReason(

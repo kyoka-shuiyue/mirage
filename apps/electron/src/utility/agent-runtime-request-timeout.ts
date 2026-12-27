@@ -12,10 +12,14 @@ export const ASK_USER_QUESTION_TIMEOUT_MS = 15 * 60_000
  * 长任务按各自的上限等待；协作留出汇总和传输结果的时间。
  */
 export function getParentRequestTimeoutMs(method: string, payload: unknown): number {
-  const tool = payload as { toolName?: unknown; input?: { timeoutSeconds?: unknown } } | null
+  const tool = payload as { toolName?: unknown; input?: { timeoutSeconds?: unknown; waitForCompletion?: unknown } } | null
   if (method === AGENT_RUNTIME_METHODS.CAPABILITY_CUSTOM_TOOL) {
     if (tool?.toolName === 'GenerateImage') return IMAGE_GENERATION_TIMEOUT_MS
-    if (tool?.toolName === 'mcp__collaboration__wait_for_delegations' || tool?.toolName === 'mcp__collaboration__continue_delegation') {
+    if (
+      tool?.toolName === 'mcp__collaboration__wait_for_delegations'
+      || tool?.toolName === 'mcp__collaboration__continue_delegation'
+      || (tool?.toolName === 'mcp__collaboration__delegate_agents' && tool.input?.waitForCompletion === true)
+    ) {
       const waitMs = resolveDelegationWaitSeconds(tool.input?.timeoutSeconds) * 1000
       return Math.max(DEFAULT_PARENT_REQUEST_TIMEOUT_MS, waitMs + DELEGATION_RESPONSE_GRACE_MS)
     }

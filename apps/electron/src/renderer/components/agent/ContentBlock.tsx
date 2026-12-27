@@ -29,6 +29,7 @@ import { getToolImagePreview, isImageToolCall } from './tool-image-preview'
 import { getTaskGetStatusLabel, parseTaskGetResult, type ParsedTaskGetResult } from './tool-result-renderers/task-get-result'
 import { parseTaskListResult, type ParsedTaskListItem } from './tool-result-renderers/task-list-result'
 import { formatDuration } from './AgentMessages'
+import type { ToolResults } from './command-runs'
 import { useSmoothStream } from '@proma/ui'
 import type {
   SDKContentBlock,
@@ -47,35 +48,31 @@ interface ToolResultData {
   isError?: boolean
 }
 
-/** 在 allMessages 中查找匹配 toolUseId 的工具结果 */
-function useToolResult(toolUseId: string, allMessages: SDKMessage[]): ToolResultData | null {
-  return React.useMemo(() => {
-    for (const msg of allMessages) {
-      if (msg.type !== 'user') continue
-      const userMsg = msg as SDKUserMessage
-      const contentBlocks = userMsg.message?.content
-      if (!Array.isArray(contentBlocks)) continue
+function readResult(block: SDKToolResultBlock): ToolResultData {
+  const result = typeof block.content === 'string' ? block.content
+    : Array.isArray(block.content) ? (block.content as Array<{ type: string; text?: string }>)
+      .filter(c => c.type === 'text' && typeof c.text === 'string')
+      .map(c => c.text).join('\n') : undefined
+  return { result, isError: block.is_error }
+}
 
-      for (const block of contentBlocks) {
-        if (block.type === 'tool_result') {
-          const resultBlock = block as SDKToolResultBlock
-          if (resultBlock.tool_use_id === toolUseId) {
-            let result: string | undefined
-            if (typeof resultBlock.content === 'string') {
-              result = resultBlock.content
-            } else if (Array.isArray(resultBlock.content)) {
-              result = (resultBlock.content as Array<{ type: string; text?: string }>)
-                .filter((c) => c.type === 'text' && typeof c.text === 'string')
-                .map((c) => c.text)
-                .join('\n')
-            }
-            return { result, isError: resultBlock.is_error }
-          }
-        }
+/** 分组视图只认本次调用的回执，单独渲染历史消息时仍兼容旧的查找逻辑。 */
+function useToolResult(call: SDKToolUseBlock, allMessages: SDKMessage[], toolResults?: ToolResults): ToolResultData | null {
+  return React.useMemo(() => {
+    if (toolResults) {
+      const receipt = toolResults.get(call)
+      return receipt ? readResult(receipt) : null
+    }
+    for (const message of allMessages) {
+      if (message.type !== 'user') continue
+      const content = (message as SDKUserMessage).message?.content
+      if (!Array.isArray(content)) continue
+      for (const block of content) {
+        if (block.type === 'tool_result' && block.tool_use_id === call.id) return readResult(block as SDKToolResultBlock)
       }
     }
     return null
-  }, [toolUseId, allMessages])
+  }, [call, allMessages, toolResults])
 }
 
 // ===== useSubAgentMeta Hook =====
@@ -198,6 +195,7 @@ export interface ContentBlockProps {
   block: SDKContentBlock
   /** 所有消息（用于查找工具结果） */
   allMessages: SDKMessage[]
+  toolResults?: ToolResults
   /** 相对路径解析基准（文件链接用） */
   basePath?: string
   /** 多个可解析相对路径的基准目录 */
@@ -331,6 +329,7 @@ function TaskListCollapsedSummary({ tasks }: { tasks: ParsedTaskListItem[] }): R
 interface ToolUseBlockProps {
   block: SDKToolUseBlock
   allMessages: SDKMessage[]
+  toolResults?: ToolResults
   animate?: boolean
   index?: number
   dimmed?: boolean
@@ -340,9 +339,9 @@ interface ToolUseBlockProps {
   isStreaming?: boolean
 }
 
-function ToolUseBlock({ block, allMessages, animate = false, index = 0, dimmed = false, childBlocks, basePath, isStreaming }: ToolUseBlockProps): React.ReactElement {
+function ToolUseBlock({ block, allMessages, toolResults, animate = false, index = 0, dimmed = false, childBlocks, basePath, isStreaming }: ToolUseBlockProps): React.ReactElement {
   const [expanded, setExpanded] = React.useState(false)
-  const toolResult = useToolResult(block.id, allMessages)
+  const toolResult = useToolResult(block, allMessages, toolResults)
   const resultText = toolResult?.result
   const isError = toolResult?.isError === true
   const shouldShowResult = Boolean(resultText?.trim())
@@ -459,6 +458,7 @@ function ToolUseBlock({ block, allMessages, animate = false, index = 0, dimmed =
                 key={ci}
                 block={childBlock}
                 allMessages={allMessages}
+                toolResults={toolResults}
                 basePath={basePath}
                 animate={animate}
                 index={ci}
@@ -623,7 +623,7 @@ function StreamingTextBlock({
 
 // ===== ContentBlock 主组件 =====
 
-export function ContentBlock({ block, allMessages, basePath, basePaths, animate = false, index = 0, dimmed = false, childBlocks, isStreaming, isLastBlock = true }: ContentBlockProps): React.ReactElement | null {
+export function ContentBlock({ block, allMessages, toolResults, basePath, basePaths, animate = false, index = 0, dimmed = false, childBlocks, isStreaming, isLastBlock = true }: ContentBlockProps): React.ReactElement | null {
   // 文字平滑流式只针对「正在生成」的最后一块；之后已有新块的文字块把剩余字符尽快排空
   const isBlockLive = !!isStreaming && isLastBlock
 
@@ -648,6 +648,7 @@ export function ContentBlock({ block, allMessages, basePath, basePaths, animate 
       <ToolUseBlock
         block={toolBlock}
         allMessages={allMessages}
+        toolResults={toolResults}
         animate={animate}
         index={index}
         dimmed={dimmed}

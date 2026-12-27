@@ -3,11 +3,11 @@ import { AGENT_RUNTIME_METHODS } from '@proma/shared'
 import { getParentRequestTimeoutMs } from './agent-runtime-request-timeout'
 
 describe('Agent Runtime 请求超时', () => {
-  for (const action of ['wait_for_delegations', 'continue_delegation']) {
+  for (const action of ['wait_for_delegations', 'continue_delegation', 'delegate_agents']) {
     test(`给定 ${action}，跨进程等待遵守一小时默认、两小时上限并留出返回余量`, () => {
       const toolName = `mcp__collaboration__${action}`
       const timeout = (timeoutSeconds?: number) => getParentRequestTimeoutMs(
-        AGENT_RUNTIME_METHODS.CAPABILITY_CUSTOM_TOOL, { toolName, input: { timeoutSeconds } },
+        AGENT_RUNTIME_METHODS.CAPABILITY_CUSTOM_TOOL, { toolName, input: { timeoutSeconds, waitForCompletion: action === 'delegate_agents' } },
       )
       expect(timeout()).toBe(3_630_000)
       expect(timeout(5400)).toBe(5_430_000)
@@ -20,6 +20,21 @@ describe('Agent Runtime 请求超时', () => {
       expect(getParentRequestTimeoutMs(AGENT_RUNTIME_METHODS.CAPABILITY_CUSTOM_TOOL, { toolName: action })).toBe(120_000)
     })
   }
+
+  test('仅批量委派显式要求等齐时才延长工具请求时限', () => {
+    const toolName = 'mcp__collaboration__delegate_agents'
+    for (const waitForCompletion of [undefined, false, 'true', 1]) {
+      expect(getParentRequestTimeoutMs(AGENT_RUNTIME_METHODS.CAPABILITY_CUSTOM_TOOL, {
+        toolName, input: { waitForCompletion, timeoutSeconds: 7200 },
+      })).toBe(120_000)
+    }
+    expect(getParentRequestTimeoutMs(AGENT_RUNTIME_METHODS.CAPABILITY_CUSTOM_TOOL, {
+      toolName: 'mcp__collaboration__delegate_agent', input: { waitForCompletion: true },
+    })).toBe(120_000)
+    expect(getParentRequestTimeoutMs(AGENT_RUNTIME_METHODS.CAPABILITY_CAN_USE_TOOL, {
+      toolName, input: { waitForCompletion: true },
+    })).toBe(120_000)
+  })
 
   test('GenerateImage customTool 等待五分钟', () => {
     expect(getParentRequestTimeoutMs(AGENT_RUNTIME_METHODS.CAPABILITY_CUSTOM_TOOL, { toolName: 'GenerateImage' })).toBe(5 * 60_000)

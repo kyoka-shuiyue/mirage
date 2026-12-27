@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { resolve } from 'node:path'
 import { PageEvidence } from './pi-page-evidence'
+import { uniformBitmap } from '../browser-preview-frame'
 
 const cwd = resolve('示例项目')
 const url = 'http://127.0.0.1:4567/103da229-4e81-4fb5-8bfa-4b885b809a51/index.html'
@@ -36,6 +37,92 @@ function observe(pages: PageEvidence, address = url, tabId = 'work'): void {
 }
 
 describe('Ultra 按写入版本核对本地页面', () => {
+  test.each(['drag', 'wheel'] as const)('画布操作需同一标签和文档的真实图像，DOM 和地址不能代替 %s', kind => {
+    const pages = new PageEvidence(cwd)
+    pages.write(file('index.html'))
+    preview(pages)
+    const details = { url, tabId: 'work', documentGeneration: 4, status: 'dispatched' }
+    if (kind === 'drag') pages.record({ toolName: 'BrowserDrag', details }, { canvasDirection: 'right' })
+    else pages.record({ toolName: 'BrowserScroll', details }, { canvasWheel: true, deltaY: -120 })
+    const shot = (extra: Record<string, unknown> = {}, visibleImage = true) => pages.record({
+      toolName: 'BrowserScreenshot', details: { ...details, bytes: 234, ...extra }, visibleImage,
+    }, {})
+    observe(pages)
+    pages.record({ toolName: 'BrowserWaitFor', details: { ...details, matched: true } }, { kind: 'url' })
+    pages.record({ toolName: 'BrowserExtract', details: { ...details, result: { ok: true, text: '标题' } } }, {})
+    expect(pages.gap()?.message).toContain('画布操作后')
+    expect(shot({}, false)).toBeUndefined()
+    for (const invalid of [{ tabId: 'other' }, { bytes: 0 }, { uniformFrame: true }, { ok: false },
+      { documentGeneration: 3 }, { documentGeneration: undefined }, { documentGeneration: NaN }]) {
+      expect(shot(invalid)).toBeUndefined()
+      expect(pages.hasFailures).toBe(true)
+    }
+    expect(shot()).toBe(true)
+    expect(pages.hasPending()).toBe(false)
+  })
+
+  test.each(['refresh', 'navigation', 'newer', 'reuse', 'unknown'] as const)(
+    '换页会清空相机状态，重新操作后才能验收，真正复用时可以直接核验 %s', scenario => {
+      const pages = new PageEvidence(cwd)
+      pages.write(file('index.html'))
+      preview(pages)
+      const details = { url, tabId: 'work' }
+      const gesture = (documentGeneration?: number) => pages.record({
+        toolName: 'BrowserDrag', details: { ...details, documentGeneration, status: 'dispatched' },
+      }, { canvasDirection: 'left' })
+      const shot = (documentGeneration?: number) => pages.record({
+        toolName: 'BrowserScreenshot', visibleImage: true, details: { ...details, documentGeneration, bytes: 42 },
+      }, {})
+      gesture(scenario === 'unknown' ? undefined : 2)
+      if (scenario === 'navigation') pages.record({ toolName: 'BrowserNavigate', details }, { url })
+      if (scenario === 'refresh' || scenario === 'reuse') pages.record({
+        toolName: 'BrowserPreviewOpen', details: { ...details, previewLoaded: scenario === 'refresh' },
+      }, { path: 'index.html' })
+      if (scenario === 'reuse') {
+        expect(shot(2)).toBe(true)
+        return
+      }
+      expect(shot(scenario === 'unknown' ? undefined : 4)).toBeUndefined()
+      if (scenario !== 'unknown') expect(pages.gap()?.message).toContain('重载')
+      expect(shot(2)).toBeUndefined()
+      gesture(4)
+      expect(shot(4)).toBe(true)
+      expect(pages.hasPending()).toBe(false)
+    },
+  )
+
+  test('单色提示依据采样范围，黑屏和纯白都能识别，暗部有内容就不误判', () => {
+    const pixels = new Uint8Array(64 * 48 * 4)
+    expect(uniformBitmap(pixels)).toBe(true)
+    expect(uniformBitmap(pixels.fill(255))).toBe(true)
+    for (let i = 0; i < pixels.length; i += 4) pixels.set([4, 7, 15, 255], i)
+    expect(uniformBitmap(pixels)).toBe(true)
+    pixels[4] = 6
+    expect(uniformBitmap(pixels)).toBe(true)
+    pixels[4] = 12
+    expect(uniformBitmap(pixels)).toBe(false)
+    expect(uniformBitmap(new Uint8Array(4))).toBe(false)
+    expect(uniformBitmap(new Uint8Array(pixels.length + 1))).toBe(false)
+  })
+
+  test('本地画面近乎单色时，DOM 正常不能清掉提醒，实际画面恢复后可通过', () => {
+    const pages = new PageEvidence(cwd)
+    pages.write(file('index.html'))
+    preview(pages)
+    const blank = { toolName: 'BrowserScreenshot', details: { url, tabId: 'work', uniformFrame: true, bytes: 3100 } }
+    expect(pages.record(blank, {})).toBeUndefined()
+    expect(pages.hasFailures).toBe(true)
+    expect(pages.gap()?.message).toContain('单色')
+    observe(pages)
+    expect(pages.gap()?.message).toContain('单色')
+    expect(pages.gap()?.message).not.toContain('127.0.0.1')
+    screenshot(pages)
+    expect(pages.hasFailures).toBe(false)
+    expect(pages.gap()).toBeUndefined()
+    pages.record({ ...blank, details: { ...blank.details, url: outside } }, {})
+    expect(pages.gap()).toBeUndefined()
+  })
+
   test('两个目录下的同名文件各自验收，预览、外站和另一页的重复截图均不能抵消缺口', () => {
     const pages = new PageEvidence(cwd)
     pages.write(file('draft/index.html'))
@@ -67,6 +154,57 @@ describe('Ultra 按写入版本核对本地页面', () => {
     preview(pages, 'out', otherUrl, 'new')
     observe(pages, otherUrl, 'new')
     expect(pages.gap()).toBeUndefined()
+  })
+
+  test.each(['reloaded', 'reused', 'no-receipt', 'error', 'other-tab'] as const)(
+    '本地页改写后 %s 必须由相同预览的真实重载和新观察共同确认',
+    outcome => {
+      const pages = new PageEvidence(cwd)
+      pages.write(file('index.html'))
+      preview(pages)
+      observe(pages)
+      expect(pages.gap()).toBeUndefined()
+      pages.write(file('index.html'))
+      const details = { ...state(), previewLoaded: outcome === 'no-receipt' ? undefined : outcome !== 'reused' }
+      pages.record({ toolName: 'BrowserPreviewOpen', details, isError: outcome === 'error' }, {
+        path: 'index.html', refresh: true,
+      })
+      expect(pages.hasPending()).toBe(true)
+      if (outcome === 'other-tab') observe(pages, otherUrl, 'display')
+      else observe(pages)
+      expect(pages.hasPending()).toBe(outcome !== 'reloaded')
+      if (outcome !== 'reloaded') expect(pages.gap()?.message).toContain('refresh=true')
+    },
+  )
+
+  test('本轮首次遇到上轮的预览标签，明确的复用回执不能当作刚载入本轮写入', () => {
+    const pages = new PageEvidence(cwd)
+    pages.write(file('index.html'))
+    const reopen = (previewLoaded: boolean) => pages.record({
+      toolName: 'BrowserPreviewOpen', details: { ...state(), previewLoaded },
+    }, { path: 'index.html' })
+    reopen(false)
+    expect(pages.stalePreview).toBe(true)
+    screenshot(pages)
+    expect(pages.hasPending()).toBe(true)
+    expect(pages.stalePreview).toBe(true)
+    reopen(true)
+    expect(pages.stalePreview).toBe(false)
+    expect(pages.hasPending()).toBe(true)
+    screenshot(pages)
+    expect(pages.hasPending()).toBe(false)
+    reopen(false)
+    expect(pages.stalePreview).toBe(false)
+  })
+
+  test('先观察未绑定的旧受管地址也不能替复用标签创建加载凭据', () => {
+    const pages = new PageEvidence(cwd)
+    pages.write(file('index.html'))
+    observe(pages)
+    pages.record({ toolName: 'BrowserPreviewOpen', details: { ...state(), previewLoaded: false } }, { path: 'index.html' })
+    screenshot(pages)
+    expect(pages.hasPending()).toBe(true)
+    expect(pages.stalePreview).toBe(true)
   })
 
   test('旧标签复用同一预览不会加载改写后的内容。重新导航并查看后才消除提醒', () => {

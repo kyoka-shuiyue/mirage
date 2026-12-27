@@ -1,6 +1,6 @@
 {
   "name": "@proma/electron",
-  "version": "0.19.126-mk.126",
+  "version": "0.19.147-mk.147",
   "description": "Mirage，为专业用户设计的 Agent",
   "main": "dist/main.cjs",
   "author": {
@@ -47,7 +47,8 @@
     "pack": "bun run build && bun run sync:runtime-deps && bun run rebuild:node-pty && electron-builder --dir",
     "dist": "bun run build && bun run sync:runtime-deps && bun run rebuild:node-pty && electron-builder",
     "dist:mac": "bun run build && bun run sync:runtime-deps && bun run rebuild:node-pty && electron-builder --mac",
-    "dist:win": "bun run build && bun run sync:runtime-deps && bun run rebuild:node-pty && electron-builder --win",
+    "dist:win": "bun run verify:win --source && bun run build && bun run sync:runtime-deps && bun run rebuild:node-pty && electron-builder --win --x64 --publish never && bun run verify:win",
+    "verify:win": "bun run scripts/verify-win-release.ts",
     "dist:linux": "bun run build && bun run sync:runtime-deps && bun run rebuild:node-pty && electron-builder --linux",
     "dist:visual": "bun run scripts/dist.ts",
     "dist:fast": "bun run scripts/dist.ts --current-arch --dmg",
@@ -79,6 +80,7 @@
     "typebox": "1.3.27"
   },
   "devDependencies": {
+    "@electron/asar": "3.4.1",
     "@electron/rebuild": "^4.2.0",
     "@emoji-mart/data": "^1.2.1",
     "@emoji-mart/react": "^1.1.1",

@@ -1,5 +1,5 @@
 import { atom } from 'jotai'
-import { PALETTES, THEME_STYLES, type Palette, type ThemeMode, type ThemeStyle, type WallpaperSettings } from '../../types'
+import { PALETTE_MODES, PALETTES, THEME_STYLES, WALLPAPER_BASES, type Palette, type WallpaperBase, type ThemeMode, type ThemeStyle, type WallpaperSettings } from '../../types'
 import { wallpaperActiveAtom, wallpaperAtom } from './wallpaper'
 
 const modeKey = 'proma-theme-mode'
@@ -24,76 +24,80 @@ function cacheTheme(mode: ThemeMode, style: ThemeStyle): void {
   } catch { /* 缓存只用于首帧，以主进程设置为准。 */ }
 }
 
-/** 旧主题按原来的明暗和色系显示。仅当用户自己改色时才保存新 ID。 */
-export function resolveAppearance(mode: ThemeMode, style: ThemeStyle): { mode: Exclude<ThemeMode, 'special'>; palette: Palette } {
-  if (mode !== 'special') return { mode, palette: Object.hasOwn(PALETTES, style) ? style as Palette : 'tide' }
-  const palette = /^(forest|terminal)-/.test(style) ? 'pine'
-    : style === 'slate-light' ? 'clay' : style === 'slate-dark' ? 'iris' : 'tide'
-  return { mode: style.endsWith('-light') ? 'light' : 'dark', palette }
+/** 明暗只用于识别没有色板 ID 的早期设置。已保存的色板始终优先。 */
+export function resolveAppearance(mode: ThemeMode, style: ThemeStyle) {
+  const palette: Palette = Object.hasOwn(PALETTES, style) ? style as Palette
+    : style === 'iris' || style === 'slate-dark' ? 'obsidian'
+    : style === 'ocean-light' || style === 'ocean-dark' ? 'ocean'
+    : /^(forest|terminal)-/.test(style) ? 'pine'
+    : style === 'slate-light' ? 'clay'
+    : mode === 'dark' ? 'obsidian' : 'tide'
+  return { palette, mode: PALETTE_MODES[palette] }
 }
 
 export const themeModeAtom = atom<ThemeMode>(modeOf(readCached(modeKey)))
 export const themeStyleAtom = atom<ThemeStyle>(styleOf(readCached(styleKey)))
-export const systemIsDarkAtom = atom(typeof matchMedia === 'undefined' || matchMedia('(prefers-color-scheme: dark)').matches)
-export const resolvedThemeAtom = atom((get) => {
-  const { mode } = resolveAppearance(get(themeModeAtom), get(themeStyleAtom))
-  return mode === 'system' ? (get(systemIsDarkAtom) ? 'dark' : 'light') : mode
-})
+/** 只在当前窗口试色。绝不写入首帧缓存，也不通知其他窗口。 */
+export const palettePreviewAtom = atom<Palette | WallpaperBase | null>(null)
 
-/** 仅决定浅色玻璃的材质和反射色。窗口布局与配色、壁纸及明暗状态无关。 */
-export const lightWorkbenchPaletteAtom = atom((get) => {
-  if (get(resolvedThemeAtom) === 'dark') return null
-  if (get(wallpaperActiveAtom)) return 'tide'
-  const { palette } = resolveAppearance(get(themeModeAtom), get(themeStyleAtom))
-  return palette === 'ocean' ? 'tide' : palette
-})
+/** 显式关闭经典蓝时，不能让旧的 ocean-* 风格再把它打开。 */
+export const classicBlueAtom = atom((get) => get(wallpaperAtom).classicBlue
+  ?? (get(themeModeAtom) === 'special' && resolveAppearance('special', get(themeStyleAtom)).palette === 'ocean'))
 
-function isOcean(style: ThemeStyle): boolean {
-  return style === 'ocean-light' || style === 'ocean-dark'
+/** 兼容旧底色。历史设置在用户主动换底色前保留原值。 */
+export function wallpaperBaseFor(saved: WallpaperSettings['palette']): Exclude<WallpaperBase, 'ocean'> {
+  if (saved === 'iris' || saved === 'obsidian' || saved === 'carbon' || saved === 'graphite') return 'graphite'
+  if (saved === 'pine' || saved === 'clay') return saved
+  return 'tide'
 }
 
-/** 旧版蓝色只在没有明确选择时继承，允许用户在保留旧主题 ID 的同时关闭它。 */
-export const classicBlueAtom = atom((get) => get(wallpaperAtom).classicBlue
-  ?? (get(themeModeAtom) === 'special' && isOcean(get(themeStyleAtom))))
-
-/** 配色卡与工作台共用当前配色。壁纸保留旧版经典蓝偏好，普通界面另存。 */
-export const wallpaperPaletteAtom = atom((get): Palette | null => {
+export const wallpaperPaletteAtom = atom((get): WallpaperBase | null => {
   if (!get(wallpaperActiveAtom)) return null
   if (get(classicBlueAtom)) return 'ocean'
   const saved = get(wallpaperAtom).palette
-  if (saved && Object.hasOwn(PALETTES, saved)) return saved
-  return get(themeModeAtom) === 'special'
-    ? resolveAppearance('special', get(themeStyleAtom)).palette
-    : 'tide'
+  if (saved || get(themeModeAtom) !== 'special') return wallpaperBaseFor(saved)
+  const { palette } = resolveAppearance('special', get(themeStyleAtom))
+  return palette === 'ocean' || palette === 'vellum' ? 'tide' : wallpaperBaseFor(palette)
 })
 
-export const wallpaperStyleAtom = atom((get) => {
-  if (!get(wallpaperActiveAtom)) return null
-  if (get(classicBlueAtom)) return get(resolvedThemeAtom) === 'dark' ? 'ocean-dark' : 'ocean-light'
-  if (get(wallpaperAtom).palette) return null
-  const style = get(themeStyleAtom)
-  return get(themeModeAtom) === 'special' && !isOcean(style) ? style : null
+/** 同名的旧 ID 也必须经所属目录解析，例如松间是深色主题，松枝绿是浅色壁纸底色。 */
+export const displayedThemeAtom = atom((get) => {
+  const original = resolveAppearance(get(themeModeAtom), get(themeStyleAtom)).palette
+  const wallpaper = get(wallpaperPaletteAtom)
+  const preview = get(palettePreviewAtom)
+  const style = !wallpaper && preview && preview !== 'graphite' ? preview : original
+  const wallpaperPalette = wallpaper && preview && Object.hasOwn(WALLPAPER_BASES, preview)
+    ? preview as WallpaperBase : wallpaper
+  const wallpaperStyle = wallpaperPalette === 'ocean' ? 'ocean-light' as const : null
+  const mode = wallpaperPalette ? (wallpaperPalette === 'graphite' ? 'dark' : 'light') : PALETTE_MODES[style]
+  return { mode, style, wallpaperPalette, wallpaperStyle } as const
 })
 
-export function applyThemeToDOM(
-  themeMode: ThemeMode, style: ThemeStyle = 'default', systemDark = true,
-  wallpaperStyle: ThemeStyle | null = null, wallpaperPalette: Palette | null = null,
-): void {
+export const resolvedThemeAtom = atom((get) => get(displayedThemeAtom).mode)
+export const wallpaperStyleAtom = atom((get) => get(displayedThemeAtom).wallpaperStyle)
+
+export const lightWorkbenchPaletteAtom = atom((get) => {
+  const { mode, style, wallpaperPalette } = get(displayedThemeAtom)
+  if (mode === 'dark') return null
+  return wallpaperPalette ? 'tide' : style
+})
+
+export function applyThemeToDOM({ mode, style, wallpaperPalette, wallpaperStyle }: {
+  mode: 'light' | 'dark'
+  style: Palette
+  wallpaperPalette: WallpaperBase | null
+  wallpaperStyle: 'ocean-light' | null
+}): void {
   const html = document.documentElement
-  const { mode, palette } = resolveAppearance(themeMode, style)
-  if (html.dataset.palette !== palette) html.dataset.palette = palette
+  if (html.dataset.palette !== style) html.dataset.palette = style
   if (wallpaperPalette && !wallpaperStyle) html.dataset.wallpaperPalette = wallpaperPalette
   else delete html.dataset.wallpaperPalette
-  html.classList.toggle('dark', mode === 'system' ? systemDark : mode === 'dark')
-  // 旧版壁纸沿用原底色与控件，独立于普通配色。
-  for (const id of THEME_STYLES) {
-    if (id !== 'default' && !Object.hasOwn(PALETTES, id)) html.classList.toggle('theme-' + id, id === wallpaperStyle)
-  }
+  html.classList.toggle('dark', mode === 'dark')
+  html.classList.toggle('theme-ocean-light', wallpaperStyle === 'ocean-light')
 }
 
 export async function initializeTheme(
   setMode: (mode: ThemeMode) => void,
-  setSystemDark: (dark: boolean) => void,
   setStyle: (style: ThemeStyle) => void,
 ): Promise<() => void> {
   const sync = (value: { themeMode: string; themeStyle?: string }): void => {
@@ -103,16 +107,13 @@ export async function initializeTheme(
     setStyle(style)
     cacheTheme(mode, style)
   }
-  const [settings, dark] = await Promise.all([window.electronAPI.getSettings(), window.electronAPI.getSystemTheme()])
-  sync(settings)
-  setSystemDark(dark)
-  const offSystem = window.electronAPI.onSystemThemeChanged(setSystemDark)
-  const offTheme = window.electronAPI.onThemeSettingsChanged(sync)
-  return () => { offSystem(); offTheme() }
+  sync(await window.electronAPI.getSettings())
+  return window.electronAPI.onThemeSettingsChanged(sync)
 }
 
-/** 配色与明暗一次提交，避免跨窗口收到两次不完整的主题。 */
-export async function saveTheme(themeMode: ThemeMode, themeStyle: ThemeStyle, wallpaper?: WallpaperSettings): Promise<void> {
+/** 与旧窗口兼容，一次保存配色和它唯一的明暗值。 */
+export async function saveTheme(themeStyle: Palette, wallpaper?: WallpaperSettings): Promise<void> {
+  const themeMode = PALETTE_MODES[themeStyle]
   await window.electronAPI.updateSettings({ themeMode, themeStyle, ...(wallpaper && { wallpaper }) })
   cacheTheme(themeMode, themeStyle)
 }

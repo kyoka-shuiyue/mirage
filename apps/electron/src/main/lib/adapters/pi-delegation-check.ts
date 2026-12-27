@@ -1,4 +1,4 @@
-import { readbackKey } from '../agent-collaboration-evidence'
+import { PAGE_ASSETS, PAGE_CHECKED, pageReadbackKey, readbackKey } from '../agent-collaboration-evidence'
 import { asRecord, type DeliveryCheck, type Inspection, type WorkGap } from './pi-delivery-check'
 
 interface Review {
@@ -6,6 +6,7 @@ interface Review {
   view: boolean
   unread: number
   keys?: Set<string>
+  pageKeys?: Set<string>
   issue?: WorkGap
 }
 
@@ -27,9 +28,10 @@ export class DelegationCheck {
   private readonly reviews = new Map<string, Review>()
   private readonly failures = new Map<string, WorkGap>()
 
-  constructor(private readonly delivery?: DeliveryCheck) {}
+  constructor(private readonly delivery?: DeliveryCheck, private readonly onWrite?: () => void) {}
 
   get paused(): boolean { return this.blocked.size > 0 }
+  get hasFailures(): boolean { return this.failures.size > 0 || this.failedStarts.size > 0 }
   get needsMerge(): boolean { return this.reviews.size > 1 }
 
   reset(): void {
@@ -107,6 +109,7 @@ export class DelegationCheck {
   }
 
   private review(id: string, at: number, evidence: Data, keys: unknown): void {
+    if (Number(evidence.writes) > 0) this.onWrite?.()
     const source = Number(evidence.sourceWrites) || 0
     const page = Number(evidence.pageWrites) || 0
     const browser = Number(evidence.browserChecksAfterWrite) || 0
@@ -114,15 +117,22 @@ export class DelegationCheck {
     const failed = evidence.unresolvedChecks || evidence.failedChecksAfterWrite || evidence.failedWrites
     const hasFiles = Number(evidence.writes) > source + page
     const unread = typeof evidence.unreadFiles === 'number' ? evidence.unreadFiles : Number(hasFiles && !evidence.readbacksAfterWrite)
-    const unchecked = (source && !ran) || (page && !browser) || unread
+    const indexes = Array.isArray(keys) ? keys.filter((key): key is string => typeof key === 'string') : []
+    const fileKeys = indexes.filter(k => !k.startsWith('page:'))
+    const pageKeys = new Set(indexes.filter(k => k.startsWith('page:')))
+    const checked = pageKeys.delete(PAGE_CHECKED)
+    // 旧回执只报告检查次数。新回执即使看过别的页面，也以未验证的具体入口为准。
+    const view = page > 0 && (pageKeys.size > 0 || (!checked && !browser))
+    const unchecked = (source && !ran) || view || unread
     if (source || page) this.delivery?.noteCodeChange(source ? 'child-' + id : undefined)
     const key = 'inspect-' + id + '-' + at
     // 子会话只有统计数字，父会话偶然成功的一次测试不能证明报错的原用例通过。
     if (failed) this.failures.set(id, {
       key, message: '子任务出现过写入或检查错误。核对修正后的实际结果，不能凭 completed 判断交付成功。',
     })
-    const review: Review = { run: source > 0, view: page > 0, unread }
-    if (Array.isArray(keys) && keys.length) review.keys = new Set(keys.filter((key): key is string => typeof key === 'string'))
+    const review: Review = { run: source > 0, view, unread }
+    if (fileKeys.length) review.keys = new Set(fileKeys)
+    if (pageKeys.size) review.pageKeys = pageKeys
     if (!failed && (unchecked || evidence.focusedOnly)) {
       review.issue = {
         key,
@@ -134,7 +144,7 @@ export class DelegationCheck {
     if (review.run || review.view || review.unread) this.reviews.set(id, review)
   }
 
-  inspect(inspection: Inspection): void {
+  inspect(inspection: Inspection, page?: { file: string; local: string }): void {
     for (const [id, item] of this.reviews) {
       if (typeof inspection === 'object') {
         if (!item.unread) continue
@@ -143,9 +153,16 @@ export class DelegationCheck {
           if (!item.keys.delete(readbackKey(inspection.file)) && !item.keys.delete(readbackKey(inspection.local))) continue
         } else if (!inspection.registered) continue
         item.unread--
+      } else if (inspection === 'view') {
+        // 缺失索引时无法证明归属。仅明确标记的样式或 SVG 改动可共用一次有效页面观察。
+        if (!item.view || !page?.file || !item.pageKeys) continue
+        const absolute = item.pageKeys.delete(pageReadbackKey(page.file))
+        const local = page.local && item.pageKeys.delete(pageReadbackKey(page.local))
+        if (!absolute && !local && !item.pageKeys.delete(PAGE_ASSETS)) continue
+        item.view = item.pageKeys.size > 0
       } else {
-        if (!item[inspection]) continue
-        item[inspection] = false
+        if (!item.run) continue
+        item.run = false
       }
       if (!item.run && !item.view && !item.unread) this.reviews.delete(id)
       // 一次贯通测试可覆盖多项源码。回读与页面观察只对应一份成果。
@@ -158,7 +175,7 @@ export class DelegationCheck {
     for (const item of this.reviews.values()) if (item.issue) gaps.push(item.issue)
     if (this.failedStarts.size) gaps.push({
       key: 'dispatch',
-      message: '批量派发有未启动项。allSucceeded 仅涵盖等待的 ID，按 failures 核对遗漏，只补仍需执行的部分。',
+      message: '批量派发有未启动项。按 failures 核对遗漏，只补仍需执行的部分。单独调用 wait_for_delegations 时，allSucceeded 仅涵盖等待的 ID。',
     })
     return gaps
   }

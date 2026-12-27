@@ -58,13 +58,28 @@ function describeNote(note: ReviewNote, sameProject: boolean): string {
   return literalPageText(`#${note.number} ${description}\n${note.text.trim()}${amendment ? `\n补充意见 ${amendment}` : ''}`)
 }
 
-const appendTextAtom = atom(null, (get, set, sessionId: string, feedback: string) => {
+interface ParagraphReplacement { before: string; after: string }
+
+/** 只在来源明确、整段未被手改且仅出现一次时更新。网页和文本都不能提供本地图片 ID。 */
+export function uniqueReviewParagraph(text: string, body: string): boolean {
+  const at = text.indexOf(body)
+  const end = at + body.length
+  return at >= 0 && at === text.lastIndexOf(body) && (at === 0 || text.slice(at - 2, at) === '\n\n')
+    && (end === text.length || text.slice(end, end + 2) === '\n\n')
+}
+
+const appendTextAtom = atom(null, (get, set, sessionId: string, feedback: string, edits: ParagraphReplacement[] = []) => {
   const drafts = new Map(get(agentSessionDraftsAtom))
   const richDrafts = new Map(get(agentSessionDraftHtmlAtom))
   const versions = new Map(get(agentSessionDraftSyncVersionsAtom))
-  const previous = drafts.get(sessionId) ?? ''
-  const previousHtml = richDrafts.get(sessionId) || queuedTextToParagraphHtml(previous)
-  drafts.set(sessionId, previous.trim() ? `${previous}\n\n${feedback}` : feedback)
+  let previous = drafts.get(sessionId) ?? ''
+  let previousHtml = richDrafts.get(sessionId) || queuedTextToParagraphHtml(previous)
+  for (const { before, after } of edits) {
+    // 建议中可含 $& 等字面字符，不让 String.replace 将它们展开为旧内容。
+    previous = previous.replace(before, () => after)
+    previousHtml = previousHtml.replace(queuedTextToParagraphHtml(before), () => queuedTextToParagraphHtml(after))
+  }
+  drafts.set(sessionId, feedback && previous.trim() ? `${previous}\n\n${feedback}` : feedback || previous)
   // 即使原草稿为空也要 HTML 转义网页标签，防止编辑器把纯文本解析成节点。
   richDrafts.set(sessionId, previousHtml + queuedTextToParagraphHtml(feedback))
   versions.set(sessionId, (versions.get(sessionId) ?? 0) + 1)
@@ -91,7 +106,28 @@ export const appendReviewBatchAtom = atom(null, (get, set, page: BrowserPageTool
   if (!notes.length) return null
   const sameProject = sharesReviewProject(owner, target)
   const heading = batch === 'revise' ? '网页反馈 · 继续修改以下未完成项' : '网页反馈'
-  set(appendTextAtom, recipientId, [heading, ...notes.map(note => describeNote(note, sameProject))].join('\n\n'))
-  set(updateBrowserReviewAtom, page, current => markBatchAdded(current, batch))
-  return { count: notes.length, target: target.title || '未命名会话' }
+  const local = recipientId === page.sessionId
+  const text = get(agentSessionDraftsAtom).get(recipientId) ?? ''
+  const html = get(agentSessionDraftHtmlAtom).get(recipientId) || queuedTextToParagraphHtml(text)
+  const changes: ParagraphReplacement[] = []
+  const added: string[] = []
+  const saved = new Map<number, string>()
+  const books = [...get(browserReviewBooksAtom).values()].filter(item => item.sessionId === recipientId)
+  for (const note of notes) {
+    const body = describeNote(note, sameProject)
+    saved.set(note.number, body)
+    const old = note.draftText
+    if (batch === 'draft' && local && note.reference && old && uniqueReviewParagraph(text, old)
+        && books.filter(item => item.notes.some(other => other.draftText === old)).length === 1) {
+      const fragment = queuedTextToParagraphHtml(old)
+      if (html.includes(fragment) && html.indexOf(fragment) === html.lastIndexOf(fragment)) {
+        changes.push({ before: old, after: body })
+        continue
+      }
+    }
+    added.push(body)
+  }
+  set(appendTextAtom, recipientId, added.length ? [heading, ...added].join('\n\n') : '', changes)
+  set(updateBrowserReviewAtom, page, current => markBatchAdded(current, batch, local ? saved : undefined))
+  return { count: notes.length, updated: changes.length, target: target.title || '未命名会话' }
 })

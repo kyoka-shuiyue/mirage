@@ -24,6 +24,21 @@ export interface WelcomeUsage {
 
 export type WelcomeUsageSource = Pick<TokenUsageReport, 'calendar' | 'daily' | 'generatedAt'>
 
+/** 与日历共用本地自然日，分母包括旧记录中没有分模型明细的用量。 */
+export function recentModelUsage(days: readonly WelcomeUsageDay[], span: 7 | 30) {
+  const models = new Map<string, number>()
+  let total = 0
+  for (const day of days.filter(day => !day.future).slice(-span)) {
+    total += day.total
+    for (const item of day.models ?? []) {
+      if (item.total > 0) models.set(item.model, (models.get(item.model) ?? 0) + item.total)
+    }
+  }
+  const top = [...models].sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
+    .slice(0, 3).map(([model, count]) => ({ model, count, share: total > 0 ? count / total : 0 }))
+  return { total, top }
+}
+
 export function buildWelcomeUsage(report: WelcomeUsageSource): WelcomeUsage {
   const now = new Date(report.generatedAt)
   const weekday = (now.getDay() + 6) % 7

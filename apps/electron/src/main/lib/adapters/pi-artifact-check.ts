@@ -16,7 +16,7 @@ const verifySchema = Type.Object({
   rows: Type.Optional(Type.Integer({ minimum: 0 })),
 }, {
   additionalProperties: false,
-  description: '按原始要求核对完整文本。contains / excludes 为原样子串。CSV、TSV、JSON 对象或对象数组、JSONL 可核对字段、非空字段、联合唯一键及数据行数。不要传敏感值。',
+  description: '可选。仅按原稿或明确要求传原样子串 contains / excludes，不能据此判断语义。rows 只数数据记录，别用来数段落或字数。CSV、TSV、JSON 对象或对象数组、JSONL 可核对字段、非空和联合唯一键。不要传敏感值。',
 })
 type Criteria = Static<typeof verifySchema>
 type ReadDefinition = ReturnType<typeof createReadToolDefinition>

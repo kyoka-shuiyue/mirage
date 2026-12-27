@@ -1,9 +1,12 @@
 import { expect, test } from 'bun:test'
 import { join } from 'node:path'
 
-// 其他测试会 mock Pi SDK；feedback lifecycle 使用真实 SDK，在独立进程执行。
-test('给定真实 Pi 与本地 SSE fixture，隔离验证重试、输入回执和工具停止反馈', async () => {
-  const child = Bun.spawn([process.execPath, 'test', join(import.meta.dir, 'pi-feedback.integration.ts')], {
+// 其他测试会模拟 Pi SDK。这两组通过本地 SSE 服务验证真实 SDK，在独立进程运行。
+test.each([
+  ['pi-feedback.integration.ts', 21],
+  ['pi-creative-review.integration.ts', 33],
+] as const)('使用真实 Pi 隔离验证 %s 的反馈、停止与恢复', async (file, minimum) => {
+  const child = Bun.spawn([process.execPath, 'test', join(import.meta.dir, file)], {
     stdout: 'pipe',
     stderr: 'pipe',
   })
@@ -13,6 +16,8 @@ test('给定真实 Pi 与本地 SSE fixture，隔离验证重试、输入回执�
     new Response(child.stderr).text(),
   ])
   if (code !== 0) throw new Error(stdout + stderr)
-  expect(stdout + stderr).toContain('4 pass')
-  expect(stdout + stderr).toContain('0 fail')
+  const summary = stdout + stderr
+  // 匹配完整统计行，避免 “14 pass” 被误读为 “4 pass”。
+  expect(Number(summary.match(/^\s*(\d+) pass\s*$/m)?.[1])).toBeGreaterThanOrEqual(minimum)
+  expect(summary).toMatch(/^\s*0 fail\s*$/m)
 }, 240_000)

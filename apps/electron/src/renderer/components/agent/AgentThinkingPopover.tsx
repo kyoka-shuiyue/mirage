@@ -1,11 +1,11 @@
 /**
  * AgentThinkingPopover — 输入工具栏的「思考强度」按钮 + 点击展开的面板
  *
- * - 点击脑图标切换面板的开 / 关（受控 Radix Popover：Esc、点面板外部都会关闭；Enter / Space 由按钮原生点击触发）；
+ * - 点击档位按钮切换面板的开 / 关（受控 Radix Popover：Esc、点面板外部都会关闭；Enter / Space 由按钮原生点击触发）；
  *   悬停只出一个小 Tooltip，显示当前档位名，不再展开面板；
  * - 打开 / 关闭思考不再靠点工具栏图标：在面板里拖到滑条的「关闭」刻度（或非档位模型用面板里的开关）；
- * - 面板打开时把焦点放到滑条上，方向键 / Home / End 直接调档；关闭时 Radix 会把焦点还给脑图标；
- * - 快速模式开启时，脑图标右下角有一枚小闪电角标（tooltip / aria-label 里也写明「快速模式已开启」）；
+ * - 面板打开时把焦点放到滑条上，方向键 / Home / End 直接调档；关闭时 Radix 会把焦点还给档位按钮；
+ * - 快速模式开启时，档位按钮右下角有一枚小闪电角标（tooltip / aria-label 里也写明「快速模式已开启」）；
  *   开关本身在面板头部左侧的闪电按钮里。
  */
 
@@ -24,6 +24,7 @@ import { ThinkingLevelPicker, type ThinkingFastModeProps } from './ThinkingLevel
 import {
   FAST_MODE_ENABLED_LABEL,
   PERSISTENT_LABEL,
+  ULTRA_LABEL,
   describeThinkingTrigger,
   getThinkingLevelColor,
   getThinkingLevelHint,
@@ -71,18 +72,35 @@ interface AgentThinkingPopoverProps {
   onOpenModelSelector?: () => void
 }
 
+/** 主星和亮面共用转轴。小星单独移动，不占用右下角的快速模式标记。 */
+function UltraMark(): React.ReactElement {
+  return (
+    <span aria-hidden className="ultra-mark">
+      <svg viewBox="0 0 24 24" className="!size-[18px] overflow-visible" focusable="false" fill="currentColor">
+        <g className="ultra-star">
+          <path d="M11.1 2.3Q12 0 12.9 2.3L14.6 7.3Q15.05 8.63 16.6 9.25L21.5 11Q24.25 12 21.5 13L16.6 14.75Q15.05 15.37 14.6 16.7L12.9 21.7Q12 24 11.1 21.7L9.4 16.7Q8.95 15.37 7.4 14.75L2.5 13Q-.25 12 2.5 11L7.4 9.25Q8.95 8.63 9.4 7.3Z" />
+          <path className="ultra-facet" d="M12 2V12H21.8L15 9.5Z M12 22V12H2.2L8.9 14.5Z" />
+        </g>
+        <path className="ultra-spark" d="M18 2.8L19 5L21.3 6L19 6.8L18 9L17 6.8L14.6 6L17 5Z" />
+      </svg>
+      <span>{ULTRA_LABEL}</span>
+    </span>
+  )
+}
+
 export function AgentThinkingPopover({ capability, codexConfig, modelName, onOpenModelSelector }: AgentThinkingPopoverProps): React.ReactElement {
   const [open, setOpen] = React.useState(false)
   const [tooltipOpen, setTooltipOpen] = React.useState(false)
   const contentRef = React.useRef<HTMLDivElement>(null)
   const triggerRef = React.useRef<HTMLButtonElement>(null)
-  // 两种界面都从左侧图标展开，标签变宽时仍以原图标为锚点。
+  // 在两种协作模式间切换时，面板保持在同一个图标锚点上。
   const anchor = React.useRef({
     getBoundingClientRect(): DOMRect {
       const trigger = triggerRef.current
       if (!trigger) return new DOMRect()
       const rect = trigger.getBoundingClientRect()
-      return trigger.dataset.thinkingMode === 'persistent' && rect.width > rect.height
+      const { thinkingMode } = trigger.dataset
+      return (thinkingMode === 'persistent' || thinkingMode === 'ultra') && rect.width > rect.height
         ? new DOMRect(rect.x, rect.y, rect.height, rect.height)
         : rect
     },
@@ -132,10 +150,11 @@ export function AgentThinkingPopover({ capability, codexConfig, modelName, onOpe
               ref={triggerRef}
               aria-label={triggerText}
               data-thinking-mode={mode}
-              className={cn(inputToolbarButtonClass, 'agent-thinking-trigger relative', isEnabled && !isCodex && inputToolbarActiveButtonClass, 'transition-colors duration-300 motion-reduce:transition-none')}
-              style={enhanced || (isCodex && isEnabled) ? { color: getThinkingLevelColor(enhanced ? mode : normalizedLevel).solid } : undefined}
+              className={cn(inputToolbarButtonClass, 'agent-thinking-trigger relative', !enhanced && isEnabled && !isCodex && inputToolbarActiveButtonClass, 'transition-colors duration-300 motion-reduce:transition-none')}
+              style={!enhanced && isCodex && isEnabled ? { color: getThinkingLevelColor(normalizedLevel).solid } : undefined}
             >
-              <Brain className="thinking-brain size-5" />
+              {!enhanced && <Brain className="thinking-brain size-5" />}
+              {mode === 'ultra' && <UltraMark />}
               {mode === 'persistent' && (
                 <>
                   <PersistentGlass />
@@ -146,9 +165,9 @@ export function AgentThinkingPopover({ capability, codexConfig, modelName, onOpe
                   <span className="persistent-beacon" aria-hidden />
                 </>
               )}
-              {mode !== 'persistent' && (enhanced || isCodex) && (
+              {!enhanced && isCodex && (
                 <span aria-hidden className="thinking-caption hidden">
-                  {mode === 'ultra' ? 'Ultra' : OPENAI_THINKING_LABELS[normalizedLevel]}
+                  {OPENAI_THINKING_LABELS[normalizedLevel]}
                   <ChevronDown className="!size-3.5" />
                 </span>
               )}

@@ -1,0 +1,277 @@
+/* 普通配色共用工作台的形制和交互，壁纸保留独立的透明度与材质。 */
+:root[data-palette].proma-main-window:not(.proma-wallpaper-active) {
+  --workbench-action: hsl(var(--ink-button, var(--primary)));
+  --workbench-raised: hsl(var(--card));
+  --workbench-control: hsl(var(--muted) / .76);
+  --workbench-control-hover: hsl(var(--foreground) / .085);
+  --paper-line: hsl(var(--shade) / .11);
+  --paper-shadow: 0 1px 2px hsl(var(--shade) / .045), 0 7px 20px -8px hsl(var(--shade) / .10);
+
+  .proma-alpha-chat {
+    border-top-left-radius: 16px;
+    box-shadow: 0 0 0 1px hsl(var(--foreground) / .045);
+  }
+  .workbench-sidebar {
+    .mode-btn-selected { color: hsl(var(--foreground)) !important; }
+    .mode-switcher-track {
+      border-radius: 11px;
+      background-color: hsl(var(--foreground) / .055);
+      box-shadow: none;
+    }
+    .mode-switcher-track .mode-slider {
+      background-color: hsl(var(--card));
+      box-shadow: 0 1px 3px var(--paper-line);
+      border-radius: 8px;
+    }
+    .sidebar-compose {
+      background: hsl(var(--card) / .86);
+      color: hsl(var(--foreground));
+      box-shadow: inset 0 0 0 1px hsl(var(--foreground) / .08), 0 1px 2px hsl(var(--shade) / .06);
+      > svg { color: hsl(var(--primary)); }
+      &:hover { filter: none; background: hsl(var(--card)); color: hsl(var(--foreground)); }
+    }
+    .sidebar-heading, .sidebar-date { color: hsl(var(--muted-foreground)); }
+    :is(.session-item-selected,.agent-session-item-active:not([data-session-accent="orange"])) {
+      background-color: hsl(var(--selection) / .91);
+      box-shadow: none;
+    }
+    .sidebar-nav-item:not(.sidebar-compose):hover { background-color: hsl(var(--foreground) / .055); }
+  }
+  .settings-card {
+    background-color: hsl(var(--card) / .85);
+    box-shadow: 0 1px 2px hsl(var(--shade) / .035);
+  }
+  .settings-nav [aria-current="page"] {
+    color: hsl(var(--selection-ink));
+    background: hsl(var(--selection));
+    box-shadow: none;
+  }
+  .conversation-column {
+    .user-message-bubble {
+      background: hsl(var(--user-bubble));
+      color: hsl(var(--foreground));
+      box-shadow: none;
+    }
+    .message-tools > button { border-radius: 8px; }
+    .message-tools > button:hover { background-color: var(--workbench-control-hover); }
+    > [data-input-mode] {
+      > div:first-child:not(.plan-mode-border,.border-dashed) {
+        border-radius: 19px;
+        border: 1px solid hsl(var(--foreground) / .13);
+        background-color: hsl(var(--input-surface) / .94) !important;
+        box-shadow: var(--paper-shadow);
+        backdrop-filter: none;
+        &:focus-within {
+          border-color: hsl(var(--primary) / .48);
+          box-shadow: var(--paper-shadow), 0 0 0 3px hsl(var(--primary) / .07);
+        }
+      }
+      .input-toolbar-row {
+        .chat-mode-trigger, .agent-thinking-trigger[data-thinking-mode="standard"]:has(.thinking-caption) {
+          border-radius: 11px;
+          background: var(--workbench-control);
+          box-shadow: none;
+          &:hover, &[data-state=open] { background-color: var(--workbench-control-hover); }
+        }
+        .model-selector-trigger {
+          border-radius: 10px;
+          &:hover, &[data-state=open] { background-color: var(--workbench-control-hover); }
+        }
+        .composer-send-idle, .composer-send, .composer-stop {
+          border-radius: 50%;
+          box-shadow: none;
+          &:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+        }
+        .composer-send-idle { color: hsl(var(--muted-foreground)); background: hsl(var(--muted)); }
+        .composer-send {
+          background: hsl(var(--ink-button, var(--primary)));
+          color: hsl(var(--ink-on-button, var(--primary-foreground)));
+          &:hover { filter: brightness(1.08); background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+          &:active { transform: none; }
+        }
+        .composer-stop {
+          background-color: hsl(var(--foreground) / .085);
+          color: hsl(var(--foreground));
+          svg { border-radius: 3px; width: 13px; height: 13px; }
+        }
+      }
+    }
+  }
+
+}
+
+:root[data-palette].proma-main-window {
+  @media (prefers-reduced-motion: no-preference) {
+    .conversation-column > [data-input-mode] .input-toolbar-row {
+      :is(.composer-send-idle, .composer-send, .composer-stop) {
+        transition: color 110ms, background-color 120ms, scale 95ms;
+      }
+      .composer-send .composer-arrow { animation: ink-ready 155ms cubic-bezier(.2,.7,.2,1); }
+      .composer-arrow { transition: translate 110ms ease-out; }
+      .composer-send:hover .composer-arrow { translate: 0 -1px; }
+      .composer-send:active, .composer-stop:active { scale: .91; }
+      .composer-stop svg { animation: ink-stop 140ms ease-out; }
+      :is(.chat-mode-trigger,.agent-thinking-trigger,.model-selector-trigger):not([data-thinking-mode="ultra"]) {
+        transition: background-color 115ms, scale 95ms;
+        &:active { scale: .97; }
+      }
+    }
+    .sidebar-compose:hover > svg { rotate: -5deg; }
+    .sidebar-compose > svg { transition: rotate 140ms; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :is(.sidebar-compose,.composer-send,.composer-stop,.chat-mode-trigger,.agent-thinking-trigger,.model-selector-trigger):active {
+      scale: none;
+      transform: none;
+    }
+  }
+  @media (prefers-contrast: more), (forced-colors: active) {
+    .welcome-usage, .conversation-column > [data-input-mode] > div:first-child:not(.border-dashed) {
+      border: 1px solid currentColor;
+      box-shadow: none;
+    }
+    .welcome-model i { background-color: currentColor !important; }
+  }
+}
+@keyframes ink-ready {
+  from { transform: translateY(2px) scale(.84); }
+}
+@keyframes ink-stop {
+  from { transform: scale(.8); border-radius: 50%; }
+}
+
+:root[data-palette="vellum"]:not(.proma-wallpaper-active) {
+  .usage-heatmap {
+    --heat-empty: hsl(var(--foreground) / .081);
+    --heat-stroke: hsl(var(--foreground) / .036);
+    --heat-base: hsl(var(--card));
+    --heat-ink: hsl(var(--primary));
+  }
+}
+
+/* 一套光源。只给图形和反光层着色，正文、光标和提示文字始终在实色前景。 */
+:root[data-palette].proma-main-window {
+  --silk: var(--wash, var(--tone) 77% 65%);
+  --rim: var(--reflection, var(--tint) 74% 75%);
+  --glint: var(--prism, var(--tone) 83% 78%);
+
+  .conversation-column.welcome-home {
+    /* 经典蓝壁纸沿用旧主题类，可能没有普通色板的 --tone。 */
+    --metal: var(--moon-tone, var(--tone, 214));
+    .welcome-moon {
+      .moon-metal {
+        stop:nth-child(1) { stop-color: hsl(var(--metal) 52% 32%); }
+        stop:nth-child(2) { stop-color: hsl(var(--metal) 77% 56%); }
+        stop:nth-child(3) { stop-color: hsl(var(--metal) 86% 78%); }
+        stop:nth-child(4) { stop-color: #fffcf2; }
+        stop:nth-child(5) { stop-color: hsl(var(--metal) 81% 71%); }
+        stop:nth-child(6) { stop-color: hsl(var(--metal) 60% 40%); }
+      }
+      .moon-water stop, .moon-star { stop-color: hsl(var(--metal) 62% 49%); fill: hsl(var(--metal) 62% 47%); }
+      .moon-phase circle { opacity: .28; }
+    }
+    .welcome-model i { background-image: linear-gradient(90deg,#ffffff29,transparent); }
+    .welcome-usage { overflow: visible; }
+  }
+  &.dark .welcome-moon .moon-star { fill: hsl(var(--metal) 78% 76%); }
+  @media (prefers-reduced-motion: no-preference) {
+    .welcome-moon .moon-star {
+      transform-origin: center;
+      transform-box: fill-box;
+      transition: transform .55s cubic-bezier(.18,.73,.26,1);
+    }
+    .welcome-moon:hover .moon-star { transform: scale(1.26) rotate(45deg); }
+  }
+}
+
+/* 光晕留在编辑器两侧，窄分栏里不越过自己的滚动边界。 */
+@media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) and (forced-colors: none) {
+  :root[data-palette].proma-main-window:not(.proma-wallpaper-active) .conversation-column.welcome-home {
+    > [data-input-mode]::before {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      pointer-events: none;
+      inset: -86px 0 -31px;
+      max-height: 280px;
+      mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
+      background:
+        radial-gradient(ellipse 36% 27% at 79% 57%, hsl(var(--rim) / .53), transparent),
+        radial-gradient(ellipse 45% 37% at 19% 64%, hsl(var(--silk) / .43), transparent),
+        radial-gradient(ellipse 38% 24% at 61% 61%, hsl(var(--glint) / .33), transparent),
+        radial-gradient(ellipse 69% 44% at 62% 60%, hsl(var(--silk) / .115), transparent);
+      opacity: .9;
+    }
+    > [data-input-mode]:focus-within::before { opacity: 1; }
+    @media (prefers-reduced-motion: no-preference) {
+      > [data-input-mode]::before { transition: opacity .24s ease-out; }
+    }
+  }
+
+  :root[data-palette].proma-main-window:not(.proma-wallpaper-active,.dark) {
+    .proma-alpha-chat {
+      background-image: radial-gradient(ellipse 90% 68% at 30% 10%, #ffffff69, transparent);
+    }
+    .workbench-sidebar {
+      background-image: linear-gradient(158deg, transparent 40%, hsl(var(--rim) / .19) 100%);
+      .sidebar-compose, .mode-switcher-track .mode-slider {
+        box-shadow: inset 0 1px 0 white, inset 0 -1px 1px hsl(var(--shade) / .06),
+          0 0 0 1px hsl(var(--shade) / .08), 0 2px 3px hsl(var(--shade) / .065);
+      }
+      .sidebar-compose {
+        background: linear-gradient(176deg, #fff, hsl(var(--card)) 62%, hsl(var(--rim) / .18)) hsl(var(--card));
+      }
+    }
+    .conversation-column.welcome-home .welcome-usage {
+      background: linear-gradient(142deg, #ffffffa6, transparent 44%) hsl(var(--card) / .86);
+      border-color: hsl(var(--shade) / .11);
+      box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px #ffffff59,
+        0 1px 2px hsl(var(--shade) / .045), 0 14px 31px -16px hsl(var(--shade) / .14);
+    }
+    .conversation-column > [data-input-mode] {
+      > div:first-child:not(.plan-mode-border,.border-dashed) {
+        background-image:
+          radial-gradient(ellipse 64% 90% at 0 -10%, white, transparent),
+          linear-gradient(170deg, #ffffffce, transparent 62%, hsl(var(--rim) / .12));
+        border-color: hsl(var(--shade) / .14);
+        box-shadow: inset 0 1px 2px white, inset 0 0 0 1px #ffffff8a,
+          0 1px 3px hsl(var(--shade) / .08), 0 7px 14px -9px hsl(var(--shade) / .16),
+          0 24px 45px -21px hsl(var(--tone) 57% 38% / .21);
+        &:focus-within {
+          border-color: hsl(var(--tone) 65% 51% / .54);
+          box-shadow: inset 0 1px 1px white, 0 0 0 3px hsl(var(--silk) / .14),
+            0 20px 36px -14px hsl(var(--tone) 64% 38% / .25);
+        }
+        .glass-light { filter: none; }
+      }
+      .input-toolbar-row .composer-send {
+        background-image: linear-gradient(157deg,#ffffff38,transparent 54%,#0001);
+        box-shadow: inset 0 1px 1.5px hsl(var(--silk) / .52),
+          0 1px 3px hsl(var(--shade) / .18), 0 0 0 1px hsl(var(--shade) / .12);
+      }
+      .input-toolbar-row .composer-send-idle {
+        color: hsl(var(--foreground) / .82);
+        background: linear-gradient(155deg,hsl(var(--card)), hsl(var(--rim) / .3)) hsl(var(--muted));
+        box-shadow: inset 0 1px white, inset 0 -1px hsl(var(--shade) / .1), 0 0 0 1px hsl(var(--shade) / .12);
+      }
+    }
+  }
+  :root.proma-main-window[data-palette].dark:not(.proma-wallpaper-active) .conversation-column.welcome-home {
+    > [data-input-mode]::before { opacity: .29; }
+    > [data-input-mode]:focus-within::before { opacity: .38; }
+    .welcome-usage { box-shadow: inset 0 1px 0 #ffffff0a, 0 16px 32px -14px #0003; }
+  }
+  :root.proma-main-window[data-palette].proma-wallpaper-active .conversation-column.welcome-home .welcome-empty-state h1 {
+    text-shadow: 0 1px 8px hsl(var(--card) / .72), 0 0 21px hsl(var(--card) / .9);
+  }
+  :root.proma-main-window[data-palette].proma-wallpaper-active .conversation-column.welcome-home .welcome-usage {
+    background-color: hsl(var(--card) / clamp(.4, .32 + var(--wp-page, .5) * .55, .93));
+    border: 1px solid rgb(255 255 255 / .28);
+    box-shadow: inset 0 1px 0 #ffffff40, 0 10px 35px -12px #10131c26;
+    backdrop-filter: blur(max(8px, var(--wp-side-blur, 18px))) saturate(116%);
+  }
+  :root.proma-main-window[data-palette].proma-wallpaper-active.dark .conversation-column.welcome-home .welcome-usage {
+    background-color: hsl(var(--card) / clamp(.62, .51 + var(--wp-page, .5) * .47, .96));
+    border-color: #ffffff26;
+  }
+}

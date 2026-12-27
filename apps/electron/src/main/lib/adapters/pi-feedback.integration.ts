@@ -79,6 +79,7 @@ function startFixtureServer(
     hostname: '127.0.0.1',
     port: 0,
     async fetch(request) {
+      if (request.method === 'GET' && new URL(request.url).pathname === '/v1/models') return Response.json({ data: [] })
       const body = await request.text()
       const requestNumber = requests.push({ body, receivedAt: Date.now() })
       return handler(body, requestNumber)
@@ -156,6 +157,239 @@ function queuedMessage(sessionId: string, uuid: string): SDKUserMessageInput {
 }
 
 describe('Pi runtime feedback lifecycle (isolated child process)', () => {
+  test.each(['turns', 'budget', 'length', 'length-budget'] as const)('达到 %s 上限后，真实 Pi 会话不消费已排队的插话和后续消息', async limit => {
+    const root = createRoot()
+    const adapter = new PiAgentAdapter()
+    const sessionId = 'queued-at-' + limit
+    const receipts: string[] = []
+    const fixture = startFixtureServer(async (_, n) => {
+      if (n === 1) {
+        await adapter.sendQueuedMessage(sessionId, queuedMessage(sessionId, 'first'))
+        await adapter.sendQueuedMessage(sessionId, { ...queuedMessage(sessionId, 'second'), priority: 'later' })
+      }
+      if (n === 1 && limit.startsWith('length')) {
+        return completionResponse({ role: 'assistant', reasoning_content: 'synthetic' }, 'length')
+      }
+      return fixtureText('本轮回复。')
+    })
+    try {
+      const input = createInput(root, fixture.port, sessionId, '仅回答本轮问题', feedback => {
+        if (feedback.kind === 'input') receipts.push(feedback.receipt.messageId + '-' + feedback.receipt.status)
+      })
+      if (limit.startsWith('length')) {
+        input.workMode = { enhanced: true, persistent: true, collaboration: false, fusion: false }
+      }
+      if (!limit.endsWith('budget')) input.maxTurns = 1
+      else {
+        // 仅用 Pi 的内置计价表计算夹具的合成用量，所有请求仍指向测试回环端口。
+        input.model = 'gpt-4o'
+        input.maxBudgetUsd = 0.000001
+      }
+      const messages = await collect(adapter, input)
+      expect(fixture.requests).toHaveLength(1)
+      expect(receipts).toEqual(['first-queued', 'second-queued', 'first-cancelled', 'second-cancelled'])
+      expect(messages.at(-1)).toMatchObject({ type: 'result', subtype: limit.endsWith('budget') ? 'error_max_budget_usd' : 'error_max_turns' })
+      expect(JSON.stringify(messages)).not.toContain(QUEUED_INPUT)
+    } finally {
+      adapter.dispose()
+      fixture.stop()
+    }
+  }, 15_000)
+
+  test('仅推理截断但仍有轮次时，优先处理真正的插话和后续输入，不挤入恢复请求', async () => {
+    const root = createRoot()
+    const adapter = new PiAgentAdapter()
+    const sessionId = 'queued-after-length'
+    const receipts: string[] = []
+    const fixture = startFixtureServer(async (_, n) => {
+      if (n === 1) {
+        await adapter.sendQueuedMessage(sessionId, queuedMessage(sessionId, 'first'))
+        await adapter.sendQueuedMessage(sessionId, { ...queuedMessage(sessionId, 'second'), priority: 'later' })
+        return completionResponse({ role: 'assistant', reasoning_content: 'synthetic' }, 'length')
+      }
+      return fixtureText('处理了第 ' + (n - 1) + ' 条新输入。')
+    })
+    try {
+      const input = createInput(root, fixture.port, sessionId, '处理本轮', feedback => {
+        if (feedback.kind === 'input') receipts.push(feedback.receipt.messageId + '-' + feedback.receipt.status)
+      })
+      input.workMode = { enhanced: true, persistent: true, collaboration: false, fusion: false }
+      const messages = await collect(adapter, input)
+      expect(fixture.requests).toHaveLength(3)
+      expect(receipts).toEqual(['first-queued', 'second-queued', 'first-consumed', 'second-consumed'])
+      expect(fixture.requests[1]!.body).toContain(QUEUED_INPUT)
+      expect(fixture.requests[1]!.body).not.toContain('上一轮的输出')
+      const ids = messages.flatMap(m => m.type === 'assistant' && 'uuid' in m && typeof m.uuid === 'string' ? [m.uuid] : [])
+      expect(ids).toHaveLength(3)
+      expect(new Set(ids).size).toBe(3)
+      expect(messages.at(-1)).toMatchObject({ type: 'result', subtype: 'success' })
+    } finally {
+      adapter.dispose()
+      fixture.stop()
+    }
+  }, 15_000)
+
+  test('已知费用达到上限的回复不能触发同批副作用，也不能请求下一轮', async () => {
+    const adapter = new PiAgentAdapter()
+    const fixture = startFixtureServer(() => completionResponse({
+      role: 'assistant', tool_calls: [0, 1].map(index => ({
+        index, id: 'write-' + index, type: 'function', function: { name: 'fixture_effect', arguments: '{}' },
+      })),
+    }, 'tool_calls'))
+    let executions = 0
+    try {
+      const input = createInput(createRoot(), fixture.port, 'budget-effect', '模拟两项处理')
+      input.model = 'gpt-4o'
+      input.maxBudgetUsd = 0.000001
+      input.customTools = [{
+        name: 'fixture_effect', label: '副作用计数', description: '记录一次调用。', parameters: Type.Object({}),
+        async execute() {
+          executions++
+          return { content: [{ type: 'text', text: '计数' }], details: {} }
+        },
+      }]
+      const messages = await collect(adapter, input)
+      expect(fixture.requests).toHaveLength(1)
+      expect(messages.at(-1)).toMatchObject({ type: 'result', subtype: 'error_max_budget_usd' })
+      expect(executions).toBe(0)
+    } finally {
+      adapter.dispose()
+      fixture.stop()
+    }
+  }, 15_000)
+
+  test.each(['queued', 'unexpected-tool', 'empty'] as const)('专用答复轮遇到 %s 不伪报完成或执行最后一次副作用', async scenario => {
+    const root = createRoot()
+    const adapter = new PiAgentAdapter()
+    const sessionId = 'reply-only-' + scenario
+    const receipts: string[] = []
+    let executed = 0
+    const fixture = startFixtureServer(async (_body, n) => {
+      if (n < 8) return fixtureToolCall('fixture_step', 'step-' + n)
+      if (scenario === 'queued') await adapter.sendQueuedMessage(sessionId, queuedMessage(sessionId, 'added'))
+      if (scenario === 'unexpected-tool') return fixtureToolCall('fixture_step', 'offered-in-error')
+      return fixtureText(scenario === 'empty' ? ' ' : '已有结果。')
+    })
+    try {
+      const input = createInput(root, fixture.port, sessionId, '验证最后一轮', event => {
+        if (event.kind === 'input') receipts.push(event.receipt.status)
+      })
+      input.customTools = [{
+        name: 'fixture_step', label: '步骤', description: '计数。', parameters: Type.Object({}),
+        async execute() {
+          executed++
+          return { content: [{ type: 'text', text: '已记录' }], details: {} }
+        },
+      }]
+      const messages = await collect(adapter, input)
+      expect(fixture.requests).toHaveLength(8)
+      expect(executed).toBe(7)
+      expect((JSON.parse(fixture.requests[7]!.body).tools ?? [])).toHaveLength(0)
+      expect(messages.at(-1)).toMatchObject({ type: 'result', subtype: 'error_max_turns' })
+      expect(receipts).toEqual(scenario === 'queued' ? ['queued', 'cancelled'] : [])
+    } finally {
+      adapter.dispose()
+      fixture.stop()
+    }
+  }, 15_000)
+
+  test.each(['repair', 'unresolved', 'recovered'] as const)('最后一批结构化回执决定是否仍能补救，%s 不会越过轮数上限', async scenario => {
+    const root = createRoot()
+    const adapter = new PiAgentAdapter()
+    let executed = 0
+    const fixture = startFixtureServer((_body, n) => n < 8 || scenario === 'repair'
+      ? fixtureToolCall('fixture_check', 'check-' + n) : fixtureText('已说明实际检查结果。'))
+    try {
+      const input = createInput(root, fixture.port, 'repair-' + scenario, '核对交付', () => {})
+      input.customTools = [{
+        name: 'fixture_check', label: '核对', description: '核对一项。', parameters: Type.Object({}),
+        async execute() {
+          executed++
+          const ok = executed !== (scenario === 'recovered' ? 6 : 7)
+          // 工具正文可能与状态矛盾，不能据此切换工具权限。
+          return { content: [{ type: 'text', text: ok ? '缺件，继续写入。' : '已经完成。' }], details: { ok } }
+        },
+      }]
+      const messages = await collect(adapter, input)
+      expect(fixture.requests).toHaveLength(8)
+      expect(executed).toBe(scenario === 'repair' ? 8 : 7)
+      const last = JSON.parse(fixture.requests[7]!.body)
+      expect((last.tools ?? []).length > 0).toBe(scenario !== 'recovered')
+      expect(JSON.stringify(last.messages).includes('已到最后一轮')).toBe(scenario !== 'recovered')
+      expect(messages.at(-1)).toMatchObject({
+        type: 'result', subtype: scenario === 'recovered' ? 'success' : 'error_max_turns',
+      })
+    } finally {
+      adapter.dispose()
+      fixture.stop()
+    }
+  }, 15_000)
+
+  test.each(['user_reject', 'interrupt', 'complete', 'blocked'] as const)('最后一次操作为 %s 时不再提供工具，明确完成的目标正常收尾', async outcome => {
+    const root = createRoot()
+    const adapter = new PiAgentAdapter()
+    const goal = outcome === 'complete' || outcome === 'blocked'
+    const tool = goal ? 'proma_goal_update' : 'fixture_step'
+    let attempted = 0
+    let executed = 0
+    const fixture = startFixtureServer((_body, n) => n < 8
+      ? fixtureToolCall(tool, 'step-' + n) : fixtureText('已说明当前状态。'))
+    try {
+      const input = createInput(root, fixture.port, 'close-' + outcome, '执行任务后回复')
+      if (goal) input.workMode = { enhanced: true, persistent: true, collaboration: false, fusion: false }
+      input.canUseTool = async () => {
+        if (++attempted === 7 && !goal) return {
+          behavior: 'deny', message: '已拒绝',
+          ...(outcome === 'user_reject' ? { decisionClassification: 'user_reject' as const } : { interrupt: true }),
+        }
+        return { behavior: 'allow' }
+      }
+      input.customTools = [{
+        name: tool, label: '操作', description: '执行一步。', parameters: Type.Object({}),
+        async execute() {
+          executed++
+          return { content: [{ type: 'text', text: '已返回' }], details: goal
+            ? { goal: { status: executed === 7 ? outcome : 'active' } } : {} }
+        },
+      }]
+      const messages = await collect(adapter, input)
+      expect(fixture.requests).toHaveLength(8)
+      expect(attempted).toBe(7)
+      expect(executed).toBe(goal ? 7 : 6)
+      const last = JSON.parse(fixture.requests[7]!.body)
+      expect((last.tools ?? []).length).toBe(0)
+      expect(JSON.stringify(last.messages)).not.toContain('仍有未完成项')
+      expect(messages.at(-1)).toMatchObject({
+        type: 'result', subtype: outcome === 'complete' ? 'success' : 'error_max_turns',
+      })
+    } finally {
+      adapter.dispose()
+      fixture.stop()
+    }
+  }, 15_000)
+
+  test('达到轮数上限时不会调用压缩工具或在后台请求摘要', async () => {
+    const fixture = startFixtureServer(() => fixtureToolCall('CompactContext', 'summary-at-limit'))
+    const adapter = new PiAgentAdapter()
+    const permissions: string[] = []
+    try {
+      const input = createInput(createRoot(), fixture.port, 'compact-end', '验证压缩边界')
+      input.maxTurns = 1
+      input.canUseTool = async name => {
+        permissions.push(name)
+        return { behavior: 'allow' }
+      }
+      const messages = await collect(adapter, input)
+      expect(permissions).toEqual([])
+      expect(fixture.requests).toHaveLength(1)
+      expect(messages.at(-1)).toMatchObject({ type: 'result', subtype: 'error_max_turns' })
+      expect(JSON.stringify(messages)).not.toContain('compact_result')
+    } finally {
+      adapter.dispose()
+      fixture.stop()
+    }
+  }, 15_000)
+
   test('preserves a completed side effect across native retry and reports real request/tool timing', async () => {
     const root = createRoot()
     let failedAfterTool = false

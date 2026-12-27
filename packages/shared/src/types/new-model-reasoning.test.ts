@@ -77,6 +77,36 @@ describe('DeepSeek V4.1 1214 日期别名', () => {
   })
 })
 
+describe('Kimi K3.2 Flash 思考强度识别', () => {
+  test.each(['kimi-k3.2-flash', 'k3.2-flash', 'raccoon/sn-kimi-k3-2-flash', 'route/[订阅]SN-Kimi-K3.2-Flash-1214', 'kimi-k3.2-flash-2026-12-14'])(
+    '官方和小浣熊 ID %s 都按实际五档解析，旧会话关闭值落到 low', modelId => {
+      const profile = resolveReasoningProfile({ modelId, transport: 'openai-completions' })
+      const levels = ['low', 'medium', 'high', 'xhigh', 'max'] as const
+      expect(profile?.id).toBe('kimi-k3.2-flash')
+      expect(resolveReasoningCapability({ profile })).toEqual({ source: 'profile', mode: 'adjustable', levels, defaultLevel: 'max' })
+      expect(profile?.normalize('off')).toBe('low')
+      expect(profile?.normalize('minimal')).toBe('low')
+      expect(profile?.normalize(undefined)).toBe('max')
+      for (const level of levels) {
+        expect(profile?.normalize(level)).toBe(level)
+        expect(profile?.encodings['openai-completions']?.effortMap[level]).toBe(level)
+      }
+    },
+  )
+
+  test('固定路由、渠道声明、其他型号及未验证协议按各自规则处理', () => {
+    const modelId = 'raccoon/sn-kimi-k3-2-flash'
+    const profile = resolveReasoningProfile({ modelId: modelId + '-xhigh', transport: 'openai-completions' })
+    expect(resolveReasoningCapability({ profile })).toMatchObject({ mode: 'fixed', levels: ['xhigh'] })
+    expect(resolveReasoningCapability({ profile, declaration: { mode: 'automatic' } }).mode).toBe('automatic')
+    for (const suffix of ['-image', '-video', '-nope']) {
+      expect(resolveReasoningProfile({ modelId: modelId + suffix, transport: 'openai-completions' })).toBeUndefined()
+    }
+    expect(resolveReasoningProfile({ modelId, transport: 'openai-responses' })).toBeUndefined()
+    expect(resolveReasoningProfile({ modelId: 'kimi-k3.2-pro', transport: 'openai-completions' })?.id).toBe('kimi-k3.1-pro')
+  })
+})
+
 describe('Kimi K3.1 Pro 思考强度识别', () => {
   test('官方与 Kimi Code 命名都识别为 low / high / max，默认 max', () => {
     for (const modelId of ['kimi-k3.1-pro', 'k3.1-pro', 'moonshotai/kimi-k3.1-pro', 'Kimi-K3.1-Pro']) {

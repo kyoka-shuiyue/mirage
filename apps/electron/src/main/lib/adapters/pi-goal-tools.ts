@@ -8,6 +8,7 @@
  * 不由这里决定 —— 本模块没有任何自动续跑能力。
  */
 
+import type { PiToolFactory } from './pi-tool-definition'
 import { Type } from 'typebox'
 import type { ToolDefinition } from '@earendil-works/pi-coding-agent'
 import type { AgentToolResult } from '@earendil-works/pi-agent-core'
@@ -19,7 +20,6 @@ import {
 } from '../session-goal-service'
 
 /** 与 pi-builtin-tools.ts 同一形状；那边是局部类型，这里同样就地声明 */
-type PiSdk = typeof import('@earendil-works/pi-coding-agent')
 
 export interface PiGoalToolsContext {
   sessionId: string
@@ -40,7 +40,7 @@ function assertNonBlank(value: string | undefined, field: string): string {
   return trimmed
 }
 
-export function buildSessionGoalTools(sdk: PiSdk, ctx: PiGoalToolsContext): ToolDefinition[] {
+export function buildSessionGoalTools(sdk: PiToolFactory, ctx: PiGoalToolsContext): ToolDefinition[] {
   if (ctx.chatMode !== 'goal' || ctx.triggeredBy === 'delegation') return []
 
   return [

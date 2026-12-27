@@ -35,6 +35,7 @@ import type { Api, KnownProvider, Model } from '@earendil-works/pi-ai/compat'
 import type { PiAgentQueryOptions } from './pi-agent-adapter'
 import { rememberXaiOAuthCredentials, refreshXaiOAuthCredentialsSerial } from '../xai-oauth-credentials'
 import { supportsPiDeveloperRole } from './pi-provider-compat'
+import { localPersistentLimits } from './pi-local-output-limit'
 
 type PiSdk = typeof import('@earendil-works/pi-coding-agent')
 type PiAiCompat = typeof import('@earendil-works/pi-ai/compat')
@@ -742,6 +743,10 @@ async function resolvePiModelDefaults(input: PiAgentQueryOptions): Promise<PiMod
   const inferredContextWindow = inferContextWindow(input.model) ?? DEFAULT_CONTEXT_WINDOW
   const shouldForceAdaptiveThinking = shouldForcePiAdaptiveThinking(api, catalogModel, input.model)
   const capability = input.reasoningCapability ?? await resolvePiReasoningCapability(input.provider, input.model)
+  const contextWindow = codexAlignedCapabilities?.contextWindow ?? Math.max(catalogContextWindow, inferredContextWindow)
+  const localLimits = !catalogModel && !isCatalogMissingGlm53Family && api === 'openai-completions'
+    ? await localPersistentLimits(input, DEFAULT_MAX_TOKENS, contextWindow)
+    : undefined
   return {
     api,
     reasoning: capability.mode !== 'unsupported' && capability.mode !== 'unknown',
@@ -752,12 +757,12 @@ async function resolvePiModelDefaults(input: PiAgentQueryOptions): Promise<PiMod
       : providerSpecificCapabilities?.compat,
     input: catalogModel ? [...catalogModel.input] : ['text', 'image'],
     cost: catalogModel ? { ...catalogModel.cost } : { ...ZERO_MODEL_COST },
-    // Codex 对齐策略优先；其他模型仍保留 catalog 与 shared inference 中更大的已验证能力。
-    contextWindow: codexAlignedCapabilities?.contextWindow ?? Math.max(catalogContextWindow, inferredContextWindow),
+    // 本机目录明确给出更小的窗口时，Pi 也要按该窗口扣除真实输入的占用。
+    contextWindow: localLimits?.contextWindow ?? contextWindow,
     // Pi catalog 缺少时，GLM-5.3 系列仍按官方 128K 输出上限注册。
     maxTokens: isVolcengineGlm5x
       ? VOLCENGINE_GLM_MAX_TOKENS
-      : (catalogModel?.maxTokens ?? (isCatalogMissingGlm53Family ? GLM_53_FAMILY_MAX_TOKENS : DEFAULT_MAX_TOKENS)),
+      : (catalogModel?.maxTokens ?? (isCatalogMissingGlm53Family ? GLM_53_FAMILY_MAX_TOKENS : localLimits?.maxTokens ?? DEFAULT_MAX_TOKENS)),
   }
 }
 

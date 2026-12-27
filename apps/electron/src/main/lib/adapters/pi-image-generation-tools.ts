@@ -1,3 +1,4 @@
+import type { PiToolFactory } from './pi-tool-definition'
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -48,7 +49,7 @@ function resolveImageSkillPath(workspaceSlug: string | undefined): string | unde
   return existsSync(path) ? path : undefined
 }
 
-export function buildImageGenerationTools(sdk: typeof import('@earendil-works/pi-coding-agent'), context: PiBuiltinToolsContext): ToolDefinition[] {
+export function buildImageGenerationTools(sdk: PiToolFactory, context: PiBuiltinToolsContext): ToolDefinition[] {
   if (context.permissionMode === 'plan' || !context.agentCwd || !isImageGenerationConfigured()) return []
   const settings = getImageGenerationSettings()
   const sizeDescription = buildImageSizeParameterDescription(settings.defaultModel, settings.defaultSize, describeModelSizeMemory(getModelSizeMemory(settings.defaultModel)))

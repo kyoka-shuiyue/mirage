@@ -9,6 +9,8 @@ interface PreviewGrant {
   touchedAt: number
 }
 
+const PREVIEW_GRANT_TTL_MS = 3_600_000
+
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.htm': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -60,7 +62,7 @@ export class BrowserPreviewHttpServer {
     const key = `${allowSiblingAssets ? 'directory' : 'file'}:${allowSiblingAssets ? root : file}`
     const now = Date.now()
     for (const [token, grant] of this.grants) {
-      if (now - grant.touchedAt > 3_600_000) this.grants.delete(token)
+      if (now - grant.touchedAt > PREVIEW_GRANT_TTL_MS) this.grants.delete(token)
     }
     for (const [previousKey, token] of this.keys) if (!this.grants.has(token)) this.keys.delete(previousKey)
     const token = this.keys.get(key) ?? randomUUID()
@@ -77,13 +79,26 @@ export class BrowserPreviewHttpServer {
     } catch { return false }
   }
 
+  /** 操作已打开的画布时只核对原文件授权，不续期，也不为失效预览重新签发地址。 */
+  matchesPreviewFile(url: string, file: string): boolean {
+    try {
+      const value = new URL(url)
+      if (value.origin !== this.origin || value.username || value.password || !/\.html?$/i.test(file)) return false
+      const token = value.pathname.split('/')[1] ?? ''
+      const grant = this.grants.get(token)
+      return !!grant && Date.now() - grant.touchedAt <= PREVIEW_GRANT_TTL_MS
+        && grant.root === dirname(file) && (!grant.file || file === grant.file)
+        && value.pathname === `/${token}/${encodeURIComponent(basename(file))}`
+    } catch { return false }
+  }
+
   private async serve(request: IncomingMessage, response: ServerResponse): Promise<void> {
     if (request.headers.host !== new URL(this.origin).host) { response.writeHead(403).end(); return }
     if (request.method !== 'GET' && request.method !== 'HEAD') { response.writeHead(405, { Allow: 'GET, HEAD' }).end(); return }
     const url = new URL(request.url ?? '/', this.origin)
     const [, token, ...parts] = url.pathname.split('/')
     const grant = this.grants.get(token ?? '')
-    if (!grant || Date.now() - grant.touchedAt > 3_600_000) { response.writeHead(404).end(); return }
+    if (!grant || Date.now() - grant.touchedAt > PREVIEW_GRANT_TTL_MS) { response.writeHead(404).end(); return }
     const relativePath = decodeURIComponent(parts.join('/'))
     if (!relativePath || relativePath.includes('\0') || relativePath.split(/[\\/]/).some(part => part.startsWith('.'))) { response.writeHead(403).end(); return }
     const target = await realpath(resolve(grant.root, relativePath))

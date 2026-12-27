@@ -197,7 +197,22 @@ describe('对话模式、计划审批和 Fusion', () => {
       const other = renderControls(store, { ...first, persistentMode: false, ultraMode })
       expect(other).not.toContain('persistent-mark')
       expect(other).toContain('data-fast-mode-badge')
+      expect(other.includes('ultra-mark')).toBe(ultraMode)
     }
+  })
+
+  test('Fusion 的 Ultra 档同时显示名称、快速角标和子模型入口', async () => {
+    const { store, first, session } = setup({ ultraMode: true, persistentMode: false })
+    await saveChatMode(store, 'a', 'fusion', async () => ({ ...first, chatMode: 'fusion', permissionMode: 'bypassPermissions' }))
+    const html = renderControls(store, session())
+    expect(html).toContain('data-thinking-mode="ultra"')
+    expect(html).toContain('class="ultra-star"')
+    expect(html).toContain('class="ultra-spark"')
+    expect(html).toContain('>Ultra</span>')
+    expect(html).toContain('Ultra · 快速模式已开启')
+    expect(html).toContain('data-fast-mode-badge')
+    expect(html).toContain('data-fusion-worker-trigger')
+    expect(html).not.toContain('persistent-mark')
   })
 
   test('持久模式与 Fusion 可并存，实际工具栏同时展示 Fast 提示和两个失效模型的重选入口', async () => {

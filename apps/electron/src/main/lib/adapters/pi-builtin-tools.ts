@@ -7,6 +7,7 @@
  * 用 Pi ToolDefinition 格式暴露业务能力。
  */
 
+import type { PiToolFactory } from './pi-tool-definition'
 import { Type } from 'typebox'
 import { buildImageGenerationTools } from './pi-image-generation-tools'
 import type { ToolDefinition } from '@earendil-works/pi-coding-agent'
@@ -78,6 +79,7 @@ import {
 } from '../planning-manager'
 import { broadcastPlanningAgentOperation, broadcastPlanningChanged } from '../planning-events'
 import { browserController } from '../browser-controller'
+import { MAX_CANVAS_WHEEL_DELTA, parseCanvasGesture } from '../browser-canvas-gesture'
 import { resolveBrowserProfileKey } from '../browser-profile-policy'
 import {
   closeAgentTerminal,
@@ -95,7 +97,6 @@ import { updateSettings } from '../settings-service'
 import { getConfiguredVaultFileSystem, getVaultConfig } from '../vault-service'
 import type { ProductivityToolsSettings } from '../../../types'
 
-type PiSdk = typeof import('@earendil-works/pi-coding-agent')
 
 // ===== 通用 =====
 
@@ -160,7 +161,7 @@ function defaultTodoDueAt(): number {
  * Agent 只能通过受控工具写入无凭据 MCP transport；敏感 headers/env/OAuth 始终由
  * 现有 UI + Keychain 流程处理。每次启用都会执行真实握手和 listTools 验证。
  */
-function buildWorkspaceMcpManagementTools(sdk: PiSdk, ctx: PiBuiltinToolsContext): ToolDefinition[] {
+function buildWorkspaceMcpManagementTools(sdk: PiToolFactory, ctx: PiBuiltinToolsContext): ToolDefinition[] {
   if (!ctx.workspaceSlug || ctx.triggeredBy === 'automation' || ctx.triggeredBy === 'delegation') return []
 
   return [
@@ -340,7 +341,7 @@ function validateScheduleFields(input: Partial<CreateAutomationInput | UpdateAut
   }
 }
 
-function buildAutomationTools(sdk: PiSdk, ctx: PiBuiltinToolsContext): ToolDefinition[] {
+function buildAutomationTools(sdk: PiToolFactory, ctx: PiBuiltinToolsContext): ToolDefinition[] {
   return [
     sdk.defineTool({
       name: 'mcp__automation__list_workspaces',
@@ -579,7 +580,7 @@ function buildAutomationTools(sdk: PiSdk, ctx: PiBuiltinToolsContext): ToolDefin
 
 // ===== Pi 专属任务 / 日程工具 =====
 
-function buildPlanningTools(sdk: PiSdk, ctx: PiBuiltinToolsContext): ToolDefinition[] {
+function buildPlanningTools(sdk: PiToolFactory, ctx: PiBuiltinToolsContext): ToolDefinition[] {
   const todosEnabled = ctx.productivityTools?.todosEnabled ?? true
   const calendarEnabled = ctx.productivityTools?.calendarEnabled ?? true
   const planningGroupScopeSchema = todosEnabled && calendarEnabled
@@ -880,7 +881,7 @@ function buildPlanningTools(sdk: PiSdk, ctx: PiBuiltinToolsContext): ToolDefinit
 
 // ===== Windows Shell 安装 =====
 
-function buildWindowsShellInstallerTools(sdk: PiSdk, ctx: PiBuiltinToolsContext): ToolDefinition[] {
+function buildWindowsShellInstallerTools(sdk: PiToolFactory, ctx: PiBuiltinToolsContext): ToolDefinition[] {
   if (!shouldOfferWindowsShellInstaller(process.platform, ctx.windowsShellAvailable, ctx.triggeredBy === 'external' ? undefined : ctx.triggeredBy)) {
     return []
   }
@@ -915,7 +916,7 @@ function buildWindowsShellInstallerTools(sdk: PiSdk, ctx: PiBuiltinToolsContext)
 
 // ===== 视觉助手 =====
 
-function buildVisionRelayTools(sdk: PiSdk, ctx: PiBuiltinToolsContext): ToolDefinition[] {
+function buildVisionRelayTools(sdk: PiToolFactory, ctx: PiBuiltinToolsContext): ToolDefinition[] {
   if (!isVisionRelayConfigured() || !isVisionRelayEligibleForModel(ctx.modelId) || ctx.triggeredBy === 'automation' || ctx.triggeredBy === 'delegation') {
     return []
   }
@@ -952,7 +953,7 @@ function buildVisionRelayTools(sdk: PiSdk, ctx: PiBuiltinToolsContext): ToolDefi
 
 // ===== Mirage Cloud 工具 =====
 
-function buildBrowserTools(sdk: PiSdk, ctx: PiBuiltinToolsContext): ToolDefinition[] {
+function buildBrowserTools(sdk: PiToolFactory, ctx: PiBuiltinToolsContext): ToolDefinition[] {
   return [
     sdk.defineTool({
       name: 'BrowserObserve',
@@ -1125,29 +1126,39 @@ function buildBrowserTools(sdk: PiSdk, ctx: PiBuiltinToolsContext): ToolDefiniti
     sdk.defineTool({
       name: 'BrowserDrag',
       label: '拖拽网页元素',
-      description: 'Perform a native pointer drag from one current BrowserObserve/BrowserFind reference to another. It does not synthesize arbitrary page DragEvent or DataTransfer JavaScript, so verify the resulting page state afterwards.',
+      description: 'Drag between two current BrowserObserve/BrowserFind refs. For a visible authorized HTML preview in the working tab, use canvasDirection alone to drag the main canvas, e.g. to rotate a 3D view without editing the file. A dispatched gesture does not prove the effect. Check with BrowserScreenshot.',
       parameters: Type.Object({
-        sourceRef: Type.String({ description: 'Source element reference from the latest BrowserObserve or BrowserFind result.' }),
-        targetRef: Type.String({ description: 'Target element reference from the latest BrowserObserve or BrowserFind result.' }),
+        sourceRef: Type.Optional(Type.String({ description: 'Source reference from the latest BrowserObserve or BrowserFind. Requires targetRef.' })),
+        targetRef: Type.Optional(Type.String({ description: 'Destination reference from the same observation. Requires sourceRef.' })),
+        canvasDirection: Type.Optional(Type.Union([Type.Literal('left'), Type.Literal('right'), Type.Literal('up'), Type.Literal('down')], {
+          description: 'Pointer movement within the visible local preview canvas. Omit sourceRef and targetRef.',
+        })),
         tabId: Type.Optional(Type.String({ description: 'Optional tab id. Defaults to the Agent working tab.' })),
       }),
       async execute(_id, params, signal?: AbortSignal) {
         const args = params as Record<string, unknown>
+        const gesture = parseCanvasGesture('BrowserDrag', args)
+        if (gesture) return jsonToolResult(await browserController.canvasGesture(ctx.sessionId, gesture, signal))
         return jsonToolResult(await browserController.drag(ctx.sessionId, typeof args.sourceRef === 'string' ? args.sourceRef : '', typeof args.targetRef === 'string' ? args.targetRef : '', typeof args.tabId === 'string' ? args.tabId : undefined, signal))
       },
     }),
     sdk.defineTool({
       name: 'BrowserScroll',
       label: '滚动网页或容器',
-      description: 'Scroll the document or an optional CSS-selected scroll container using a fixed, data-only operation. This replaces page JavaScript for common window and internal-feed scrolling. Specify exactly one of deltaY or position.',
+      description: 'Scroll a document or CSS-selected container with exactly one of deltaY or position. For a visible authorized HTML preview in the working tab, use canvasWheel=true with deltaY to send a native wheel event over the main canvas. Check the effect with BrowserScreenshot.',
       parameters: Type.Object({
         selector: Type.Optional(Type.String({ minLength: 1, maxLength: 1000, description: 'Optional CSS selector for a scroll container. Omit to scroll the document.' })),
         deltaY: Type.Optional(Type.Number({ minimum: -50000, maximum: 50000, description: 'Signed vertical scroll distance in CSS pixels.' })),
+        canvasWheel: Type.Optional(Type.Literal(true, {
+          description: `Canvas only. Omit selector and position. Use nonzero deltaY from -${MAX_CANVAS_WHEEL_DELTA} to ${MAX_CANVAS_WHEEL_DELTA}. Try -120 to zoom in or 120 to zoom out if the preview supports it.`,
+        })),
         position: Type.Optional(Type.Union([Type.Literal('top'), Type.Literal('bottom')])),
         tabId: Type.Optional(Type.String({ description: 'Optional tab id. Defaults to the Agent working tab.' })),
       }),
       async execute(_id, params, signal?: AbortSignal) {
         const args = params as Record<string, unknown>
+        const gesture = parseCanvasGesture('BrowserScroll', args)
+        if (gesture) return jsonToolResult(await browserController.canvasGesture(ctx.sessionId, gesture, signal))
         const position = args.position
         if (position !== undefined && position !== 'top' && position !== 'bottom') throw new Error('不支持的滚动位置。')
         return jsonToolResult(await browserController.scroll(ctx.sessionId, {
@@ -1221,13 +1232,20 @@ function buildBrowserTools(sdk: PiSdk, ctx: PiBuiltinToolsContext): ToolDefiniti
       parameters: Type.Object({ tabId: Type.Optional(Type.String({ description: 'Optional tab id. Defaults to the Agent working tab, independent of the tab visible to the user.' })) }),
       async execute(_id, params, signal?: AbortSignal) {
         const tabId = typeof (params as Record<string, unknown>).tabId === 'string' ? (params as Record<string, string>).tabId : undefined
-        const screenshot = await browserController.screenshot(ctx.sessionId, tabId, signal)
+        const enhanced = ctx.delegationPolicy?.ultraMode === true
+        const screenshot = await browserController.screenshot(ctx.sessionId, tabId, signal, enhanced)
         return {
           content: [
             { type: 'text', text: `已截取当前页面：${screenshot.url}` },
+            ...(screenshot.uniformFrame ? [{ type: 'text' as const, text: '本地预览采样几乎单色。若预期能见到内容，先核对是否仍在加载、渲染报错或缺少绘制入口。' }] : []),
             { type: 'image', data: screenshot.base64, mimeType: screenshot.mimeType },
           ],
-          details: { url: screenshot.url, mimeType: screenshot.mimeType, bytes: Math.floor(screenshot.base64.length * 0.75) },
+          details: {
+            url: screenshot.url, mimeType: screenshot.mimeType, bytes: Math.floor(screenshot.base64.length * 0.75),
+            // 子会话不启用 Ultra，父会话仍需把子会话的截图与画布手势匹配。只放内部回执。
+            tabId: screenshot.tabId, documentGeneration: screenshot.documentGeneration,
+            ...(screenshot.uniformFrame && { uniformFrame: true }),
+          },
         } as AgentToolResult<unknown>
       },
     }),
@@ -1235,7 +1253,11 @@ function buildBrowserTools(sdk: PiSdk, ctx: PiBuiltinToolsContext): ToolDefiniti
       name: 'BrowserPreviewOpen',
       label: '打开本地网页预览',
       description: 'Open an HTML file or a directory containing index.html from the current project or an authorized attached directory in a dedicated, visible in-app browser tab. This is read-only preview access; do not use it to read arbitrary local files.',
-      parameters: Type.Object({ path: Type.String({ description: 'Absolute or current-workspace-relative path to an HTML file or directory with index.html.' }), tabId: Type.Optional(Type.String({ description: 'Optional tab id. Defaults to a new preview tab.' })) }),
+      parameters: Type.Object({
+        path: Type.String({ description: 'Absolute or current-workspace-relative path to an HTML file or directory with index.html.' }),
+        tabId: Type.Optional(Type.String({ description: 'Optional tab id. An existing preview of the same file can be reused.' })),
+        refresh: Type.Optional(Type.Boolean({ description: '本地文件改过后，设为 true 重新载入再观察。默认保留页面状态。可能丢失未保存输入或重复副作用时不要重载。' })),
+      }),
       async execute(_id, params, signal?: AbortSignal) {
         const args = params as Record<string, unknown>
         return jsonToolResult(await browserController.previewOpen(
@@ -1245,6 +1267,7 @@ function buildBrowserTools(sdk: PiSdk, ctx: PiBuiltinToolsContext): ToolDefiniti
           ctx.allowedRoots ?? [],
           ctx.agentCwd,
           signal,
+          args.refresh === true,
         ))
       },
     }),
@@ -1359,7 +1382,7 @@ async function selectAgentWorktree(ctx: PiBuiltinToolsContext, worktreePath: str
   return session
 }
 
-function buildAgentWorktreeTools(sdk: PiSdk, ctx: PiBuiltinToolsContext): ToolDefinition[] {
+function buildAgentWorktreeTools(sdk: PiToolFactory, ctx: PiBuiltinToolsContext): ToolDefinition[] {
   // 后台自动任务与子 Agent 不主动重定向交互会话的开发目录。
   if (ctx.triggeredBy === 'automation' || ctx.triggeredBy === 'delegation' || ctx.triggeredBy === 'external') return []
 
@@ -1384,7 +1407,7 @@ function buildAgentWorktreeTools(sdk: PiSdk, ctx: PiBuiltinToolsContext): ToolDe
   })] as ToolDefinition[]
 }
 
-function buildAgentTerminalTools(sdk: PiSdk, ctx: PiBuiltinToolsContext): ToolDefinition[] {
+function buildAgentTerminalTools(sdk: PiToolFactory, ctx: PiBuiltinToolsContext): ToolDefinition[] {
   // 无用户在场的来源不能启动或驱动本地交互终端；这既没有可见性，也会扩大自动任务与外部 Bridge 的权限。
   if (ctx.triggeredBy === 'automation' || ctx.triggeredBy === 'delegation' || ctx.triggeredBy === 'external') return []
 
@@ -1545,7 +1568,7 @@ function buildAgentTerminalTools(sdk: PiSdk, ctx: PiBuiltinToolsContext): ToolDe
   ] as ToolDefinition[]
 }
 
-function buildPromaCloudTools(sdk: PiSdk, _ctx: PiBuiltinToolsContext): ToolDefinition[] {
+function buildPromaCloudTools(sdk: PiToolFactory, _ctx: PiBuiltinToolsContext): ToolDefinition[] {
   // proma-cloud MCP 工具（get_credentials / create_app_key）通常由 Mirage 的
   // 内置 MCP server 进程独立提供（非 SDK in-process），Pi adapter 在 orchestrator
   // 构建 mcpServers 后通过 customTools 或 MCP stdio 通道访问。
@@ -1563,7 +1586,7 @@ export interface PiBuiltinToolsResult {
 }
 
 export async function buildPiBuiltinTools(
-  sdk: PiSdk,
+  sdk: PiToolFactory,
   ctx: PiBuiltinToolsContext,
 ): Promise<PiBuiltinToolsResult> {
   browserController.configureSession(ctx.sessionId, {

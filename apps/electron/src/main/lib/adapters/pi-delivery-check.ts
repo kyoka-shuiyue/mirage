@@ -23,6 +23,13 @@ export function asRecord(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined
 }
 
+export function hasImageContent(content: unknown): boolean {
+  return Array.isArray(content) && content.some(block => {
+    const item = asRecord(block)
+    return item?.type === 'image' && typeof item.data === 'string' && item.data.length > 0
+  })
+}
+
 const browserChecks = new Set(['BrowserObserve', 'BrowserScreenshot', 'BrowserExtract', 'BrowserWaitFor', 'BrowserAct'])
 
 /** 只记录工具所能证明的行为。单元测试不代替页面实测，一项成功也不能抹掉另一项失败。 */
@@ -39,10 +46,19 @@ export class DeliveryCheck {
   private built = false
   private focused = false
 
-  constructor(private readonly cwd: string) {
+  constructor(private readonly cwd: string, private readonly imageInput = true) {
     this.verifier = new ArtifactVerifier(cwd)
     this.pages = new PageEvidence(cwd)
   }
+
+  get hasFailures(): boolean {
+    return this.checks.failures.size > 0 || this.pages.hasFailures
+      || [...this.pending.values()].some(item => item === 'mismatch' || item === 'incomplete')
+  }
+
+  get lastViewedPage(): string | undefined { return this.pages.lastViewed }
+  get hasPendingPages(): boolean { return this.pages.hasPending() }
+  get stalePreview(): boolean { return this.pages.stalePreview }
 
   reset(): void {
     this.pending.clear()
@@ -84,10 +100,12 @@ export class DeliveryCheck {
       return
     }
     if (toolName.startsWith('Browser')) {
-      this.pages.record(result, args)
-      return !isError && browserChecks.has(toolName) && details?.ok !== false && details?.matched !== false
-        && asRecord(details?.result)?.ok !== false && asRecord(details?.wait)?.matched !== false
-        && (toolName !== 'BrowserAct' || asRecord(details?.wait)?.matched === true) ? 'view' : undefined
+      if (toolName === 'BrowserScreenshot' && (!this.imageInput || details?.imageUnsupportedByModel
+        || (result.content !== undefined && !hasImageContent(result.content)))) return
+      const observed = this.pages.record({
+        ...result, visibleImage: toolName === 'BrowserScreenshot' && hasImageContent(result.content),
+      }, args)
+      return observed && browserChecks.has(toolName) ? 'view' : undefined
     }
     if (toolName === 'bash' || toolName === 'powershell') {
       const command = verificationCommand(args.command)
@@ -110,6 +128,7 @@ export class DeliveryCheck {
     const file = evidencePath(this.cwd, raw)
     if (toolName === 'write' || toolName === 'edit') {
       const kind = deliveryKind(file)
+      if (/\.(?:[cm]?[jt]sx?|vue|svelte|glsl|frag|vert)$/i.test(file) && !isTestSource(file)) this.pages.changeScript()
       if (kind !== 'file') {
         this.noteCodeChange(kind === 'source' && !isTestSource(file) ? file : undefined)
         if (kind === 'page') this.pages.write(file)
@@ -126,8 +145,7 @@ export class DeliveryCheck {
       return { file, local: relative(this.cwd, file), registered: false }
     } else if (file && toolName === 'read') {
       if (this.pending.get(file) === 'image') {
-        if (details?.imageUnsupportedByModel || !Array.isArray(result.content)
-          || !result.content.some(block => asRecord(block)?.type === 'image')) return
+        if (details?.imageUnsupportedByModel || !hasImageContent(result.content)) return
       }
       const targets = [...this.promised.values()]
       const related = targets.some(paths => paths.has(file))

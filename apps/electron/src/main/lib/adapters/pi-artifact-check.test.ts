@@ -58,6 +58,13 @@ describe('Ultra 按成品内容核对，保持原有 Read 授权和范围', () =
     expect(checkArtifact('例外：闭馆', '.md', { contains: ['闭馆'], excludes: ['正常'] })).toEqual(good)
   })
 
+  test('文稿完整复核可以核对明文要求，不把语义、段落或字数当作记录行数', () => {
+    const text = '声响起了三次。\n他把空盒收回口袋。'
+    expect(checkArtifact(text, '.md', { contains: ['空盒'] })).toEqual(good)
+    expect(checkArtifact(text, '.md', { contains: ['第一声'] }).status).toBe('mismatch')
+    expect(checkArtifact(text, '.md', { rows: 2 }).status).toBe('incomplete')
+  })
+
   test('原 Read 只执行一次，漏项修正后相同副本复用要求，跨目录不串，切换输入后清空', async () => {
     const calls: unknown[] = []
     let output = csv.replace(',B', ',A')

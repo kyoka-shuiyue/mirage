@@ -9,10 +9,10 @@ import '@/styles/workbench-glass.css'
 export function GlassSurface(): React.ReactElement | null {
   const palette = useAtomValue(lightWorkbenchPaletteAtom)
   if (!palette) return null
-  return <Lens tint={palette === 'pine' || palette === 'tide' ? palette : undefined} />
+  return <Lens tint={palette} />
 }
 
-function Lens({ tint }: { tint?: GlassTint }): React.ReactElement {
+function Lens({ tint }: { tint: GlassTint }): React.ReactElement {
   const id = 'lens-' + React.useId().replace(/[^a-z0-9_-]/gi, '')
   const plane = React.useRef<HTMLDivElement>(null)
   const light = React.useRef<HTMLCanvasElement>(null)
@@ -55,29 +55,12 @@ function Lens({ tint }: { tint?: GlassTint }): React.ReactElement {
     const layer = plane.current
     const host = layer?.parentElement
     if (!layer || !host) return
-    if (tint && light.current) return attachGlassLight(layer, light.current, tint)
-
-    const motion = matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)')
-    let pointerFrame = 0
-    const follow = (event: PointerEvent): void => {
-      if (event.pointerType === 'touch' || !motion.matches) return
-      cancelAnimationFrame(pointerFrame)
-      pointerFrame = requestAnimationFrame(() => {
-        const rect = layer.getBoundingClientRect()
-        layer.style.setProperty('--lit-x', `${Math.round(event.clientX - rect.left)}px`)
-        layer.style.setProperty('--lit-y', `${Math.round(event.clientY - rect.top)}px`)
-      })
-    }
-    host.addEventListener('pointermove', follow, { passive: true })
-    return () => {
-      host.removeEventListener('pointermove', follow)
-      cancelAnimationFrame(pointerFrame)
-    }
+    if (light.current) return attachGlassLight(layer, light.current, tint)
   }, [tint])
 
   return (
     <div ref={plane} className="glass-surface" aria-hidden="true" data-glass-tint={tint}>
-      {tint && <canvas ref={light} className="glass-light" />}
+      <canvas ref={light} className="glass-light" />
       <svg width="0" height="0" focusable="false">
         <defs>
           <filter id={id} x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">

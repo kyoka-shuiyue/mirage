@@ -1,3 +1,4 @@
+import type { Palette } from '../../types'
 import { glassContour } from './glass-contour'
 
 const halfSpan = 112
@@ -5,7 +6,19 @@ const bevel = 12
 const samples = 3
 const stride = halfSpan * 2 * samples
 
-export type GlassTint = 'pine' | 'tide'
+export type GlassTint = Palette
+
+/** 仅变化入射色和色散，所有浅色面的折射宽度和光斑速度一致。 */
+const reflectionColors: Record<GlassTint, readonly [number, number, number, number]> = {
+  tide: [48, 98, 161, 75],
+  ocean: [16, 102, 152, 42],
+  pine: [13, 114, 111, 35],
+  clay: [170, 79, 48, 85],
+  crystal: [22, 128, 178, 84],
+  obsidian: [40, 73, 143, 99],
+  carbon: [158, 78, 48, 98],
+  vellum: [192, 116, 39, 112],
+}
 
 /**
  * 光源在弧面上的截面。按折射角错开透射光和窄高光，离开边缘时逐渐消失。
@@ -13,7 +26,7 @@ export type GlassTint = 'pine' | 'tide'
  */
 function lightStrip(tint: GlassTint): Uint32Array {
   const data = new Uint8ClampedArray(stride * bevel * samples * 4)
-  const green = tint === 'pine'
+  const [red, green, blue, fringe] = reflectionColors[tint]
   const bell = (x: number): number => Math.exp(-x * x)
   for (let row = 0; row < bevel * samples; row++) {
     const depth = (row + .5) / samples
@@ -29,9 +42,9 @@ function lightStrip(tint: GlassTint): Uint32Array {
       const caustic = bell((depth - 5.7) / 3.9) * bell((ray + 14) / 61)
       const warm = bell((ray + 42) / 22) * bell((depth - 3.5) / 1.9)
       const offset = (row * stride + col) * 4
-      data[offset] = (green ? 13 : 48) + 245 * bright + 234 * warm + (green ? 35 : 75) * prism
-      data[offset + 1] = (green ? 114 : 98) + 160 * bright + 124 * prism + 82 * warm
-      data[offset + 2] = (green ? 111 : 161) + 157 * bright + 140 * prism + 58 * caustic
+      data[offset] = red + 245 * bright + 234 * warm + fringe * prism
+      data[offset + 1] = green + 160 * bright + 124 * prism + 82 * warm
+      data[offset + 2] = blue + 157 * bright + 140 * prism + 58 * caustic
       data[offset + 3] = (239 * bright + 154 * shade + 121 * prism + 46 * caustic + 74 * warm)
         * Math.min(1, (halfSpan - Math.abs(x)) / 24, (bevel - depth) / 3)
     }

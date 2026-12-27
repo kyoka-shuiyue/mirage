@@ -9,7 +9,6 @@
  */
 
 import { GlassSurface } from '@/components/ui/GlassSurface'
-import { lightWorkbenchPaletteAtom } from '@/atoms/theme'
 import * as React from 'react'
 import { useAtom, useSetAtom, useAtomValue, useStore } from 'jotai'
 import { toast } from 'sonner'
@@ -598,7 +597,6 @@ export function LeftSidebar({ width, noTransition }: LeftSidebarProps): React.Re
   const [userProfile, setUserProfile] = useAtom(userProfileAtom)
   const streamingIds = useAtomValue(streamingConversationIdsAtom)
   const mode = useAtomValue(appModeAtom)
-  const glassPalette = useAtomValue(lightWorkbenchPaletteAtom)
   const wallpaper = useAtomValue(wallpaperActiveAtom)
   const isMac = React.useMemo(() => detectIsMac(), [])
   const sessionHoverPreviewEnabled = useAtomValue(sessionHoverPreviewEnabledAtom)
@@ -3569,7 +3567,7 @@ export function LeftSidebar({ width, noTransition }: LeftSidebarProps): React.Re
         )}
       </div>
 
-      {glassPalette && glassPalette !== 'tide' && <GlassSurface />}
+      {!wallpaper && <GlassSurface />}
       {/* 底部：用户资料 + 设置入口 */}
       <div className="sidebar-identity px-3 pb-3">
         <div className="flex items-center gap-2 rounded-lg px-3 py-2 text-foreground/70 titlebar-no-drag">

@@ -1,7 +1,9 @@
-import { createHash } from 'node:crypto'
-import { normalize } from 'node:path'
+import { createHash, randomUUID } from 'node:crypto'
+import { normalize, resolve } from 'node:path'
 import type { SDKAssistantMessage, SDKUserMessage } from '@proma/shared'
 import { deliveryKind, isFocusedTest, isTestSource, VerificationHistory, verificationCommand, type VerificationCommand } from './agent-verification-command'
+import { hasImageContent } from './adapters/pi-delivery-check'
+import { PageEvidence } from './adapters/pi-page-evidence'
 
 /** 只描述本轮看到的工具行为。检查次数包含报错，不能据此判定交付是否合格。 */
 export interface DelegationWorkEvidence {
@@ -25,7 +27,7 @@ export interface DelegationWorkEvidence {
   focusedOnly?: number
 }
 
-type Action = 'write' | 'read' | 'command' | 'browser' | 'act'
+type Action = 'write' | 'read' | 'command' | 'browser' | 'act' | 'navigation'
 interface PendingCall {
   action: Action
   writesAtCall: number
@@ -33,6 +35,7 @@ interface PendingCall {
   partial?: boolean
   check?: VerificationCommand
   checkStarted?: number
+  browser?: { toolName: string; args: Record<string, unknown> }
 }
 
 function asRecord(value: unknown): Record<string, unknown> | undefined {
@@ -42,9 +45,20 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
 // 仅限当次调用在主进程与本地 Pi 之间匹配。不会进入公开的 workEvidence、content 或 details。
 const privateKeys = new WeakMap<object, string[]>()
 
-export function readbackKey(file: string): string {
+function normalizedPath(file: string): string {
   const path = normalize(file)
-  return createHash('sha256').update(process.platform === 'win32' ? path.toLowerCase() : path).digest('hex')
+  return process.platform === 'win32' ? path.toLowerCase() : path
+}
+
+export function readbackKey(file: string): string {
+  return createHash('sha256').update(normalizedPath(file)).digest('hex')
+}
+
+// 页面与文件回读分开匹配。只改样式或 SVG 时没有可推断的 HTML 入口。
+export const PAGE_ASSETS = 'page:assets'
+export const PAGE_CHECKED = 'page:checked'
+export function pageReadbackKey(file: string): string {
+  return 'page:' + readbackKey(file)
 }
 
 export function delegationReadbacks(payload: unknown): Record<string, string[]> | undefined {
@@ -65,9 +79,11 @@ function fileKey(input: unknown): string | undefined {
   const args = asRecord(input)
   const path = args?.path ?? args?.file_path
   if (typeof path !== 'string' || !path.trim()) return
-  const key = normalize(path)
-  return process.platform === 'win32' ? key.toLowerCase() : key
+  return normalizedPath(path)
 }
+
+// SDK 消息没有子会话 cwd。只给相对路径一个独立的内存根，不能把它当作父进程的工作目录。
+const pageBase = resolve('/', randomUUID())
 
 /** Pi 经 pi-message-adapter 转换后的内置工具名。 */
 function actionFor(name: unknown): Action | undefined {
@@ -92,6 +108,8 @@ export class DelegationEvidenceCollector {
   private readonly calls = new Map<string, PendingCall | undefined>()
   private readonly written = new Map<string, number>()
   private unread?: Set<string>
+  private readonly pages = new PageEvidence(pageBase)
+  private readonly pageFiles = new Map<string, string>()
   private readonly modules = new Set<string>()
   private focused = false
   // 命令和调用 ID 只留在收集器里。复验必须在对应的失败结果之后发起。
@@ -111,13 +129,18 @@ export class DelegationEvidenceCollector {
         this.calls.set(block.id, undefined)
         continue
       }
-      const action = actionFor(block.name)
       const args = asRecord(block.input)
+      const browser = typeof block.name === 'string' && block.name.startsWith('Browser')
+        ? { toolName: block.name, args: {
+            path: args?.path, tabId: args?.tabId, kind: args?.kind, action: args?.action,
+            canvasDirection: args?.canvasDirection, canvasWheel: args?.canvasWheel,
+          } } : undefined
+      const action = actionFor(block.name) ?? (browser ? 'navigation' : undefined)
       const file = action === 'write' || action === 'read' ? fileKey(block.input) : undefined
       const partial = action === 'read' && (args?.limit !== undefined || (args?.offset !== undefined && args.offset !== 1))
       const check = action === 'command' ? verificationCommand(args?.command) : undefined
       this.calls.set(block.id, action && {
-        action, writesAtCall: this.counts.writes, file, partial, check, checkStarted: check && this.checks.revision,
+        action, writesAtCall: this.counts.writes, file, partial, check, browser, checkStarted: check && this.checks.revision,
       })
     }
   }
@@ -134,7 +157,12 @@ export class DelegationEvidenceCollector {
       this.unread ??= new Set<string>()
       this.unread.add(file)
     }
-    if (kind === 'page') counts.pageWrites++
+    if (kind === 'page') {
+      counts.pageWrites++
+      const resolved = normalizedPath(resolve(pageBase, file))
+      this.pages.write(resolved)
+      if (/\.html?$/i.test(file)) this.pageFiles.set(resolved, file)
+    }
     if (kind === 'source') {
       counts.sourceWrites++
       this.focused = false
@@ -191,7 +219,13 @@ export class DelegationEvidenceCollector {
         }
         continue
       }
-      if (!afterWrite) continue
+      if (call.browser && writesAtCall === counts.writes && details && !details.imageUnsupportedByModel) {
+        const { toolName, args } = call.browser
+        if (toolName !== 'BrowserScreenshot' || hasImageContent(block.content)) {
+          this.pages.record({ toolName, details, isError: block.is_error, visibleImage: toolName === 'BrowserScreenshot' }, args)
+        }
+      }
+      if (!afterWrite || action === 'navigation') continue
       const wait = asRecord(details?.wait)?.matched
       if (action === 'act' && typeof wait !== 'boolean') continue
       counts.browserChecksAfterWrite++
@@ -212,7 +246,17 @@ export class DelegationEvidenceCollector {
       ...(this.checks.failures.size > 0 && { unresolvedChecks: this.checks.failures.size }),
       ...(this.focused && this.modules.size > 1 && { focusedOnly: this.modules.size }),
     }
-    if (this.unread?.size) privateKeys.set(evidence, [...this.unread].slice(0, 64).map(readbackKey))
+    const keys = this.unread ? [...this.unread].slice(0, 64).map(readbackKey) : []
+    if (this.counts.pageWrites) {
+      if (!this.pages.hasPending()) keys.push(PAGE_CHECKED)
+      else if (!this.pageFiles.size) keys.push(PAGE_ASSETS)
+      else {
+        // 末次查看后只改了样式，仍以本轮 HTML 入口为准。只传原始路径的摘要。
+        const pending = this.pages.pendingFiles()
+        for (const path of pending.length ? pending : this.pageFiles.keys()) keys.push(pageReadbackKey(this.pageFiles.get(path)!))
+      }
+    }
+    if (keys.length) privateKeys.set(evidence, keys)
     return evidence
   }
 }
