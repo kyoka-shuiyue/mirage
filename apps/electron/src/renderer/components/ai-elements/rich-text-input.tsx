@@ -61,6 +61,7 @@ import {
 } from '@/components/agent/mention-suggestions'
 import { shouldConvertClipboardTextToAttachment } from '@/lib/clipboard-text-attachment'
 import { isSubmitKey } from '@/lib/submit-key'
+import { applyPrediction, ComposerPredictionHint, handlePredictionKey, isBlankComposer, watchPrediction, type ComposerPrediction } from './composer-prediction'
 import { measurePerformance } from '@/lib/performance-monitor'
 
 // ===== 行数计算 =====
@@ -140,8 +141,8 @@ interface RichTextInputProps {
   longTextPasteThreshold?: number
   /** 占位文字 */
   placeholder?: string
-  /** 是否显示建议样式（斜体占位符） */
-  suggestionActive?: boolean
+  /** 可选的下一句建议。未接受前不写入编辑器，不参与提交。 */
+  prediction?: ComposerPrediction
   /** 是否禁用 */
   disabled?: boolean
   /** 自动聚焦触发器（当此值变化时自动聚焦，通常传入对话 ID） */
@@ -208,7 +209,7 @@ export const RichTextInput = forwardRef<RichTextInputHandle, RichTextInputProps>
   onPasteLongText,
   longTextPasteThreshold,
   placeholder = '有什么可以帮助到你的呢？',
-  suggestionActive = false,
+  prediction,
   className,
   disabled = false,
   autoFocusTrigger,
@@ -477,6 +478,16 @@ export const RichTextInput = forwardRef<RichTextInputHandle, RichTextInputProps>
 
   // useEditor 只会在 richTextEnabled 变化时重建；键盘处理器由旧实例创建，必须在事件时读取当前 editor。
   const editorRef = useRef<NonNullable<ReturnType<typeof useEditor>> | null>(null)
+  const predictionRef = useRef<ComposerPrediction | undefined>(undefined)
+  const actOnPrediction = useCallback((action: 'accept' | 'dismiss'): boolean => {
+    const current = editorRef.current
+    const hint = predictionRef.current
+    if (!hint || !current || current.isDestroyed || isComposingRef.current || mentionActiveRef.current) return false
+    if (!applyPrediction(current.view, hint, action)) return false
+    // 接受后立即同步 Markdown 和 HTML，快速切换会话或紧接着按 Enter 也能读到新草稿。
+    if (action === 'accept') flushPendingDraftSync(current)
+    return true
+  }, [flushPendingDraftSync])
   // TipTap 在 richTextEnabled 变化时会于被动 effect 中销毁旧 editor。
   // 先在 layout cleanup 中 flush，避免延迟草稿 timer 继续引用已销毁实例。
   useLayoutEffect(() => {
@@ -707,6 +718,7 @@ export const RichTextInput = forwardRef<RichTextInputHandle, RichTextInputProps>
         keydown: (_view, event) => handleAgentHistoryQuoteKeyDown(event),
         compositionstart: () => {
           isComposingRef.current = true
+          predictionRef.current?.dismiss()
           return false
         },
         compositionend: () => {
@@ -797,6 +809,7 @@ export const RichTextInput = forwardRef<RichTextInputHandle, RichTextInputProps>
         return false
       },
       handleKeyDown: (view, event) => {
+        if (predictionRef.current && handlePredictionKey(event, actOnPrediction)) return true
         // macOS 上 Cmd+B/S 被全局快捷键占用，用 Ctrl+B/S 作为格式化替代键
         // 纯文本模式下跳过，避免无效操作且不吃事件
         if (richTextEnabledRef.current) {
@@ -913,6 +926,35 @@ export const RichTextInput = forwardRef<RichTextInputHandle, RichTextInputProps>
     },
   }, [richTextEnabled])
   editorRef.current = editor
+
+  const canShowPrediction = !disabled && !value && !htmlValue
+  const visiblePrediction = prediction && canShowPrediction && editor
+    && !editor.isDestroyed && !isComposingRef.current && isBlankComposer(editor.state)
+    ? prediction : undefined
+  useLayoutEffect(() => {
+    if (!prediction || !editor || editor.isDestroyed) return
+    if (isComposingRef.current || !isBlankComposer(editor.state)) {
+      prediction.dismiss()
+      return
+    }
+    if (canShowPrediction) return watchPrediction(editor, prediction, predictionRef)
+  }, [editor, prediction, canShowPrediction])
+
+  // 阅读回复时焦点可能落在页面空白处。只允许当前栏响应，保留按钮、弹窗和其他输入框的 Tab 顺序。
+  const onPageKey = useCallback((event: KeyboardEvent): void => {
+    const current = editorRef.current
+    if ((event.key !== 'Tab' && event.key !== 'Escape') || !predictionRef.current?.allowUnfocused
+      || !current || current.isDestroyed || document.activeElement !== document.body
+      || event.target !== document.body || document.getSelection()?.isCollapsed === false
+      || document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]')
+      || current.view.dom.closest('[inert], [aria-hidden="true"]') || !current.view.dom.getClientRects().length) return
+    handlePredictionKey(event, actOnPrediction)
+  }, [actOnPrediction])
+  useEffect(() => {
+    if (!visiblePrediction?.allowUnfocused) return
+    window.addEventListener('keydown', onPageKey)
+    return () => window.removeEventListener('keydown', onPageKey)
+  }, [onPageKey, visiblePrediction?.allowUnfocused])
 
   // 卸载时取消未触发的行数检查和草稿同步；同步最后一笔输入，避免快速切换会话丢草稿。
   useEffect(() => {
@@ -1134,6 +1176,7 @@ export const RichTextInput = forwardRef<RichTextInputHandle, RichTextInputProps>
       onKeyUpCapture={(event) => forwardSessionQuickSwitchKeyEvent(event, 'keyup')}
       className={cn(
         'rich-text-input relative w-full overflow-y-auto overscroll-contain scrollbar-thin transition-[max-height] duration-200 ease-in-out',
+        visiblePrediction && 'grid grid-cols-1',
         isManuallyCollapsed
           ? 'max-h-[101px]'
           : isExpanded ? 'max-h-[500px]' : 'max-h-[200px]',
@@ -1141,7 +1184,24 @@ export const RichTextInput = forwardRef<RichTextInputHandle, RichTextInputProps>
         className
       )}
     >
-      <EditorContent editor={editor} className="w-full" />
+      <EditorContent editor={editor} className={cn('w-full', visiblePrediction && 'col-start-1 row-start-1')} />
+      {visiblePrediction && (
+        <ComposerPredictionHint
+          key={sessionId}
+          text={visiblePrediction.text}
+          evidence={visiblePrediction.evidence}
+          editor={editor ?? undefined}
+          onAccept={() => actOnPrediction('accept')}
+          onEscapeKeyDown={event => {
+            // Radix 在捕获阶段处理 Esc，不能让依据浮层吞掉本来能忽略灰字的这一次按键。
+            if (editor && !editor.isDestroyed && event.target === editor.view.dom) {
+              handlePredictionKey(event, actOnPrediction)
+            } else {
+              onPageKey(event)
+            }
+          }}
+        />
+      )}
       {/* 折叠/展开切换按钮 — sticky 悬浮在滚动区域内 */}
       {showCollapseToggle && (
         <Tooltip>
@@ -1191,7 +1251,23 @@ export const RichTextInput = forwardRef<RichTextInputHandle, RichTextInputProps>
           white-space: normal;
           overflow-wrap: anywhere;
           opacity: 0.5;
-          font-style: ${suggestionActive ? 'italic' : 'normal'};
+          font-style: normal;
+        }
+        .rich-text-input:has(> [data-composer-prediction]) .ProseMirror p.is-editor-empty:first-child::before {
+          content: none;
+        }
+        /* 两行预览撑高网格时，行末空白也要能点进编辑器。 */
+        .rich-text-input:has(> [data-composer-prediction]) .ProseMirror {
+          height: 100%;
+        }
+        .rich-text-input > [data-composer-prediction] {
+          margin: 9px var(--editor-inset, 15px) 4px;
+        }
+        :root[data-palette].proma-main-window .conversation-column [data-composer-prediction] {
+          margin-top: 16px;
+        }
+        :root[data-palette].proma-main-window .conversation-column.welcome-home [data-composer-prediction] {
+          margin-top: clamp(15px, 2.55cqh, 22px);
         }
         .ProseMirror::-webkit-scrollbar {
           width: 3px;

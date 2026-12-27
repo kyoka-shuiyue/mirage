@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { AgentSessionMeta } from '@proma/shared'
-import { selectRecentAgentSessions } from './agent-session-list'
+import { delegatedChildProgress, selectRecentAgentSessions } from './agent-session-list'
 
 /** 只填必填字段，其余按用例需要覆盖 */
 function session(id: string, overrides: Partial<AgentSessionMeta> = {}): AgentSessionMeta {
@@ -14,6 +14,27 @@ function session(id: string, overrides: Partial<AgentSessionMeta> = {}): AgentSe
 }
 
 const idsOf = (sessions: AgentSessionMeta[]): string[] => sessions.map((item) => item.id)
+
+describe('左栏协作进度', () => {
+  test('五项返回、一项取消，收起和恢复都不能显示为全部返回', () => {
+    const ok = Array.from({ length: 5 }, (_, i) => session('site-' + i, { delegationStatus: 'completed' }))
+    const list = [...ok, session('stop', { delegationStatus: 'cancelled' })]
+    const expected = { completed: 5, total: 6, attention: true, summary: '已返回 5 / 6 · 1 项已取消' }
+    expect(delegatedChildProgress(list, new Map())).toEqual(expected)
+    expect(delegatedChildProgress(list, new Map([['stop', 'completed']]))).toEqual(expected)
+    expect(delegatedChildProgress(ok, new Map()).attention).toBe(false)
+  })
+  test('重跑及等待确认不能沿用之前的结果，失败、中断和无记录都单列', () => {
+    const tasks = [
+      session('retry', { delegationStatus: 'completed' }), session('ask', { delegationStatus: 'completed' }),
+      session('old'), session('fail', { delegationStatus: 'failed' }),
+      session('ended', { delegationStatus: 'interrupted' }), session('live'),
+    ]
+    expect(delegatedChildProgress(tasks, new Map([
+      ['retry', 'running'], ['ask', 'blocked'], ['old', 'idle'], ['live', 'completed'],
+    ]))).toEqual({ completed: 1, total: 6, attention: true, summary: '已返回 1 / 6 · 1 项失败 · 1 项已中断 · 1 项待处理 · 1 项无记录' })
+  })
+})
 
 describe('侧栏「最近任务」取数', () => {
   test('Given 三条会话 When 取最近任务 Then 按更新时间倒序', () => {

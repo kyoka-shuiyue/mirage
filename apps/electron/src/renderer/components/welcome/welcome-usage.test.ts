@@ -145,6 +145,50 @@ describe('欢迎页按窗口共享读取', () => {
     expect(store.get(usage).error).toBeTruthy()
   })
 
+  test('周一重读只保留带日期的旧统计，两个分屏共享更新，完成便切换到新的自然周', async () => {
+    const store = createStore()
+    let now = at(2)
+    const monday = Promise.withResolvers<WelcomeUsageSource>()
+    let calls = 0
+    const usage = createWelcomeUsageAtom(async () => {
+      if (++calls === 1) return buildTokenUsageReport([record(2, { input: 83 })], {}, '7d', now)
+      return monday.promise
+    }, () => now)
+    await store.set(usage)
+    const sunday = store.get(usage).data ?? undefined
+    expect(sunday?.weekTotal).toBe(83)
+    now = at(3)
+    const pending = store.set(usage, 'focus')
+    await store.set(usage, 'focus')
+    expect(calls).toBe(2)
+    expect(store.get(usage)).toMatchObject({ day: '2027-01-04', data: null, loading: true })
+    expect(store.get(usage).previousDay).toBe(sunday)
+    monday.resolve(empty(now))
+    await pending
+    expect(store.get(usage).data?.weekTotal).toBe(0)
+    expect(store.get(usage).data?.today.date).toBe('2027-01-04')
+    expect(store.get(usage).previousDay).toBeUndefined()
+  })
+
+  test('跨年重读失败不继续展示上年度数值，手动重试读取新的日期', async () => {
+    let now = at(-1)
+    const store = createStore()
+    const result = Promise.withResolvers<WelcomeUsageSource>()
+    let count = 0
+    const usage = createWelcomeUsageAtom(() => ++count === 2 ? result.promise : Promise.resolve(empty(now)), () => now)
+    await store.set(usage)
+    now = at(0)
+    const pending = store.set(usage)
+    expect(store.get(usage).previousDay?.today.date).toBe('2026-12-31')
+    result.reject(new Error('内部读取失败'))
+    await pending
+    expect(store.get(usage)).toMatchObject({ data: null, loading: false, error: '暂时无法读取本机用量' })
+    expect(store.get(usage).previousDay).toBeUndefined()
+    await store.set(usage, 'refresh')
+    expect(store.get(usage).data?.today.date).toBe('2027-01-01')
+    expect(store.get(usage).error).toBeNull()
+  })
+
   test('跨日后新请求立即生效，迟到的旧结果不能覆盖新日期', async () => {
     const store = createStore()
     let now = at(0)

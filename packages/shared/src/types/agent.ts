@@ -391,8 +391,61 @@ export interface SkillActivation {
   sources: SkillActivationSource[]
 }
 
+/** 独立复核请求的实际回执，不计入当前主模型的上下文窗口。 */
+export interface TabReviewerUsage {
+  id: string
+  timestamp: number
+  modelId: string
+  input: number
+  output: number
+  cacheRead: number
+  cacheWrite: number
+}
+
+/** 已真正开始的自动接续，仅保留复核类别。 */
+export type TabContinuationReason = 'json' | 'file' | 'code' | 'conflict' | 'testing' | 'page' | 'image' | 'integration'
+  | 'inspect' | 'refine' | 'explore' | 'compare'
+
+/** 主入口实际回读或截图的匹配结果。仅记录类别，不持久化复核样本。 */
+export type TabReviewEntry = 'original' | 'candidate' | 'recalculated' | 'unverified'
+
+/** 本轮自动复核结束的本地依据。只记录可复核的计数和类别，不留样本、文件名或模型原话。 */
+export interface TabReviewReport {
+  stop: 'entry' | 'limit' | 'noProgress' | 'pending' | 'scope' | 'waiting' | 'reviewed'
+    | 'unverified' | 'changed' | 'interrupted' | 'capacity' | 'notComparable' | 'issues'
+  /** 仅模型明确选定时记录，指总复核上限，可能还含非 Tab 的任务验收。 */
+  limit?: number
+  /** 只跟踪最初登记的同一组交付文件，逐轮记录仍待回读的份数。 */
+  remainingFiles?: number[]
+  preference?: 'original' | 'candidate'
+  comparison?: TabReviewComparison
+}
+
+export interface TabReviewComparison {
+  /** 多表核对只记份数，不持久化文件名或来源内容。 */
+  tableCount?: number
+  entryReads?: number
+  metric: 'net' | 'columns' | 'repetition' | 'titleRange' | 'views' | 'characters' | 'lines'
+  before: number
+  after?: number
+  /** 表格按全部记录计数，净额另记可逐条复算的记录数。 */
+  records?: number
+  nextRecords?: number
+  checked?: number
+  nextChecked?: number
+  /** 从原入口重新读到的实测差错数。审阅偏好或候选稿数值不能代填。 */
+  atEntry?: number
+  /** 行数、来源字段或核对覆盖有变，不从数字减少推导改善。 */
+  differentScope?: true
+}
+
 /** SDK result 消息（查询结束时返回） */
 export interface SDKResultMessage {
+  /** 兼容旧会话。新回执在收到时单独写入 tab_review_usage。 */
+  _tabReviewUsage?: TabReviewerUsage[]
+  _tabContinuations?: TabContinuationReason[]
+  _tabReviewEntry?: TabReviewEntry
+  _tabReviewReport?: TabReviewReport
   type: 'result'
   subtype: 'success' | 'error' | 'error_max_turns' | 'error_max_budget_usd' | 'error_during_execution' | (string & {})
   usage: {
@@ -422,6 +475,8 @@ export interface SDKResultMessage {
 export interface SDKSystemMessage {
   type: 'system'
   subtype?: string
+  /** tab_review_usage 仅存于本机 JSONL，读取会话正文和回填上下文时排除。 */
+  _tabReviewUsage?: TabReviewerUsage[]
   session_id?: string
   /** init: 确认的模型 */
   model?: string
@@ -494,10 +549,28 @@ export interface SDKToolProgressMessage {
   session_id?: string
 }
 
+/** 只给正在编辑的输入框。文件仅保留经过筛选的末级名称，不进模型摘要和聊天历史。 */
+export interface TabSuggestionEvidence {
+  source: 'local' | 'summary' | 'excerpt' | 'frames'
+  kind: 'conversation' | 'file' | 'read' | 'test' | 'view' | 'duplicate' | 'columns' | 'net' | 'json' | 'conflict' | 'checklist'
+  /** 同类问题涉及多份文件时，最多列三份可安全区分的本地依据。 */
+  batch?: { total: number; items: { file: string; line?: number }[] }
+  file?: string
+  line?: number
+  relatedLine?: number
+  /** 实际完整回读或复算的记录数、实际观察到的不同画面数。 */
+  count?: number
+  /** 同一批记录中，列数或净额不符的条数。 */
+  mismatches?: number
+}
+
 /** SDK prompt_suggestion 消息 */
 export interface SDKPromptSuggestionMessage {
   type: 'prompt_suggestion'
+  runStartedAt?: number
+  runGeneration?: number
   suggestion?: string
+  evidence?: TabSuggestionEvidence
   session_id?: string
 }
 
@@ -731,7 +804,7 @@ export type AgentEvent =
   // 当前是否处于计划阶段（与用户选择的权限模式分离）
   | { type: 'plan_mode_changed'; active: boolean; source: AgentPlanModeChangeSource }
   // 提示建议
-  | { type: 'prompt_suggestion'; suggestion: string }
+  | { type: 'prompt_suggestion'; suggestion: string; evidence?: TabSuggestionEvidence }
   // 模型确认（SDK 确认实际使用的模型）
   | { type: 'model_resolved'; model: string }
   // 权限模式变更（Plan → bypassPermissions 等）
@@ -765,6 +838,8 @@ export type PromaEvent =
   | { type: 'run_stopped'; startedAt?: number; runGeneration?: number }
   // 协作子会话阻塞事件上浮
   | { type: 'delegation_blocked'; delegationId: string; blockedEvent: unknown }
+  /** 子会话真正落盘后的终态；父会话无需在等待途中轮询所有会话。 */
+  | { type: 'delegation_settled'; delegationId: string; childSessionId: string; run: AgentDelegationRun; updatedAt: number }
   // 自动任务会话被用户接管（毕业）
   | { type: 'automation_graduated' }
 
@@ -953,6 +1028,8 @@ export interface AgentSessionMeta {
   delegationStatus?: AgentDelegationStatus
   /** 最近一次首派或续跑的用户消息 UUID，恢复时只回传这轮的公开答复。 */
   delegationUserMessageUuid?: string
+  /** 首派与最近的续跑记录。工具调用 ID 与当前消息绑定，避免新一轮改写旧轮的耗时。 */
+  delegationRuns?: AgentDelegationRun[]
   /** 委派深度；手动会话为 undefined，首层子会话为 1 */
   delegationDepth?: number
   /** 委派目标摘要，便于 UI 展示和追溯 */
@@ -968,6 +1045,16 @@ export type AgentDelegationRole = 'explore' | 'research' | 'implement' | 'review
 
 /** Agent 委派子会话的运行状态（interrupted：应用退出时仍在运行，重启后无法续跑） */
 export type AgentDelegationStatus = 'running' | 'completed' | 'failed' | 'cancelled' | 'interrupted'
+
+export interface AgentDelegationRun {
+  toolUseId: string
+  /** 老会话首次启用精确计时时可能已经是续跑。 */
+  followUp?: true
+  userMessageUuid: string
+  startedAt: number
+  completedAt?: number
+  status: AgentDelegationStatus
+}
 
 /**
  * Agent 持久化消息

@@ -14,6 +14,7 @@ import {
   type AgentRuntimeState,
 } from '@proma/shared'
 import { PiAgentAdapter, type PiAgentQueryOptions } from '../main/lib/adapters/pi-agent-adapter'
+import { validTabReviewMaterial, type TabReviewMaterial } from '../main/lib/tab-review-material'
 import { getParentRequestTimeoutMs } from './agent-runtime-request-timeout'
 
 type MessagePortLike = {
@@ -35,6 +36,8 @@ type PendingParentRequest = {
   timer: ReturnType<typeof setTimeout>
   cleanup: () => void
   queryId?: string
+  sessionId?: string
+  method: string
   onProgress?: (partial: unknown) => void
 }
 type ActiveQuery = {
@@ -197,9 +200,21 @@ function handleQueryStart(request: RuntimeRequest): void {
       return batches.map((batch) => ({ ...batch, tools: createProxyCustomTools(active, batch.tools) }))
     },
   } : undefined
+  const tab = queryInput.tabCompletion as PiAgentQueryOptions['tabCompletion']
   const utilityInput = {
     ...queryInput,
     mcpSource,
+    canContinueTab: (signal?: AbortSignal) => requestParent<boolean>(
+      AGENT_RUNTIME_METHODS.CAPABILITY_TAB_CAN_CONTINUE, { queryId, sessionId }, signal,
+    ),
+    consultTab: (prompt: string, signal: AbortSignal, material?: TabReviewMaterial) => {
+      if (!tab?.consult || (material !== undefined && (tab.shareArtifacts !== true || !validTabReviewMaterial(material)))) {
+        return Promise.resolve(null)
+      }
+      return requestParent<string | null>(
+        AGENT_RUNTIME_METHODS.CAPABILITY_TAB_REVIEW, { queryId, sessionId, prompt, ...(material && { material }) }, signal,
+      )
+    },
     canUseTool: (toolName: string, toolInput: Record<string, unknown>, options: Record<string, unknown>) => requestParent(
       AGENT_RUNTIME_METHODS.CAPABILITY_CAN_USE_TOOL,
       { queryId, sessionId, toolName, input: toolInput, options: serializeCanUseToolOptions(options) },
@@ -380,6 +395,8 @@ function requestParent<Result = unknown>(
       timer,
       cleanup,
       queryId: request.queryId,
+      sessionId: request.sessionId,
+      method,
       onProgress,
     })
     if (signal) {
@@ -408,6 +425,8 @@ function requestParent<Result = unknown>(
 function resolveParentRequest(response: AgentRuntimeResponse): void {
   const pending = parentRequests.get(response.requestId)
   if (!pending) return
+  if ((pending.method === AGENT_RUNTIME_METHODS.CAPABILITY_TAB_REVIEW || pending.method === AGENT_RUNTIME_METHODS.CAPABILITY_TAB_CAN_CONTINUE)
+    && (response.method !== pending.method || response.sessionId !== pending.sessionId || response.queryId !== pending.queryId)) return
   parentRequests.delete(response.requestId)
   pending.cleanup()
   if (response.ok) pending.resolve(response.payload)

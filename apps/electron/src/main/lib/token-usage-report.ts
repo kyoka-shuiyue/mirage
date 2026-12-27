@@ -7,6 +7,7 @@ import type {
 } from '@proma/shared'
 import { MODEL_PRICING_VERSION } from './model-pricing'
 import { effectiveModelPrice, readTokenModelPrices } from './token-model-prices'
+import { isTabReviewUsageMessage } from './tab-review-usage'
 
 type Buckets = Pick<TokenUsageBreakdown, 'input' | 'output' | 'cacheRead' | 'cacheWrite'>
 export interface UsageRecord extends Buckets {
@@ -18,6 +19,8 @@ export interface UsageRecord extends Buckets {
   requestId?: string
   estimatedTime?: boolean
   sourceSession?: string
+  /** 旧 result 的复核用量已写入运行汇总，新独立回执只存于 JSONL。 */
+  tabReviewSource?: 'result' | 'standalone'
 }
 
 export interface SessionInfo {
@@ -64,10 +67,13 @@ export function parseSessionUsage(text: string, session: string, kind: UsageReco
     if (!sumOf(r)) return
     if (!r.requestId) { anonymous.push(r); return }
     const prev = ids.get(r.requestId)
-    if (!prev || sumOf(r) > sumOf(prev)) ids.set(r.requestId, r)
+    const best = prev && sumOf(prev) >= sumOf(r) ? prev : r
+    // 同一回执若同时存在于两种格式，旧汇总已经包含它，不受两行先后顺序影响。
+    if (prev?.tabReviewSource === 'result' || r.tabReviewSource === 'result') best.tabReviewSource = 'result'
+    ids.set(r.requestId, best)
   }
   for (const line of text.split('\n')) {
-    if (!line.includes('"usage"') && !line.includes('"tokenUsage"')) continue
+    if (!line.includes('"usage"') && !line.includes('"tokenUsage"') && !line.includes('"_tabReviewUsage"')) continue
     let row: Record<string, unknown>
     try { row = JSON.parse(line) as Record<string, unknown> } catch { continue }
     if (!row || typeof row !== 'object') continue
@@ -80,6 +86,17 @@ export function parseSessionUsage(text: string, session: string, kind: UsageReco
           input: num(part.input), output: num(part.output), cacheRead: num(part.cacheRead), cacheWrite: num(part.cacheWrite) })
       }
       continue
+    }
+    const standaloneTabReview = isTabReviewUsageMessage(row)
+    if (kind === 'agent' && (row.type === 'result' || standaloneTabReview) && Array.isArray(row._tabReviewUsage)) {
+      for (const part of row._tabReviewUsage) {
+        if (!part || typeof part.id !== 'string' || !part.id || typeof part.modelId !== 'string' || !part.modelId) continue
+        const t = toMs(part.timestamp) || toMs(row._createdAt)
+        keep({ t: t || fallbackTime, estimatedTime: !t, session, kind, model: part.modelId, requestId: 'tab-review:' + part.id,
+          tabReviewSource: standaloneTabReview ? 'standalone' : 'result',
+          sourceSession: typeof row.session_id === 'string' ? row.session_id : undefined,
+          input: num(part.input), output: num(part.output), cacheRead: num(part.cacheRead), cacheWrite: num(part.cacheWrite) })
+      }
     }
     if (row.type !== 'assistant') continue
     const message = row.message as { usage?: Record<string, unknown>; model?: unknown; id?: unknown } | undefined

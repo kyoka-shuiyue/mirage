@@ -11,6 +11,35 @@ function rec(partial: Partial<UsageRecord>): UsageRecord {
 }
 
 describe('Token 用量报告', () => {
+  test('给定主模型和咨询模型的不同回执，重复快照不翻倍，不能把主 result 再算一遍', () => {
+    const review = { id: 'one', modelId: 'advisor', timestamp: now, input: 2, output: 3, cacheRead: 4, cacheWrite: 5 }
+    const entry = JSON.stringify({ type: 'result', session_id: 'root', usage: { input_tokens: 30 },
+      _tabReviewUsage: [null, review, { ...review, id: '' }] })
+    const lines = [JSON.stringify({ type: 'assistant', uuid: 'one', _createdAt: now, message: { model: 'main', usage: { input_tokens: 30 } } }),
+      entry, entry].join('\n')
+    expect(parseSessionUsage(lines, 'root', 'agent', now)).toMatchObject([
+      { requestId: 'one', model: 'main', input: 30 },
+      { requestId: 'tab-review:one', sourceSession: 'root', model: 'advisor', input: 2, output: 3, cacheRead: 4, cacheWrite: 5 },
+    ])
+    expect(parseSessionUsage(entry, 'root', 'chat', now)).toEqual([])
+  })
+  test('给定独立复核回执及历史 result 副本，按回执 ID 去重且只识别专用的系统记录', () => {
+    const receipt = { id: 'one', modelId: 'review', timestamp: now, input: 5, output: 3, cacheRead: 4, cacheWrite: 2 }
+    const row = { type: 'system', subtype: 'tab_review_usage', session_id: 'root', _tabReviewUsage: [receipt] }
+    const text = [row, row, { type: 'result', _tabReviewUsage: [receipt] },
+      { ...row, subtype: 'status', _tabReviewUsage: [{ ...receipt, id: 'ignored' }] },
+      { ...row, _tabReviewUsage: [{ ...receipt, id: 'another' }] },
+    ].map(item => JSON.stringify(item)).join('\n')
+    const records = parseSessionUsage(text, 'root', 'agent', now)
+    expect(records.map(item => item.requestId)).toEqual(['tab-review:one', 'tab-review:another'])
+    expect(parseSessionUsage(text, 'root', 'chat', now)).toEqual([])
+    const copy = parseSessionUsage(text, 'fork', 'agent', now)
+    const unique = deduplicateHistory([...copy, ...records], { root: { title: '根' }, fork: { title: '分支' } })
+    expect(unique.map(item => item.session)).toEqual(['root', 'root'])
+    expect(buildTokenUsageReport(unique, {}, 'all', now).byModel).toMatchObject([
+      { modelId: 'review', total: 28, records: 2, input: 10, output: 6, cacheRead: 8, cacheWrite: 4 },
+    ])
+  })
   test('Given 会话 JSONL When 解析 Then 只取带 usage 的 assistant，同一 uuid 取用量最完整的一条', () => {
     const lines = [
       JSON.stringify({ type: 'user', message: { content: [] } }),

@@ -2,19 +2,42 @@
   <a href="https://www.bilibili.com/video/BV1sdSJzgEXs/"><img src="./assets/readme/mirage-signature.png" width="100%" alt="在哔哩哔哩观看 Mirage 产品演示。Mirage 镜花水月，湖面上的蓝色月牙与白莲"></a>
 </p>
 
-<p align="center"><b>Mirage 是本地优先的桌面 AI Agent。</b>让不同模型分工，在同一个窗口里改代码、跑命令、看网页。</p>
+<p align="center"><b>Mirage 是本地优先的桌面 AI Agent。</b><br>让模型分工写代码、跑命令、验证网页。</p>
 
-<p align="center"><b>简体中文</b> · <a href="./README.en.md">English</a> · <a href="https://github.com/kyoka-shuiyue/mirage/releases/tag/0.19.147-mk.147">下载 Windows x64 安装包</a> · <a href="#快速开始">从源码启动</a> · <a href="#功能图鉴">全部功能</a></p>
-
-<p align="center"><b><a href="https://www.bilibili.com/video/BV1sdSJzgEXs/">观看演示 · 2 分 30 秒</a></b>　·　<a href="https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/Lunar-Seas.zip">下载片中的《月面志》（ZIP）</a></p>
+<p align="center"><b><a href="https://github.com/kyoka-shuiyue/mirage/releases/tag/0.19.148-mk.148">下载 Windows 版</a></b>  ·  <a href="https://github.com/kyoka-shuiyue/mirage/releases/download/0.19.148-mk.148/Mirage-Update-148.mp4">42 秒看更新</a>  ·  <a href="./README.en.md">English</a></p>
 
 <p align="center">
-  <img src="./assets/readme/studio-day.webp" width="100%" alt="Mirage 开发版实窗。经典蓝底色透出新月与湖面，输入框里写着制作可旋转月球的要求，下方是示例用量日历。">
+  <img src="./assets/readme/studio-day.webp" width="100%" alt="Mirage 经典蓝壁纸实窗。输入框里正在询问日结表差额，下方是最近 13 周的 Token 用量。">
 </p>
 
-<p align="center">经典蓝 · <a href="./assets/readme/studio-night.webp">看深色效果</a> · <a href="./assets/readme/mirage-daybreak.png">新月湖景壁纸原图</a></p>
+<p align="center">经典蓝  ·  <a href="./assets/readme/studio-night.webp">深色界面</a>  ·  <a href="./assets/readme/mirage-daybreak.png">湖景壁纸</a>  ·  <a href="./assets/readme/token-day.png">用量日历</a></p>
 
-> 当前源码和 Windows x64 安装包均为 **0.19.147-mk.147**。安装包未签名，发布页提供 SHA-256。截图和视频录自 mk.132–135，使用示例会话和用量。
+> 源码和 Windows x64 安装包均为 **0.19.148-mk.148**。安装包未签名，[发布页](https://github.com/kyoka-shuiyue/mirage/releases/tag/0.19.148-mk.148)提供 SHA-256。
+
+<p align="center"><a href="#快速开始">从源码启动</a>  ·  <a href="#功能图鉴">功能图鉴</a>  ·  <a href="https://www.bilibili.com/video/BV1sdSJzgEXs/">2 分半演示</a></p>
+
+## 第 5 行多算了 135.79 元
+
+31 天的日结表里，有一天的净额对不上。在这次演示中，Mirage 读回了交付文件，逐行算了一遍「实收减退款」，把差额和建议写在输入框里。
+
+<p align="center">
+  <img src="./assets/readme/tab-evidence.png" width="100%" alt="Tab 建议的依据。day.csv 第 5 行，已核对 31 条，其中 1 条不符，净额多算了 135.79 元。">
+</p>
+
+把鼠标放到灰字上，或按 **F2** 看依据。按 **Tab** 填入草稿，改好再发。按 **Esc** 忽略，也可以直接输入自己的话。 [看 7 秒操作回放](./assets/readme/tab-preview.gif)
+
+<details>
+<summary><b>用这两张表自己试一次</b></summary>
+
+[下载样表（ZIP）](https://github.com/kyoka-shuiyue/mirage/releases/download/0.19.148-mk.148/Mirage-example-day-check.zip)，解压后用 `data` 文件夹新建项目。选好 Agent 模型，发出下面这段话。
+
+> 以 source.csv 为准，逐日核对 day.csv，检查净额等于实收减退款。金额单位是万元。保留两份原件，把修好的 31 条记录另存为 checked.csv。再打开新文件逐行复算，用元报告原表的差额和修正后的合计。
+
+第 5 行是 04 日。当天正确净额为 **10,503,717.24 元**，全月合计 **320,607,674.14 元**。模型可能一次就算对，届时无需接续。
+
+在「设置 → 通用设置 → Agent 续接」里，可以分别开关「Tab 建议」和「Persistent 自动接续」。复核默认在本地进行。选用主模型或单独的复核模型后，本轮任务、结果和相关摘要会发给所选模型，可能产生额外费用。允许附带成品节选或画面需另开「分享成品片段」。
+
+</details>
 
 ## Fusion · 让两个模型分工
 
@@ -56,7 +79,7 @@
   <img src="./assets/readme/lunar-note.webp" width="100%" alt="开发版网页批注局部放大。光照滑杆下方是框选缩略图、修改建议和「加入草稿」按钮。">
 </p>
 
-开发版在批注旁保留选区缩略图，点「看全图」能找回原来的位置。截图只暂存在本机内存里。点「加入草稿」后，位置和建议会写入你选的 Agent 输入框，由你确认发送。「继续修改」只带上已添加且未完成的批注。
+批注旁会留下选区缩略图，点「看全图」就能找回框选的位置。截图只暂存在本机内存里。点「加入草稿」后，位置和建议会写入你选的 Agent 输入框，由你确认发送。「继续修改」只带上已添加且未完成的批注。
 
 [看完整分屏](./assets/readme/lunar-split.webp) · [回看框选位置](./assets/readme/lunar-place.webp) · [看浅色界面](./assets/readme/lunar-cream.webp)
 
@@ -66,22 +89,23 @@
 
 ## Ultra 和 Persistent 怎么选
 
+**[Ultra](./apps/electron/default-skills/ultra/SKILL.md) 适合把几件独立的事同时做。** 比如两个站点各自盘库存。东站先交回 41 件，点那一行就能在[右栏看明细](./assets/readme/ultra-detail.png)。西站继续盘点，等两边都完成，主 Agent 再核对总数。
+
 <p align="center">
-  <img src="./assets/readme/mode-ultra.webp" width="48%" alt="思考面板中选中 Ultra 协作的实窗截图">
-  <img src="./assets/readme/mode-persistent.webp" width="48%" alt="思考面板中选中 Persistent 持久模式的实窗截图">
+  <img src="./assets/readme/ultra-progress.png" width="100%" alt="Ultra 并行协作。2 个任务已返回 1 个，东站盘点已返回，西站交叉复核仍在执行。">
 </p>
 
-<p align="center">查看原图 · <a href="./assets/readme/mode-ultra.webp">Ultra</a> · <a href="./assets/readme/mode-persistent.webp">Persistent</a></p>
+**[Persistent](./apps/electron/default-skills/persistent/SKILL.md) 适合把一件事跟到验收。** 还是那份日结表，打开自动接续后，Agent 先核对差额，修好再读回文件。展开「执行过程」可以看到两次接续的顺序、复算了多少条，以及为什么停下。
 
-**[Ultra](./apps/electron/default-skills/ultra/SKILL.md) 适合几件事同时做。** 比如让不同的子 Agent 分别核对月海坐标、试手机布局、检查图片导出。主 Agent 收齐结果后再一起复核。
+<p align="center">
+  <img src="./assets/readme/persistent-progress.png" width="100%" alt="Persistent 自动接续 2 次。净额不符从 1 条降到 0 条，已复算 31 条，已从交付入口复核改稿。">
+</p>
 
-**[Persistent](./apps/electron/default-skills/persistent/SKILL.md) 适合需要多轮检查的任务。** 比如要让手机上也能导出图片，Agent 可以先检查按钮是否被挡住，修好后再导出，打开文件核对尺寸。只要目标还没完成、下一步明确，它就会接着做。遇到阻塞或需要你授权时会停下，你也可以随时暂停或停止。
-
-在思考面板里二选一。两种模式都能配合 Fusion 使用，也都可能增加 Token 用量。图中的用量提示来自开发版，实际消耗因任务而异。
+主模型规划时可以按任务难度选定复核上限，范围是 **5 到 20 轮**。如果主模型没有指定，复核模型可以在首次核对时选。即使上限为 20 轮，第 2 轮核对通过也可以收工。没有新进展或需要你确认时会提前停，你也可以随时暂停或停止。Ultra 和 Persistent 在思考面板里二选一，都能和 Fusion 搭配，可能增加 Token 用量。
 
 ## 八款主题与五种壁纸底色
 
-在开发版里关闭壁纸，可以从 [八款独立主题](./assets/readme/palettes.webp) 里选。五款浅色，三款深色，明暗之间没有固定配对。比如 [云笺](./assets/readme/court.webp) 的输入框边缘泛着淡黄的光，[暖炭微光](./assets/readme/carbon.webp) 把亮点放在两侧。
+关闭壁纸后，可以从 [八款独立主题](./assets/readme/palettes.webp) 里选。五款浅色，三款深色，明暗之间没有固定配对。比如 [云笺](./assets/readme/court.webp) 的输入框边缘泛着淡黄的光，[暖炭微光](./assets/readme/carbon.webp) 把亮点放在两侧。
 
 开启壁纸后，只在 [五种底色](./assets/readme/bases.webp) 中选择，分别是澄海白、松枝绿、陶砂杏、经典蓝和石墨灰。透明度和模糊可以单独调。Mirage 分别记住主题和壁纸底色，切换时不用重新选。
 
@@ -148,7 +172,9 @@
 <details>
 <summary><b>05　Token 用量、缓存与成本</b></summary>
 
-欢迎页有活跃日历。「Token 用量」可以在今天、近 7 天、近 30 天和全部之间切换，按天查看会话和模型排行。普通输入、输出、缓存读取和缓存写入分开统计。 [按天查看用量](./assets/readme/calendar.webp)
+首页的用量日历显示近 13 周。点一个方格看[当天用量和截至当天的 7 天趋势](./assets/readme/token-day.png)。聚焦日历后可用 Page Up 和 Page Down 翻页，点「今天」回到当前日期。
+
+「Token 用量」可以在今天、近 7 天、近 30 天和全部之间切换，按天查看会话和模型排行。普通输入、输出、缓存读取和缓存写入分开统计。 [按天查看用量](./assets/readme/calendar.webp)
 
 主会话汇总子 Agent 的用量，单独打开子会话可以看它自己的消耗。每个模型可分别设置四类单价，单位为美元 / 百万 Token。当前价格用于重算估值，缺少价格会标为未计价，实际费用以渠道账单为准。 [按模型设置单价](./assets/readme/usage.webp)
 
@@ -165,7 +191,7 @@
 
 ## 快速开始
 
-从源码启动 Mirage **mk.147**，需要 Git 和 [Bun](https://bun.sh/) 1.3 或更高版本。
+从源码启动 Mirage **mk.148**，需要 Git 和 [Bun](https://bun.sh/) 1.3 或更高版本。
 
 ```bash
 git clone https://github.com/kyoka-shuiyue/mirage.git
@@ -204,4 +230,8 @@ Mirage 从 [Proma 社区版](https://github.com/proma-ai/Proma) 衍生而来。�
 
 本项目采用 [GNU AGPL-3.0](./LICENSE)。Proma 部分版权归原作者所有。Mirage 修改与新增部分版权归 [kyoka-shuiyue](https://github.com/kyoka-shuiyue) 所有。第三方组件保留各自的许可与署名。
 
-<!-- README 1.0.7 · Mirage 0.19.147-mk.147 · UI previews mk.132–135 · 2026-12-27 -->
+更新短片与日结、盘点、首页实窗录自 mk.148。演示中的业务数据为合成数据，模型回复由本机脚本控制。手动和自动复核分别录制，剪辑时压缩了等待时间。完整演示及部分图鉴录自 mk.132–135。
+
+更新短片配乐为 Scott Buckley 的 [Electric Dreams](https://www.scottbuckley.com.au/library/electric-dreams/)，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用，已剪辑和混音。
+
+<!-- README 1.0.8 · Mirage 0.19.148-mk.148 · UI previews mk.148, mk.132–135 · 2026-12-28 -->

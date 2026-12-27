@@ -52,6 +52,7 @@ import { convertLegacyMessage } from '@proma/session-core'
 import { assertEnabledModelForChannel } from './agent-model-selection'
 import { copyForkWorkspaceFiles } from './agent-fork-workspace-copy'
 import { collectAgentTitleContext, DEFAULT_AGENT_TITLE } from './agent-session-title'
+import { isTabReviewUsageMessage } from './tab-review-usage'
 
 /**
  * 会话索引文件格式
@@ -393,7 +394,7 @@ interface NewSessionOptions extends Partial<Pick<AgentSessionMeta,
 interface NewDelegation extends Required<Pick<AgentSessionMeta,
   'parentSessionId' | 'rootSessionId' | 'sourceDelegationId' | 'delegationRole' | 'delegationUserMessageUuid'
   | 'delegationGoal' | 'permissionMode'
->>, Pick<AgentSessionMeta, 'sourceAutomationId' | 'reasoningLevel'> {}
+>>, Pick<AgentSessionMeta, 'sourceAutomationId' | 'reasoningLevel' | 'delegationRuns'> {}
 
 /** 仅供主进程协作工具调用。子会话首次写入即带有归属与权限，避免两次落盘之间出现无主记录。 */
 export function createDelegatedAgentSession(
@@ -482,6 +483,7 @@ export function getAgentSessionMessages(id: string): AgentMessage[] {
     const raw = readFileSync(filePath, 'utf-8')
     const lines = raw.split('\n').filter((line) => line.trim())
     return parseJsonlLenient<AgentMessage>(lines, `读取会话消息 (${id})`)
+      .filter(message => !isTabReviewUsageMessage(message))
   } catch (error) {
     console.error(`[Agent 会话] 读取消息失败 (${id}):`, error)
     return []
@@ -608,7 +610,9 @@ export function getAgentSessionSDKMessages(id: string): SDKMessage[] {
   try {
     const raw = readFileSync(filePath, 'utf-8')
     const lines = raw.split('\n').filter((line) => line.trim())
-    return parseJsonlLenient<unknown>(lines, `读取 SDKMessage (${id})`).map(normalizePersistedSDKMessage)
+    return parseJsonlLenient<unknown>(lines, `读取 SDKMessage (${id})`)
+      .filter(message => !isTabReviewUsageMessage(message))
+      .map(normalizePersistedSDKMessage)
   } catch (error) {
     console.error(`[Agent 会话] 读取 SDKMessage 失败 (${id}):`, error)
     return []
@@ -624,7 +628,7 @@ export function getAgentSessionSDKMessages(id: string): SDKMessage[] {
  */
 export function updateAgentSessionMeta(
   id: string,
-  updates: Partial<Pick<AgentSessionMeta, 'title' | 'channelId' | 'modelId' | 'sdkSessionId' | 'piSessionFile' | 'piEntryBindings' | 'codexFastMode' | 'ultraMode' | 'persistentMode' | 'fusionWorker' | 'reasoningLevel' | 'openAIThinkingLevel' | 'workspaceId' | 'activeWorktree' | 'pinned' | 'starred' | 'archived' | 'isDraft' | 'attachedDirectories' | 'attachedFiles' | 'forkSourceDir' | 'explorationParentSessionId' | 'explorationSourceMessageId' | 'explorationSourceLabel' | 'explorationTitleInitializedAt' | 'stoppedByUser' | 'permissionMode' | 'chatMode' | 'goal' | 'completedButUnconfirmed' | 'sourceAutomationId' | 'automationGraduated' | 'parentSessionId' | 'rootSessionId' | 'sourceDelegationId' | 'delegationRole' | 'delegationStatus' | 'delegationUserMessageUuid' | 'delegationDepth' | 'delegationGoal'>>,
+  updates: Partial<Pick<AgentSessionMeta, 'title' | 'channelId' | 'modelId' | 'sdkSessionId' | 'piSessionFile' | 'piEntryBindings' | 'codexFastMode' | 'ultraMode' | 'persistentMode' | 'fusionWorker' | 'reasoningLevel' | 'openAIThinkingLevel' | 'workspaceId' | 'activeWorktree' | 'pinned' | 'starred' | 'archived' | 'isDraft' | 'attachedDirectories' | 'attachedFiles' | 'forkSourceDir' | 'explorationParentSessionId' | 'explorationSourceMessageId' | 'explorationSourceLabel' | 'explorationTitleInitializedAt' | 'stoppedByUser' | 'permissionMode' | 'chatMode' | 'goal' | 'completedButUnconfirmed' | 'sourceAutomationId' | 'automationGraduated' | 'parentSessionId' | 'rootSessionId' | 'sourceDelegationId' | 'delegationRole' | 'delegationStatus' | 'delegationRuns' | 'delegationUserMessageUuid' | 'delegationDepth' | 'delegationGoal'>>,
   options?: { autoTitle: 'pending' | 'final' },
 ): AgentSessionMeta {
   const index = readIndex()
@@ -1286,6 +1290,9 @@ export function markRunningDelegationsAsInterrupted(): number {
   for (const session of index.sessions) {
     if (session.sourceDelegationId && session.delegationStatus === 'running') {
       session.delegationStatus = 'interrupted'
+      const last = session.delegationRuns?.at(-1)
+      if (last?.status === 'running') last.status = 'interrupted'
+      // 重启时刻不能当作真实的交付时间。
       session.updatedAt = Date.now()
       count++
     }

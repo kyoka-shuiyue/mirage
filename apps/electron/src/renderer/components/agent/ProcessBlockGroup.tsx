@@ -6,8 +6,12 @@ import { ROW_REVEAL_DURATION_MS, findArrivedKeys, planRowReveals } from './row-r
 import { getToolDisplayName, getToolIcon } from './tool-utils'
 import { groupCommandRuns, toolFailed, type ToolResults } from './command-runs'
 import { buildProcessNotes } from './process-notes'
+import { reviewNotice, reviewStepLabel, TabReviewSummary, usableReviewReport } from './TabReviewSummary'
 import type {
   SDKContentBlock,
+  TabContinuationReason,
+  TabReviewEntry,
+  TabReviewReport,
   SDKToolUseBlock,
   SDKTextBlock,
   SDKThinkingBlock,
@@ -19,6 +23,9 @@ interface ProcessBlockGroupProps {
   isStreaming?: boolean
   stoppedByUser?: boolean
   preparingTools?: ReadonlySet<SDKContentBlock>
+  continuations?: readonly TabContinuationReason[]
+  reviewEntry?: TabReviewEntry
+  reviewReport?: TabReviewReport
   /** 惰性生成过程项；流式与历史态均渲染完整内容。 */
   renderChildren: () => React.ReactNode
   // 该过程组是否为整条消息的末尾项：是则流式中保留最后一段为正常显示，
@@ -142,6 +149,31 @@ export function stabilizeProcessBlockReferences(
   return previous
 }
 
+const continuationLabels: Record<TabContinuationReason, string> = {
+  json: '核对 JSON 格式', file: '核对交付文件', code: '检查代码改动', conflict: '核对合并标记', testing: '复验测试结果',
+  page: '核对页面与交互', image: '查看图片', integration: '检查模块衔接',
+  inspect: '补充核验', refine: '打磨细节', explore: '尝试另一版', compare: '对照择优',
+}
+
+const entryLabels: Record<TabReviewEntry, string> = {
+  original: '已从交付入口复核原稿',
+  candidate: '已从交付入口复核改稿',
+  recalculated: '已从交付入口复算修正后的净额',
+  unverified: '交付入口尚未核实',
+}
+
+/** 长任务常分批回读多份文件。只合并相邻的同类复核，实际接续次数与先后顺序不变。 */
+function groupContinuations(checks: readonly string[]): string[] {
+  const steps: string[] = []
+  for (let i = 0; i < checks.length;) {
+    const start = i
+    const label = checks[i++]!
+    while (checks[i] === label) i++
+    steps.push(i - start > 1 ? label + ' × ' + (i - start) : label)
+  }
+  return steps
+}
+
 function buildProcessGroupSummary(blocks: SDKContentBlock[]): string {
   let toolCount = 0
   let messageCount = 0
@@ -220,7 +252,8 @@ const StableProcessChild = React.memo(
 )
 
 export function ProcessBlockGroup({
-  blocks, toolResults, isStreaming, stoppedByUser, preparingTools, renderChildren, isMessageTail = false,
+  blocks, toolResults, isStreaming, stoppedByUser, preparingTools, continuations, reviewEntry, reviewReport,
+  renderChildren, isMessageTail = false,
 }: ProcessBlockGroupProps): React.ReactElement {
   const initialDisplayMode: ProcessGroupDisplayMode = !isStreaming
     ? 'collapsed'
@@ -432,6 +465,13 @@ export function ProcessBlockGroup({
     () => buildProcessGroupSummary(blocks),
     [blocks],
   )
+  const report = usableReviewReport(reviewReport)
+  const notice = reviewNotice(report)
+  const checks = continuations?.filter(key => typeof key === 'string' && Object.hasOwn(continuationLabels, key))
+    .map(key => reviewStepLabel(key, continuationLabels[key], report)) ?? []
+  const checkSteps = groupContinuations(checks)
+  const entry = continuations?.includes('compare') && typeof reviewEntry === 'string' && Object.hasOwn(entryLabels, reviewEntry)
+    ? entryLabels[reviewEntry] : undefined
   const toolNames = React.useMemo(() => buildProcessGroupToolNames(blocks), [blocks])
   const visibleToolNames = toolNames.slice(0, MAX_PROCESS_GROUP_ICONS)
   const hiddenToolCount = Math.max(0, toolNames.length - visibleToolNames.length)
@@ -555,6 +595,16 @@ export function ProcessBlockGroup({
           )}
         />
         <span className="min-w-0 truncate text-[14px] text-muted-foreground">{summary}</span>
+        {checks.length > 0 && (
+          <span
+            data-tab-continuations={checks.length}
+            title={[checkSteps.join('、'), entry, notice].filter(Boolean).join(' · ')}
+            className="min-w-0 truncate rounded-md bg-foreground/[.045] px-1.5 py-0.5 text-xs text-muted-foreground"
+          >
+            {isContentExpanded && checks.length === 1 ? '自动接续 · ' + checks[0] : '自动接续 ' + checks.length + ' 次'}
+            {!isContentExpanded && notice && ' · ' + notice}
+          </span>
+        )}
         {visibleToolNames.length > 0 && (
           <span className="flex shrink-0 items-center gap-1 text-muted-foreground/60">
             {visibleToolNames.map((toolName) => {
@@ -600,6 +650,22 @@ export function ProcessBlockGroup({
           }}
         >
           <div ref={contentInnerRef} className="space-y-2">
+            {report && checks.length > 0 ? (
+              <TabReviewSummary report={report} entry={reviewEntry} entryText={entry} steps={checks.length > 1 ? checkSteps : []} />
+            ) : (
+              <>
+                {checks.length > 1 && (
+                  <p className="text-sm text-muted-foreground" data-agent-history-selection-excluded="true">
+                    复核顺序 · {checkSteps.join(' → ')}
+                  </p>
+                )}
+                {entry && (
+                  <p data-tab-entry={reviewEntry} className="text-sm text-muted-foreground" data-agent-history-selection-excluded="true">
+                    {entry}
+                  </p>
+                )}
+              </>
+            )}
             {renderContentChildren()}
           </div>
         </div>

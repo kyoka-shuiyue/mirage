@@ -591,6 +591,8 @@ export function ThinkingLevelPicker({
       {/* 主会话预留两行说明高度，切到协作模式时滑条位置不变。 */}
       <div
         aria-live="polite"
+        title={hint.detail}
+        aria-description={hint.detail}
         className={cn(
           'mt-2.5 flex items-center justify-center gap-1 text-center text-xs leading-4',
           ultraSupported ? 'min-h-8' : 'min-h-4',

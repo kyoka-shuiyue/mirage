@@ -50,6 +50,15 @@ function actionForTool(name: string): string {
   }
 }
 
+// 只用固定参数辨认画布手势。不能据派发回执推断相机已经转动或缩放成功。
+function canvasAction(block: SDKToolUseBlock): string | undefined {
+  const input = block.input
+  if (block.name === 'BrowserDrag' && typeof input?.canvasDirection === 'string'
+    && ['left', 'right', 'up', 'down'].includes(input.canvasDirection)) return '向画布发送拖动手势'
+  if (block.name === 'BrowserScroll' && input?.canvasWheel === true && typeof input.deltaY === 'number'
+    && Number.isFinite(input.deltaY) && input.deltaY !== 0) return '向画布发送滚轮操作'
+}
+
 // 前后连续的预览、读取与截图归为同一次查看。点击、填写等操作单列，不推断页面通过了验收。
 function purposeForTool(name: string, action: string): string {
   if (['Read', 'Glob', 'Grep', 'LS'].includes(name)) return '查看文件信息'
@@ -180,13 +189,17 @@ export function buildProcessNotes(
       continue
     }
 
-    const action = actionForTool(block.name)
-    const purpose = purposeForTool(block.name, action)
+    const gesture = canvasAction(block as SDKToolUseBlock)
+    const capture = block.name === 'BrowserScreenshot' && stage?.purpose === '操作画布'
+    const action = gesture ?? actionForTool(block.name)
+    const purpose = gesture || capture ? '操作画布' : purposeForTool(block.name, action)
     if (!stage || stage.purpose !== purpose) {
       finish()
       stage = { index, purpose, action, explained, failed: false, pending: false, preparing: false }
       explained = false
-    } else if (stage.action !== action) {
+    } else if (capture) {
+      stage.action = '操作画布并截图'
+    } else if (stage.action !== action && stage.action !== '操作画布并截图') {
       stage.action = purpose
     }
     const failed = toolFailed(results, block)

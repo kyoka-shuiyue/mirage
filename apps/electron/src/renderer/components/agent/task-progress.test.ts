@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import type { ToolActivity } from '@/atoms/agent-atoms'
 import type { AssistantTurn, MessageGroup } from '@proma/session-core'
-import { aggregateTaskItems, isTerminalTaskStatus, latestTaskTurns, mergeTaskActivities } from './task-progress'
+import { aggregateTaskItems, isTerminalTaskStatus, latestTaskTurns, mergeTaskActivities, taskDockSummary } from './task-progress'
 
 function activity(toolName: string, input: Record<string, unknown>, result?: string): ToolActivity {
   return {
@@ -24,6 +24,10 @@ describe('任务进度聚合', () => {
 
     const items = aggregateTaskItems(activities, false)
     expect(items.map((item) => item.status)).toEqual(['completed', 'blocked', 'cancelled', 'error'])
+    expect(taskDockSummary(items)).toEqual({ completed: 1, label: '清单有失败项' })
+    expect(taskDockSummary(items.slice(0, 3))).toEqual({ completed: 1, label: '清单有受阻项' })
+    expect(taskDockSummary(items.slice(2, 3))).toEqual({ completed: 0, label: '清单有取消项' })
+    expect(taskDockSummary(items.slice(0, 1))).toEqual({ completed: 1 })
     expect(isTerminalTaskStatus('completed')).toBe(true)
     expect(isTerminalTaskStatus('cancelled')).toBe(true)
     expect(isTerminalTaskStatus('error')).toBe(true)

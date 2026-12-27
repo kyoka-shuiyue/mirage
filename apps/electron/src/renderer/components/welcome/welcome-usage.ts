@@ -76,3 +76,29 @@ export function buildWelcomeUsage(report: WelcomeUsageSource): WelcomeUsage {
     streak, activeDays: days.filter(day => day.total > 0).length, days,
   }
 }
+
+const quarterDays = 13 * 7
+export const welcomeCalendarPages = [0, 1, 2, 3] as const
+
+/** 四页各 13 个完整周位。额外的一周供最早可选日回看前六天。 */
+export function welcomePeriod(data: WelcomeUsage, page: number): WelcomeUsageDay[] {
+  const end = data.days.length - quarterDays * page
+  return data.days.slice(end - quarterDays, end).filter(day => !day.future)
+}
+
+/** 按原来的周位跨页。最近一周缺少未来日期时停在今天。 */
+export function adjacentWelcomeDay(
+  periods: readonly WelcomeUsageDay[][], page: number, date: string, delta: -1 | 1,
+): { page: number; date: string } | undefined {
+  const destination = periods[page + delta]
+  const index = periods[page]?.findIndex(day => day.date === date) ?? -1
+  if (index < 0 || !destination?.length) return
+  return { page: page + delta, date: destination[Math.min(index, destination.length - 1)]!.date }
+}
+
+/** 趋势的末点一定是所选日期，不借用所选日之后的用量。 */
+export function welcomeDaySelection(data: WelcomeUsage, days: WelcomeUsageDay[], selected?: string) {
+  const day = days.find(item => item.date === selected) ?? days.at(-1) ?? data.today
+  const end = data.days.indexOf(day) + 1
+  return { day, trend: data.days.slice(Math.max(0, end - 7), end) }
+}

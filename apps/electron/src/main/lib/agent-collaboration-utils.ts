@@ -103,8 +103,9 @@ export function buildRecoveredDelegationState(input: {
       input.session.chatMode === 'plan' ? 'plan' : input.session.permissionMode,
     ),
     status,
-    startedAt: input.session.createdAt,
-    completedAt: persistedStatus ? input.session.updatedAt : undefined,
+    startedAt: input.session.delegationRuns?.at(-1)?.startedAt ?? input.session.createdAt,
+    completedAt: input.session.delegationRuns?.length ? input.session.delegationRuns.at(-1)?.completedAt
+      : persistedStatus ? input.session.updatedAt : undefined,
   }
 }
 

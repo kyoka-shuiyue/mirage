@@ -14,7 +14,9 @@
  */
 
 import * as React from 'react'
-import { CheckCircle2, ChevronUp, ListTodo, Loader2 } from 'lucide-react'
+import { CheckCircle2, ChevronUp, CircleAlert, ListTodo, Loader2 } from 'lucide-react'
+import type { TabReviewReport } from '@proma/shared'
+import { reviewNotice, usableReviewReport } from './TabReviewSummary'
 import { cn } from '@/lib/utils'
 import type { ToolActivity } from '@/atoms/agent-atoms'
 import { ProgressBar, TaskRow } from './TaskProgressCard'
@@ -24,7 +26,7 @@ import {
   shouldClearRetainedCompactionForResumedStream,
   type ContextCompactionProgress,
 } from './TaskProgressOverlay'
-import { aggregateTaskItems, isTerminalTaskStatus, mergeTaskActivities, type TaskItem } from './task-progress'
+import { aggregateTaskItems, isTerminalTaskStatus, mergeTaskActivities, taskDockSummary, type TaskItem } from './task-progress'
 
 /** 压缩结束后的反馈保留多久（与旧小条一致） */
 const COMPACTION_RETENTION_MS = 4_000
@@ -44,11 +46,12 @@ interface TaskProgressDockProps {
   /** 仅当前 live turn 的任务工具活动，不传历史 turn。 */
   activities: ToolActivity[]
   streaming: boolean
+  reviewReport?: TabReviewReport
   /** 与 Agent 任务并列的系统级短时操作；当前用于上下文压缩。 */
   contextCompaction?: ContextCompactionProgress
 }
 
-export function TaskProgressDock({ activities, streaming, contextCompaction }: TaskProgressDockProps): React.ReactElement | null {
+export function TaskProgressDock({ activities, streaming, contextCompaction, reviewReport }: TaskProgressDockProps): React.ReactElement | null {
   const liveItems = React.useMemo(() => aggregateTaskItems(activities, false), [activities])
   const liveSignature = taskSignature(liveItems)
   const hasLiveTasks = liveItems.length > 0
@@ -108,21 +111,23 @@ export function TaskProgressDock({ activities, streaming, contextCompaction }: T
   // 没有任务时，固定在标题栏的用量入口仍独立可见。
   if (!hasDisplayTasks && !displayCompaction) return null
 
-  const completedCount = displayItems.filter((item) => isTerminalTaskStatus(item.status)).length
+  const { completed: completedCount, label: taskAlert } = taskDockSummary(displayItems)
+  const notice = !streaming && hasDisplayTasks ? reviewNotice(usableReviewReport(reviewReport)) : undefined
+  const warning = notice ?? taskAlert
   const totalCount = displayItems.length
   const currentTask = getCurrentTask(displayItems)
   const allDone = hasDisplayTasks && completedCount === totalCount
   const isRunning = streaming && (currentTask?.status === 'in_progress' || displayCompaction?.status === 'running')
   const statusIcon = isRunning
-    ? <Loader2 className="size-3.5 shrink-0 animate-spin text-blue-500" />
-    : allDone
+    ? <Loader2 className="size-3.5 shrink-0 motion-safe:animate-spin text-blue-500" />
+    : warning
+      ? <CircleAlert className="size-3.5 shrink-0 text-muted-foreground" />
+      : allDone
       ? <CheckCircle2 className="size-3.5 shrink-0 text-green-500" />
       : <ListTodo className="size-3.5 shrink-0 text-muted-foreground" />
-  const currentLabel = displayCompaction
-    ? displayCompaction.label
-    : allDone
-      ? '任务已完成'
-      : (currentTask?.activeForm ?? currentTask?.subject ?? '任务进度')
+  const currentLabel = displayCompaction?.label ?? warning ?? (allDone
+    ? '清单已完成'
+    : (currentTask?.activeForm ?? currentTask?.subject ?? '任务进度'))
 
   return (
     <div className="pointer-events-none absolute right-9 top-1 z-20 flex max-w-[min(340px,calc(100%-3.5rem))] flex-col items-end">
@@ -160,12 +165,13 @@ export function TaskProgressDock({ activities, streaming, contextCompaction }: T
         >
           <header className="flex items-center gap-2 px-3 pb-1.5 pt-2">
             {statusIcon}
-            <span className="text-[13px] font-medium text-foreground/90">任务进度</span>
+            <span className="text-[13px] font-medium text-foreground/90">{hasDisplayTasks ? '任务清单' : '任务进度'}</span>
             {hasDisplayTasks && (
               <span className="text-[11px] tabular-nums text-muted-foreground">
                 {completedCount}/{totalCount}
               </span>
             )}
+            {warning && <span data-task-notice="" className="min-w-0 truncate text-xs text-muted-foreground">{warning}</span>}
             <button
               type="button"
               aria-label="收起任务进度"

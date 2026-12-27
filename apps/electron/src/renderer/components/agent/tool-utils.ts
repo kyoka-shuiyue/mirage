@@ -124,6 +124,7 @@ export const TOOL_ICONS: Record<string, LucideIcon> = {
  */
 export function getToolIcon(toolName: string): LucideIcon {
   if (TOOL_ICONS[toolName]) return TOOL_ICONS[toolName]
+  if (toolName.startsWith('mcp__collaboration__')) return GitBranch
   if (toolName.startsWith('mcp__')) return Plug
   return Wrench
 }

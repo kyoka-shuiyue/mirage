@@ -28,6 +28,15 @@ export interface TaskItem {
   activeForm?: string
 }
 
+/** 终态还包含取消或失败，不能全部算作已经完成。 */
+export function taskDockSummary(items: TaskItem[]): { completed: number; label?: string } {
+  const completed = items.filter(item => item.status === 'completed').length
+  if (items.some(item => item.status === 'error')) return { completed, label: '清单有失败项' }
+  if (items.some(item => item.status === 'blocked')) return { completed, label: '清单有受阻项' }
+  if (items.some(item => item.status === 'cancelled')) return { completed, label: '清单有取消项' }
+  return { completed }
+}
+
 /** 保留先前步骤，同时用同一个 tool_use 的较新结果覆盖未完成快照。 */
 export function mergeTaskActivities(previous: ToolActivity[], incoming: ToolActivity[]): ToolActivity[] {
   if (incoming.length === 0) return previous

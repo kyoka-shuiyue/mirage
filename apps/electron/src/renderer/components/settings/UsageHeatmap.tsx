@@ -14,11 +14,12 @@ interface HeatDay extends TokenUsageCalendarDay {
 interface HeatmapProps {
   days: HeatDay[]
   today: string
-  colors: UsageColors
   selected?: string
   onSelect: (date: string) => void
-  welcome?: boolean
+  onChangePage?: (date: string, delta: -1 | 1) => void
 }
+
+type HeatmapVariant = { welcome: true; colors?: never } | { welcome?: false; colors: UsageColors }
 
 /** 月初对齐所在周。首尾挤不下时优先保留更新的月份。 */
 function monthLabels(days: HeatDay[], offset: number, weeks: number): React.ReactNode[] {
@@ -49,9 +50,8 @@ export function moveUsageFocus(event: React.KeyboardEvent<HTMLDivElement>, step:
   buttons.item(Math.max(0, Math.min(next, buttons.length - 1)))?.focus()
 }
 
-export function UsageHeatmap({ days, today, colors, selected, onSelect, welcome = false }: HeatmapProps): React.ReactElement {
+export function UsageHeatmap({ days, today, colors, selected, onSelect, onChangePage, welcome = false }: HeatmapProps & HeatmapVariant): React.ReactElement {
   const grid = React.useRef<HTMLDivElement>(null)
-  const [hover, setHover] = React.useState<string>()
   const [focus, setFocus] = React.useState<string>()
   const byDate = React.useMemo(() => new Map(days.map(day => [day.date, day])), [days])
   const offset = days.length ? mondayOffset(days[0]!.date) : 0
@@ -61,22 +61,19 @@ export function UsageHeatmap({ days, today, colors, selected, onSelect, welcome 
     const total = formatExactTokens(day.total) + ' Token'
     return welcome ? day.date + ' 周' + weekdays[(offset + index) % 7] + ' · ' + total : day.date + '，' + total
   }), [days, offset, welcome])
-  const active = React.useMemo(() => days.filter(day => day.total > 0).length, [days])
   const tabDay = focus && byDate.has(focus) ? focus : selected && byDate.has(selected) ? selected : days.at(-1)?.date
-  // 悬停只更新日期读数，避免每次都重新构建整年的按钮。
+  // 同一个日历仅保留一个 Tab 入口，使用方向键移动，回车确认。
   const cells = React.useMemo(() => days.map((day, i) => (
     <button
       type="button" key={day.date} className={welcome ? 'welcome-day' : undefined}
       data-date={day.date} tabIndex={day.date === tabDay ? 0 : -1} data-level={day.level}
       style={i === 0 ? { gridRowStart: offset + 1 } : undefined}
       aria-label={labels[i]} aria-current={day.date === today ? 'date' : undefined}
-      aria-pressed={welcome ? undefined : selected === day.date}
-      onPointerEnter={welcome ? () => setHover(day.date) : undefined}
+      aria-pressed={selected === day.date}
       onFocus={() => setFocus(day.date)}
       onClick={() => onSelect(day.date)}
     />
   )), [days, offset, today, tabDay, labels, onSelect, selected, welcome])
-  const index = days.findIndex(day => day.date === (hover ?? focus))
   return <div className={'usage-heatmap ' + (welcome ? 'welcome-calendar' : 'tu-calendar-chart')}
     style={{ '--weeks': weeks } as React.CSSProperties}>
     <div className="usage-months" aria-hidden="true">{months}</div>
@@ -84,21 +81,30 @@ export function UsageHeatmap({ days, today, colors, selected, onSelect, welcome 
       {weekdays.map((day, i) => <span key={day}>{i % 2 === 0 && day}</span>)}
     </div>
     <div ref={grid} className={'usage-grid ' + (welcome ? 'welcome-grid' : 'tu-grid')} role="group"
-      aria-label="每日 Token 用量热力图，方向键选日期，回车查看单日排行"
-      onPointerLeave={() => setHover(undefined)}
-      onKeyDown={event => { setHover(undefined); moveUsageFocus(event, 7) }}
+      aria-label={welcome ? '每日 Token 用量热力图，方向键移动，回车选中日期，PageUp 和 PageDown 翻页' : '每日 Token 用量热力图，方向键选日期，回车查看单日排行'}
+      aria-keyshortcuts={onChangePage ? 'PageUp PageDown' : undefined}
+      onKeyDown={event => {
+        if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+        if (onChangePage && (event.key === 'PageUp' || event.key === 'PageDown') && event.target instanceof HTMLButtonElement) {
+          const date = event.target.dataset.date
+          if (date) {
+            event.preventDefault()
+            event.stopPropagation()
+            onChangePage(date, event.key === 'PageUp' ? 1 : -1)
+          }
+          return
+        }
+        moveUsageFocus(event, 7)
+      }}
       onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocus(undefined) }}
     >
       {cells}
     </div>
-    <UsageDayPeek group={grid} days={byDate} colors={colors} />
-    <div className="usage-heat-footer">
-      {welcome && <span className="welcome-usage-detail" data-inspecting={index >= 0}>
-        {labels[index] ?? '近 ' + weeks + ' 周 · 活跃 ' + active + ' 天'}
-      </span>}
+    {colors && <UsageDayPeek group={grid} days={byDate} colors={colors} />}
+    {!welcome && <div className="usage-heat-footer">
       <span className="usage-heat-scale" aria-hidden="true">
         少{[0, 1, 2, 3, 4, 5].map(level => <i key={level} data-level={level} />)}多
       </span>
-    </div>
+    </div>}
   </div>
 }

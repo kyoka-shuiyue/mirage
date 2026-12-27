@@ -47,7 +47,7 @@ import { AgentHistorySelectionLayer } from './AgentHistorySelectionLayer'
 import { TaskProgressOverlay, type ContextCompactionProgress } from './TaskProgressOverlay'
 import { TaskProgressDock } from './TaskProgressDock'
 import { createMessageGroupRenderCache, groupMessagesForRendering } from './message-group-rendering'
-import type { AgentEventUsage, RetryAttempt, SDKAssistantMessage, SDKMessage, SDKSystemMessage, SDKTextBlock } from '@proma/shared'
+import type { AgentEventUsage, RetryAttempt, SDKAssistantMessage, SDKMessage, SDKResultMessage, SDKSystemMessage, SDKTextBlock } from '@proma/shared'
 import { getSDKCompactStatus } from '@proma/shared'
 import { agentLiveMessagesAtomFamily, agentSessionStreamingStateAtomFamily, type AgentStreamState } from '@/atoms/agent-atoms'
 import type { QuotedSelection } from '@/atoms/preview-atoms'
@@ -588,7 +588,7 @@ function AgentRunningIndicator({ startedAt }: { startedAt?: number }): React.Rea
   return (
     <div className="flex items-center gap-2 min-h-[28px]">
       <Spinner size="sm" className="text-primary/75" />
-      <span className="text-[13px] font-light text-muted-foreground/75 tabular-nums">Agent Running {formatTime(elapsed)}</span>
+      <span className="text-[13px] text-muted-foreground tabular-nums">执行中 · {formatTime(elapsed)}</span>
     </div>
   )
 }
@@ -1058,6 +1058,11 @@ export const AgentMessages = React.memo(function AgentMessages({
       .join('\u0000')
   ), [allSDKMessages])
 
+  // 上一轮的回执不能跨过本轮用户消息，也不能在下一轮流式期间短暂闪回。
+  const lastOutcome = !streaming && allSDKMessages.findLast(message => message.type === 'result' || message.type === 'user')
+  const reviewReport = lastOutcome && lastOutcome.type === 'result' && Array.isArray(lastOutcome._tabContinuations)
+    && lastOutcome._tabContinuations.length ? (lastOutcome as SDKResultMessage)._tabReviewReport : undefined
+
   // 仅扫描当前 live turn；不从持久化历史恢复任务，避免跨 turn 显示旧进度。
   const liveTaskActivities = React.useMemo(() => {
     const liveGroups = groupIntoTurns(liveMessages ?? [], sessionModelId)
@@ -1281,6 +1286,7 @@ export const AgentMessages = React.memo(function AgentMessages({
         <TaskProgressDock
           key={sessionId}
           activities={liveTaskActivities.length > 0 ? liveTaskActivities : stoppedTaskActivities}
+          reviewReport={reviewReport}
           streaming={streaming}
           contextCompaction={contextCompaction}
         />

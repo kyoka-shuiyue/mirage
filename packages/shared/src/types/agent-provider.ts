@@ -19,6 +19,8 @@ export interface SDKUserMessageInput {
 
 /** 队列消息注入选项 */
 export interface SendQueuedMessageOptions {
+  /** 插话前台原文。供本轮复核使用，不带技能、浏览器或引用会话的展开内容。 */
+  tabTask?: string
   /** 先取消当前 turn，再把消息作为新一轮用户输入发送 */
   interrupt?: boolean
   /** 当前用户输入显式引用的 Skill name（兼容历史 slug 已在编排层归一化） */

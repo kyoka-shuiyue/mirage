@@ -365,6 +365,53 @@ describe('创作时机与实物反馈', () => {
     },
   )
 
+  test.each(['current', 'cached', 'short', 'stale', 'selected', 'none', 'ultra', 'enough', 'revised', 'other', 'error', 'closing'] as const)(
+    '复杂首页只在同稿第一次拿到不同画面时给改稿机会，不用缓存或旧图凑进度 %s', kind => {
+      let closing = false
+      const work = new WorkModeCheck(kind === 'ultra' ? ultra : persistent, project, true, () =>
+        closing ? { message: '准备收尾', lastReply: false } : undefined)
+      write(work)
+      view(work)
+      work.account(kind === 'short' ? usage(500) : kind === 'cached' ? { ...usage(3_000_000), output: 120 } : usage(30_000))
+      expect(work.guide()).toContain('默认视角')
+      if (kind === 'selected') update(work, 'selected')
+      if (kind === 'enough') work.account(usage(30_000))
+      if (kind === 'stale' || kind === 'revised') edit(work)
+      if (kind === 'revised') work.record({ toolName: 'BrowserNavigate', details: { url } }, { url })
+      const second = () => work.record({
+        toolName: 'BrowserScreenshot', details: { url: kind === 'other' ? url + '.old' : url, bytes: 140 },
+        content: [{ type: 'image', mimeType: 'image/png', data: kind === 'none' ? 'sample' : 'changed-view' }],
+      })
+      second()
+      if (kind === 'error') work.record({ toolName: 'BrowserScreenshot', isError: true })
+      closing = kind === 'closing'
+      const note = work.guide() ?? ''
+      expect(note.includes('已有不同画面')).toBe(kind === 'current')
+      if (kind === 'revised') {
+        expect(note).toContain('对照同一入口')
+        expect(note).toContain('相邻部分')
+      }
+      expect(work.guide() ?? '').not.toContain('已有不同画面')
+      second()
+      expect(work.guide() ?? '').not.toContain('已有不同画面')
+    },
+  )
+
+  test('已给过早期实物提示仍允许首版胜出，不会因为没凑到两倍而无限续做', () => {
+    const work = new WorkModeCheck(persistent, project)
+    write(work)
+    view(work)
+    work.account(usage(25_000))
+    expect(work.guide()).toContain('默认视角')
+    work.record({
+      toolName: 'BrowserScreenshot', details: { url, bytes: 140 },
+      content: [{ type: 'image', mimeType: 'image/png', data: 'second' }],
+    })
+    expect(work.guide()).toContain('已有不同画面')
+    expect(work.check()).toContain('首版已经可以作为参照')
+    expect(work.check()).toBeUndefined()
+  })
+
   test('复杂单页已验收，首图先看整体，快收尾时才邀请实质不同的尝试，改过且看过才择优', () => {
     const work = new WorkModeCheck(persistent)
     write(work)
@@ -934,6 +981,27 @@ describe('持久模式的投入目标和中断', () => {
     for (let i = 0; i < 5; i++) {
       write(work, 'notes-' + i + '.txt', '交付项')
       expect(Boolean(work.check())).toBe(i < 4)
+    }
+  })
+
+  test.each([5, 8, 20])('两次创作比较也计入模型选定的 %i 轮总上限，改向后重置', rounds => {
+    const work = new WorkModeCheck(persistent)
+    work.chooseReviewRounds(rounds)
+    write(work)
+    view(work)
+    expect(work.check()).toContain('首版')
+    edit(work)
+    view(work)
+    expect(work.check()).toContain('初稿更好')
+    for (let i = 0; i < 5; i++) {
+      write(work, 'legend-' + i + '.txt', '图例')
+      expect(Boolean(work.check())).toBe(i < Math.min(rounds - 2, 4))
+    }
+    work.reset()
+    expect(work.reviewRounds).toBeUndefined()
+    for (let i = 0; i < 6; i++) {
+      write(work, 'story-' + i + '.txt', '说明')
+      expect(Boolean(work.check())).toBe(i < 5)
     }
   })
 

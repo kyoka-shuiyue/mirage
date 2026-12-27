@@ -82,12 +82,14 @@ import {
   stripPiAssistantError,
 } from './pi-message-adapter'
 import { DEFAULT_CONTEXT_WINDOW, buildModel, resolvePiReasoningCapability, toReasoningTransport } from './pi-model-registry'
+import { loadPiAiCompat, loadPiSdk, type PiSdk } from './pi-sdk'
 import { PendingPromptSkillActivationTracker } from './pi-skill-activation-tracker'
 import { PiInputReceiptTracker } from './pi-input-receipts'
 import { readMirageToolProgress, toolProgressResult } from './pi-tool-progress'
 import { createPiMcpLoadout, type PiMcpToolSource } from './pi-mcp-loadout'
 import { asRecord } from './pi-delivery-check'
-import { emptyReasoningLimit, installWorkModeCheck, userDeclinedTool, WorkModeCheck, type PiWorkMode } from './pi-work-mode'
+import { emptyReasoningLimit, installWorkModeCheck, maxReviewRounds, minReviewRounds, userDeclinedTool, WorkModeCheck, type PiWorkMode } from './pi-work-mode'
+import { installTabReview, PiTabReview, type TabCompletion, type TabConsult } from './pi-tab-review'
 import type { ArtifactVerifier } from './pi-artifact-check'
 import { createPiRetryObserver, createPiRetryTerminalGate } from './pi-retry-control'
 import {
@@ -98,7 +100,6 @@ import {
   runWithPiCompletionsCompatibility,
 } from './pi-request-proxy'
 
-type PiSdk = typeof import('@earendil-works/pi-coding-agent')
 type BashOperations = import('@earendil-works/pi-coding-agent').BashOperations
 type BashToolOptions = import('@earendil-works/pi-coding-agent').BashToolOptions
 type PowerShellToolOptions = import('@earendil-works/pi-coding-agent').PowerShellToolOptions
@@ -119,6 +120,9 @@ export function shouldMarkCompactionAfterCompletedTurn(
 
 /** Pi SDK 查询选项（扩展通用 AgentQueryInput） */
 export interface PiAgentQueryOptions extends AgentQueryInput {
+  tabCompletion?: TabCompletion
+  consultTab?: TabConsult
+  canContinueTab?: (signal?: AbortSignal) => boolean | Promise<boolean>
   apiKey: string
   baseUrl?: string
   provider: ProviderType
@@ -203,6 +207,7 @@ export interface PiAgentQueryOptions extends AgentQueryInput {
 interface ActivePiSession {
   session?: AgentSession
   workCheck?: WorkModeCheck
+  tabReview?: PiTabReview
   enteredPlan?: boolean
   resourceLoader?: ResourceLoader
   ready: Promise<AgentSession>
@@ -589,8 +594,10 @@ async function preparePromptWithPromaSkills(
   systemPrompt: string,
   explicitSkillNames?: string[],
   workspaceSlug?: string,
+  freshlyLoaded = false,
 ): Promise<PreparedPromptWithSkills> {
-  await resourceLoader.reload()
+  // 第一条消息复用本次建会话时刚加载的资源。用户追加的消息仍按当时的配置刷新。
+  if (!freshlyLoaded) await resourceLoader.reload()
 
   const requestedNames = explicitSkillNames?.length ? explicitSkillNames : extractSkillCommandNames(prompt)
   if (requestedNames.length === 0) return { content: prompt, activations: [] }
@@ -1012,6 +1019,10 @@ function buildPromaProductToolDefinitions(
   trackOutputs = false, creativeStages = false,
 ): ToolDefinition[] {
   const tasks = new Map<string, PromaTaskItem>()
+  const reviewRounds = Type.Optional(Type.Integer({
+    minimum: minReviewRounds, maximum: maxReviewRounds,
+    description: '按整项任务的难度选择本次自动复核上限。常规 5～8，跨模块 9～14，复杂多阶段 15～20。只需首次设置，达标或没有新进展就早停。',
+  }))
   let nextTaskId = 1
 
   const definitions = [
@@ -1074,6 +1085,7 @@ function buildPromaProductToolDefinitions(
       promptSnippet: '创建一个可见进度任务。',
       parameters: Type.Object({
         subject: Type.String({ description: '任务标题。' }),
+        ...(creativeStages && { reviewRounds }),
         ...(trackOutputs && { deliverables: Type.Optional(Type.Array(Type.String({ minLength: 1, maxLength: 1024 }), {
           maxItems: 16, description: '本阶段要交付并回读的文本、数据文件路径。只登记最终副本，不含源码、网页、草稿或敏感信息。不会自动读写文件。',
         })) }),
@@ -1104,6 +1116,7 @@ function buildPromaProductToolDefinitions(
       promptSnippet: '更新可见进度任务。',
       parameters: Type.Object({
         taskId: Type.String({ description: '任务 ID。' }),
+        ...(creativeStages && { reviewRounds }),
         ...(creativeStages && { creativeStage: Type.Optional(Type.Union([
           Type.Literal('draft'), Type.Literal('candidate'), Type.Literal('selected'),
         ], { description: '仅复杂创作的主成果可顺带标记：首版可交付 draft、已尝试替代方案 candidate、已择优或无需再探索 selected。不改变任务状态或授权。' })) }),
@@ -1538,6 +1551,7 @@ export class PiAgentAdapter implements AgentProviderAdapter {
         unsubscribe = undefined
         if (!active.disposed) {
           active.disposed = true
+          active.tabReview?.invalidate()
           rejectPendingInterruptPrompts(active, createAbortError())
           active.pendingSkillActivations.clear()
           active.inputReceipts.clear()
@@ -1559,9 +1573,9 @@ export class PiAgentAdapter implements AgentProviderAdapter {
         noProxy: getCaseInsensitiveRuntimeEnvValue(input.runtimeEnv?.env, 'NO_PROXY'),
         httpIdleTimeoutMs: input.httpIdleTimeoutMs,
       })
-      const sdk = await import('@earendil-works/pi-coding-agent')
+      const sdk = await loadPiSdk()
       const piAi = input.codexFastMode && input.provider === 'openai-codex'
-        ? await import('@earendil-works/pi-ai/compat')
+        ? await loadPiAiCompat()
         : undefined
       if (active.abortRequested) throw createAbortError()
 
@@ -1591,6 +1605,10 @@ export class PiAgentAdapter implements AgentProviderAdapter {
             allowCreative: !active.enteredPlan && input.permissionMode !== 'plan' && input.workMode.allowCreative !== false,
           }, cwd, model.input.includes('image'), runtimeGuard.closingNotice) : undefined
       active.workCheck = workCheck
+      const tabReview = input.tabCompletion && !input.compactRequest && !input.outputFormat && !active.enteredPlan && input.permissionMode !== 'plan'
+        ? new PiTabReview(input.tabCompletion, cwd, model.input.includes('image'), workCheck,
+          input.consultTab, input.canContinueTab, runtimeGuard.reviewCapacity) : undefined
+      active.tabReview = tabReview
       const permission = input.canUseTool
       // 普通模式不加载增强检查，也要区分用户拒绝与可补救的工具错误。
       let userDeclined = false
@@ -1599,6 +1617,7 @@ export class PiAgentAdapter implements AgentProviderAdapter {
             const result = await permission(...args)
             userDeclined ||= userDeclinedTool(result)
             workCheck?.recordPermission(result, args[2].toolUseID, args[1])
+            tabReview?.permission(result, args[2].toolUseID, args[1])
             return result
           }
         : undefined
@@ -1790,7 +1809,13 @@ export class PiAgentAdapter implements AgentProviderAdapter {
       installCurrentSessionCompactionHooks(session)
       if (workCheck) {
         installWorkModeCheck(session, workCheck, () =>
-          active.abortRequested || active.interrupting || compactContextRequested || runtimeGuard.shouldStopBeforeNextTurn())
+          active.abortRequested || active.interrupting || !!active.enteredPlan || compactContextRequested || runtimeGuard.shouldStopBeforeNextTurn(),
+          !!tabReview, () => !!tabReview?.usesQualityCheck)
+      }
+      if (tabReview) {
+        installTabReview(session, tabReview, () => active.abortRequested || active.disposed || active.interrupting
+          || !!active.enteredPlan || userDeclined || compactContextRequested || active.pendingInterruptPrompts.length > 0
+          || runtimeGuard.shouldStopBeforeNextTurn() || !!runtimeGuard.closingNotice()?.lastReply)
       }
       active.session = session
       resolveActiveReady(active, session)
@@ -1860,6 +1885,7 @@ export class PiAgentAdapter implements AgentProviderAdapter {
               // 生成计时从模型流打开算起：隐藏推理（如 Codex/GPT）期间没有可见增量，
               // 但这些推理 token 计入 output_tokens，只从首个可见增量计时会把速度放大几十倍。
               if (isAssistantPiMessage(event.message)) {
+                tabReview?.beginAssistantTurn()
                 firstOutputAt = performance.now()
                 break
               }
@@ -1868,6 +1894,7 @@ export class PiAgentAdapter implements AgentProviderAdapter {
               if (prompt !== PI_COMPACTION_CONTINUATION_PROMPT) {
                 userDeclined = false
                 workCheck?.reset()
+                tabReview?.beginUserTurn(prompt)
               }
               active.inputReceipts.consume(prompt)
               const pending = active.pendingSkillActivations.consume(prompt)
@@ -2190,6 +2217,7 @@ export class PiAgentAdapter implements AgentProviderAdapter {
                   input.systemPrompt,
                   promptInput.skillMentions,
                   input.skillWorkspaceSlug,
+                  true,
                 )
             } catch (error) {
               currentInterrupt?.rejectAccepted(error)
@@ -2243,6 +2271,23 @@ export class PiAgentAdapter implements AgentProviderAdapter {
                 pendingNativeOverflowRecovery = false
                 pendingTerminalResult = undefined
               } else if (pendingTerminalResult) {
+                if (pendingTerminalResult.type === 'result' && pendingTerminalResult.subtype === 'success'
+                  && pendingTerminalResult.terminal_reason === 'completed' && !active.enteredPlan && !session.agent.hasQueuedMessages() && tabReview?.suggestion) {
+                  queue.push({
+                    type: 'prompt_suggestion', session_id: input.sessionId, suggestion: tabReview.suggestion,
+                    evidence: tabReview.suggestionEvidence,
+                  })
+                }
+                const report = tabReview?.report
+                const continuations = tabReview?.takeContinuations()
+                if (pendingTerminalResult.type === 'result' && continuations?.length) {
+                  const entry = tabReview?.checkedEntry
+                  pendingTerminalResult = {
+                    ...pendingTerminalResult, _tabContinuations: continuations,
+                    ...(report && { _tabReviewReport: pendingTerminalResult.subtype === 'success' ? report : { stop: 'interrupted' as const } }),
+                    ...(entry && continuations.includes('compare') && { _tabReviewEntry: entry }),
+                  }
+                }
                 queue.push(pendingTerminalResult)
                 pendingTerminalResult = undefined
               }
@@ -2296,6 +2341,7 @@ export class PiAgentAdapter implements AgentProviderAdapter {
     const active = this.activeSessions.get(sessionId)
     if (!active) return
     active.abortRequested = true
+    active.tabReview?.invalidate()
     active.workCheck?.cancelQueuedRecovery()
     rejectPendingInterruptPrompts(active, createAbortError())
     if (!active.session) rejectActiveReady(active, createAbortError())
@@ -2317,6 +2363,7 @@ export class PiAgentAdapter implements AgentProviderAdapter {
       const stopOverride = active.runtimeGuard.getLimitResultOverride()
       throw new Error(stopOverride?.errors[0] ?? 'Agent 已达到运行限制，无法继续追加消息')
     }
+    active.tabReview?.invalidate()
     const preparedPrompt = active.resourceLoader
       ? await preparePromptWithPromaSkills(
         active.resourceLoader,
@@ -2341,6 +2388,7 @@ export class PiAgentAdapter implements AgentProviderAdapter {
       const stopOverride = active.runtimeGuard.getLimitResultOverride()
       throw new Error(stopOverride?.errors[0] ?? 'Agent 已达到运行限制，无法继续追加消息')
     }
+    const discardReview = active.tabReview?.queueUserTurn(content, options?.tabTask ?? message.message.content)
     if (options?.interrupt) {
       active.workCheck?.cancelQueuedRecovery()
       const accepted = new Promise<void>((resolve, reject) => {
@@ -2371,17 +2419,20 @@ export class PiAgentAdapter implements AgentProviderAdapter {
         const disposition = await session.steer(content)
         if (disposition === 'queued') active.workCheck?.cancelQueuedRecovery()
         if (disposition === 'handled') {
+          discardReview?.()
           active.inputReceipts.settle(receiptId, 'handled')
           active.pendingSkillActivations.discard(skillActivationId)
         }
       } else {
         const disposition = await session.followUp(content)
         if (disposition === 'handled') {
+          discardReview?.()
           active.inputReceipts.settle(receiptId, 'handled')
           active.pendingSkillActivations.discard(skillActivationId)
         }
       }
     } catch (error) {
+      discardReview?.()
       active.pendingSkillActivations.discard(skillActivationId)
       active.inputReceipts.settle(receiptId, 'cancelled')
       throw error
@@ -2398,6 +2449,7 @@ export class PiAgentAdapter implements AgentProviderAdapter {
     const active = this.activeSessions.get(sessionId)
     if (!active || mode !== 'plan') return
     active.enteredPlan = true
+    active.tabReview?.invalidate()
     active.workCheck?.disableCreative()
   }
 
@@ -2405,6 +2457,7 @@ export class PiAgentAdapter implements AgentProviderAdapter {
     for (const active of this.activeSessions.values()) {
       if (!active.disposed) {
         active.disposed = true
+        active.tabReview?.invalidate()
         rejectPendingInterruptPrompts(active, createAbortError())
         active.pendingSkillActivations.clear()
         active.inputReceipts.clear()

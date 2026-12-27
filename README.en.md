@@ -2,19 +2,46 @@
   <a href="https://www.bilibili.com/video/BV1sdSJzgEXs/"><img src="./assets/readme/mirage-signature.png" width="100%" alt="Watch the Mirage demo on Bilibili. Mirage 镜花水月, a blue crescent and a white lotus reflected in a lake"></a>
 </p>
 
-<p align="center"><b>Mirage is a local-first desktop AI agent.</b> Split work between models and review the results in one window.</p>
+<p align="center"><b>Mirage is a local-first desktop AI agent.</b><br>Split work across models in one window.</p>
 
-<p align="center"><a href="./README.md">简体中文</a> · <b>English</b> · <a href="https://github.com/kyoka-shuiyue/mirage/releases/tag/0.19.147-mk.147">Download for Windows x64</a> · <a href="#quick-start">Run from source</a> · <a href="#feature-guide">All features</a></p>
-
-<p align="center"><b><a href="https://www.bilibili.com/video/BV1sdSJzgEXs/">Watch the demo · 2 min 30 sec (Chinese)</a></b> · <a href="https://github.com/kyoka-shuiyue/mirage/raw/refs/heads/main/examples/showcase/Lunar-Seas.zip">Download Lunar Seas (ZIP)</a></p>
+<p align="center"><b><a href="https://github.com/kyoka-shuiyue/mirage/releases/tag/0.19.148-mk.148">Windows x64</a></b>  ·  <a href="https://github.com/kyoka-shuiyue/mirage/releases/download/0.19.148-mk.148/Mirage-Update-148.mp4">42s update</a>  ·  <a href="./README.md">简体中文</a></p>
 
 <p align="center">
-  <img src="./assets/readme/studio-day.webp" width="100%" alt="Mirage development build in Classic Blue. A request for a rotating Moon sits above a sample usage calendar, with a crescent and lake visible through the window.">
+  <img src="./assets/readme/studio-day.webp" width="100%" alt="Mirage in Classic Blue with a lake wallpaper. A draft asks for a ledger check above the 13-week token calendar.">
 </p>
 
-<p align="center">Classic Blue · <a href="./assets/readme/studio-night.webp">Dark view</a> · <a href="./assets/readme/mirage-daybreak.png">Original lake wallpaper</a></p>
+<p align="center">Classic Blue  ·  <a href="./assets/readme/studio-night.webp">Dark</a>  ·  <a href="./assets/readme/mirage-daybreak.png">Wallpaper</a>  ·  <a href="./assets/readme/token-day.png">Calendar</a></p>
 
-> Both the source and the Windows x64 installer are **0.19.147-mk.147**. The installer is unsigned. Its SHA-256 is on the release page. Screenshots and video use sample conversations and usage data from builds mk.132–135.
+> The source and the Windows x64 installer are both **0.19.148-mk.148**. The installer is unsigned. See the [release page](https://github.com/kyoka-shuiyue/mirage/releases/tag/0.19.148-mk.148) for its SHA-256.
+
+<p align="center"><a href="#quick-start">Run from source</a>  ·  <a href="#feature-guide">Features</a>  ·  <a href="https://www.bilibili.com/video/BV1sdSJzgEXs/">Full demo</a></p>
+
+## Row 5 was off by ¥135.79
+
+One day in a 31-day ledger had the wrong net amount. In this example, Mirage reopened the exported file, subtracted refunds from receipts for each day and showed the discrepancy in the composer.
+
+<p align="center">
+  <img src="./assets/readme/tab-evidence.png" width="100%" alt="Mirage checked 31 rows in day.csv. Row 5 was the only mismatch. The net was ¥135.79 too high.">
+</p>
+
+Hover over the gray suggestion or press **F2** to see the evidence. **Tab** fills an editable draft. You decide when to send it. Press **Esc** to dismiss it or just start typing. [Watch the 7-second replay](./assets/readme/tab-preview.gif).
+
+<details>
+<summary><b>Try it with the two sample files</b></summary>
+
+[Download the ZIP](https://github.com/kyoka-shuiyue/mirage/releases/download/0.19.148-mk.148/Mirage-example-day-check.zip) and open the extracted `data` folder as a new project. Choose an Agent model and send the prompt below. Keep the Chinese sentence on its own line. It tells the local checker to verify that net equals receipts minus refunds.
+
+> Use source.csv as the reference for day.csv. Check the following rule on every row.
+>
+> 检查净额等于实收减退款。
+>
+> Amounts are in units of 10,000 yuan. Leave both files intact. Save all 31 corrected records as checked.csv, reopen that file and verify each row. Report the original discrepancy and the corrected total in yuan.
+
+Row 5 is day 04. The correct net is **¥10,503,717.24**, and the monthly total is **¥320,607,674.14**. Your model may get it right on the first pass and need no follow-up.
+
+In 设置 → 通用设置 → Agent 续接, control Tab suggestions and automatic follow-ups separately. Local review is the default. If you use the lead model or select a separate reviewer, it receives the task, outcome and relevant summaries. This may cost extra. To include excerpts or images, enable 分享成品片段 separately.
+
+</details>
 
 ## Fusion · Choose a model for each role
 
@@ -56,7 +83,7 @@ Drag a conversation in from the left, or a page or terminal from the right. Open
   <img src="./assets/readme/lunar-note.webp" width="100%" alt="Close-up of the development build. A thumbnail of the selected area, an editable note and the Add to draft button sit below the lighting control.">
 </p>
 
-The development build shows a thumbnail next to your note. Select 看全图 to find the area on the original page. Screenshots stay in local memory. Select 加入草稿 to put the location and suggestion in the chosen agent’s draft. You decide when to send it. 继续修改 includes only notes you’ve added and haven’t marked as done.
+A thumbnail next to the note shows the area you selected. Select 看全图 to find the area on the original page. Screenshots stay in local memory. Select 加入草稿 to put the location and suggestion in the chosen agent’s draft. You decide when to send it. 继续修改 includes only notes you’ve added and haven’t marked as done.
 
 [Full split view](./assets/readme/lunar-split.webp) · [Original selection](./assets/readme/lunar-place.webp) · [Light view](./assets/readme/lunar-cream.webp)
 
@@ -66,22 +93,23 @@ Resize any of six layouts, double-click a divider to even out the panes or undo 
 
 ## When to use Ultra or Persistent
 
+**[Ultra](./apps/electron/default-skills/ultra/SKILL.md) runs independent tasks in parallel.** In the video, two agents count stock at separate sites. The east site reports 41 items first. Open its [detail pane](./assets/readme/ultra-detail.png) while the west site keeps counting. Once both report back, the lead checks the total.
+
 <p align="center">
-  <img src="./assets/readme/mode-ultra.webp" width="48%" alt="Ultra selected in the reasoning panel">
-  <img src="./assets/readme/mode-persistent.webp" width="48%" alt="Persistent selected in the reasoning panel">
+  <img src="./assets/readme/ultra-progress.png" width="100%" alt="One of two Ultra tasks has returned. The east inventory count is ready while the west check is still running.">
 </p>
 
-<p align="center">Full size · <a href="./assets/readme/mode-ultra.webp">Ultra</a> · <a href="./assets/readme/mode-persistent.webp">Persistent</a></p>
+**[Persistent](./apps/electron/default-skills/persistent/SKILL.md) follows one goal through verification.** With automatic follow-ups on, the agent checked the ledger discrepancy, corrected it and reopened the file. Expand 执行过程 to see both follow-ups, how many rows were checked and why the run ended.
 
-**[Ultra](./apps/electron/default-skills/ultra/SKILL.md) can run independent checks in parallel.** One agent could check the coordinates, another could test the mobile layout and a third could verify the export. The lead reviews their results together.
+<p align="center">
+  <img src="./assets/readme/persistent-progress.png" width="100%" alt="Persistent followed up twice, reopened the exported ledger and checked all 31 records. Mismatches went from one to zero.">
+</p>
 
-**[Persistent](./apps/electron/default-skills/persistent/SKILL.md) follows one goal through several steps.** For mobile export, the agent could check for an obstructed button, fix it, save the image and open the file to verify its dimensions. It stops when the goal is met, work is blocked or permission is needed. You can pause or stop it at any time.
-
-Choose one in the reasoning panel. Both work with Fusion and may increase token usage. The figures in the development build are estimates. Actual usage varies by task.
+The lead model can set a **limit of 5 to 20 review rounds** while planning. If it leaves the limit open, the reviewer can set it at the first check. A task can finish in two rounds even with a limit of 20. Mirage stops early if progress stalls or it needs your input. You can pause or stop it at any time. Choose Ultra or Persistent in the reasoning panel. Both work with Fusion and may increase token usage.
 
 ## Eight themes and five wallpaper tints
 
-In the development build, turn off wallpaper to choose from [eight independent themes](./assets/readme/palettes.webp). The five light and three dark themes don’t come in pairs. [Vellum](./assets/readme/court.webp) adds a pale yellow glow around the composer. [Carbon](./assets/readme/carbon.webp) puts small points of light on either side.
+Turn off the wallpaper to choose from [eight independent themes](./assets/readme/palettes.webp). The five light and three dark themes don’t come in pairs. [Vellum](./assets/readme/court.webp) adds a pale yellow glow around the composer. [Carbon](./assets/readme/carbon.webp) puts small points of light on either side.
 
 With wallpaper on, you have [five tints](./assets/readme/bases.webp) to choose from — Sea White, Pine Green, Apricot, Classic Blue and Graphite. Adjust opacity and blur separately. Mirage remembers your theme and your wallpaper tint independently.
 
@@ -148,7 +176,9 @@ Choose a provider, model and default size in 生图模型. Use the highest suppo
 <details>
 <summary><b>05　Tokens, cache usage and cost</b></summary>
 
-The welcome page includes an activity calendar. Token usage offers today, 7-day, 30-day and all-time views, with daily breakdowns by model and session. Input, output, cache reads and cache writes are shown separately. [Daily breakdown](./assets/readme/calendar.webp)
+The home calendar shows the last 13 weeks. Select a square to see [that day’s usage and the seven days ending on it](./assets/readme/token-day.png). With the calendar focused, press Page Up or Page Down to browse, or choose 今天 to jump back to today.
+
+Token usage offers today, 7-day, 30-day and all-time views, with daily breakdowns by model and session. Input, output, cache reads and cache writes are shown separately. [Daily breakdown](./assets/readme/calendar.webp)
 
 The parent total includes its workers. Open a worker to see its own usage. Set four rates per model in USD per million tokens. Estimates use current rates. Unpriced usage is marked and excluded from cost totals. Check your provider’s bill for actual charges. [Rates by model](./assets/readme/usage.webp)
 
@@ -165,7 +195,7 @@ Open Todo, Calendar, Obsidian and scheduled tasks from 工具. Remote connection
 
 ## Quick start
 
-To run Mirage **mk.147** from source, install Git and [Bun](https://bun.sh/) 1.3 or later.
+To run Mirage **mk.148** from source, install Git and [Bun](https://bun.sh/) 1.3 or later.
 
 ```bash
 git clone https://github.com/kyoka-shuiyue/mirage.git
@@ -204,4 +234,8 @@ Mirage is derived from the [Proma community edition](https://github.com/proma-ai
 
 Released under the [GNU AGPL-3.0](./LICENSE). The original authors retain the copyright to Proma. Mirage modifications and additions are copyright [kyoka-shuiyue](https://github.com/kyoka-shuiyue). Third-party components retain their respective licenses and notices.
 
-<!-- README 1.0.7 · Mirage 0.19.147-mk.147 · UI previews mk.132–135 · 2026-12-27 -->
+The update video and the ledger, inventory and home screenshots use mk.148 with synthetic data. The demo uses scripted model replies and the actual app. Manual and automatic checks were recorded separately. Waits are shortened. The full demo and some gallery images use builds mk.132–135.
+
+Music in the update video is [Electric Dreams](https://www.scottbuckley.com.au/library/electric-dreams/) by Scott Buckley, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), edited and mixed for this video.
+
+<!-- README 1.0.8 · Mirage 0.19.148-mk.148 · UI previews mk.148, mk.132–135 · 2026-12-28 -->

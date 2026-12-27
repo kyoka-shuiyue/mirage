@@ -9,6 +9,7 @@ import type { PiToolFactory } from './adapters/pi-tool-definition'
 import { randomUUID } from 'node:crypto'
 import type {
   AgentDelegationRole,
+  AgentDelegationRun,
   AgentDelegationStatus,
   AgentSessionMeta,
   AgentStreamPayload,
@@ -59,7 +60,8 @@ interface CollaborationToolContext {
   permissionMode?: PromaPermissionMode
   chatMode?: PromaChatMode
   delegationPolicy?: DelegationPolicy
-  triggeredBy?: 'user' | 'automation' | 'delegation'
+  triggeredBy?: 'user' | 'automation' | 'delegation' | 'external'
+  allowFirstResult?: boolean
 }
 
 interface DelegationRecord {
@@ -75,6 +77,7 @@ interface DelegationRecord {
   goal: string
   permissionMode: PromaPermissionMode
   status: AgentDelegationStatus
+  runs: AgentDelegationRun[]
   startedAt: number
   completedAt?: number
   error?: string
@@ -230,6 +233,7 @@ interface DelegateAgentsArgs {
   sharedContext?: string
   items: DelegateAgentArgs[]
   waitForCompletion?: boolean
+  waitForFirst?: boolean
   timeoutSeconds?: number
 }
 
@@ -320,13 +324,29 @@ function markDelegationFinished(record: DelegationRecord, outcome: DelegationOut
     record.resultSummary = truncateText(outcome.resultSummary, RESULT_SUMMARY_CHAR_LIMIT)
     record.workEvidence = outcome.workEvidence
   }
+  const latest = record.runs.at(-1)!
+  const run: AgentDelegationRun = { ...latest, status: record.status, completedAt: record.completedAt }
+  record.runs = [...record.runs.slice(0, -1), run]
+  let updatedAt = record.completedAt
   try {
-    updateAgentSessionMeta(record.childSessionId, { delegationStatus: record.status })
+    const saved = updateAgentSessionMeta(record.childSessionId, { delegationStatus: record.status, delegationRuns: record.runs })
+    updatedAt = saved.updatedAt
   } catch (error) {
     const warning = `保存子会话状态失败：${describeError(error)}`
     if (record.status === 'completed') record.status = 'failed'
+    run.status = record.status
     record.error = [record.error, warning].filter(Boolean).join('\n')
     console.warn('[协作工具]', warning)
+  }
+  // 落盘失败仍要停下父窗口的计时，并如实告知失败。错误详情不写入事件。
+  try {
+    _eventBusRef?.emit(record.parentSessionId, {
+      kind: 'proma_event',
+      event: {
+        type: 'delegation_settled', delegationId: record.delegationId, childSessionId: record.childSessionId,
+        run, updatedAt,
+      },
+    })
   } finally {
     for (const event of getPendingBlockedEvents(record.delegationId)) blockedEvents.delete(event.id)
     for (const notify of record.listeners) notify()
@@ -399,10 +419,12 @@ function getDelegationSummary(record: DelegationRecord, includeEvidence = false)
   }
 }
 
-function listKnownDelegations(parentSessionId: string, includeEvidence: boolean): Array<Record<string, unknown>> {
+function listKnownDelegations(parentSessionId: string, includeEvidence: boolean, onlyRunning: boolean): Array<Record<string, unknown>> {
   const live = Array.from(delegations.values())
-    .filter((item) => item.parentSessionId === parentSessionId)
+    .filter(item => item.parentSessionId === parentSessionId && (!onlyRunning || item.status === 'running'))
     .map(item => getDelegationSummary(item, includeEvidence))
+  // 只有内存中的委派仍能运行。重启后磁盘上的 running 会被解释为 interrupted。
+  if (onlyRunning) return live
 
   const liveIds = new Set(live.map((item) => item.delegationId))
   const persisted = listAgentSessions()
@@ -419,14 +441,39 @@ function listKnownDelegations(parentSessionId: string, includeEvidence: boolean)
       goal: session.delegationGoal,
       permissionMode: session.permissionMode,
       status: session.delegationStatus === 'running' ? 'interrupted' : session.delegationStatus ?? 'interrupted',
-      startedAt: session.createdAt,
-      completedAt: session.delegationStatus && session.delegationStatus !== 'running' ? session.updatedAt : undefined,
+      startedAt: session.delegationRuns?.at(-1)?.startedAt ?? session.createdAt,
+      completedAt: session.delegationRuns?.length ? session.delegationRuns.at(-1)?.completedAt
+        : session.delegationStatus && session.delegationStatus !== 'running' ? session.updatedAt : undefined,
     }))
 
   return [...live, ...persisted]
 }
 
-function getDelegationResult(parentSessionId: string, delegationId: string, includeEvidence = false): Record<string, unknown> {
+/** 一次批量收取最多读一次会话索引。按最近更新优先，与单项查找一致，绝不跨调用缓存归属或结果。 */
+function getDelegationResults(parentSessionId: string, ids: string[], includeEvidence: boolean): Array<Record<string, unknown>> {
+  const missing = new Set(ids.filter(id => !delegations.has(id)))
+  if (!missing.size) return ids.map(id => getDelegationResult(parentSessionId, id, includeEvidence))
+  const saved = new Map<string, AgentSessionMeta>()
+  for (const session of listAgentSessions()) {
+    const id = session.sourceDelegationId
+    if (session.parentSessionId !== parentSessionId || !id || !missing.delete(id)) continue
+    saved.set(id, session)
+    if (!missing.size) break
+  }
+  const results = new Map<string, Record<string, unknown>>()
+  return ids.map(id => {
+    const prior = results.get(id)
+    if (prior) return prior
+    const result = getDelegationResult(parentSessionId, id, includeEvidence, saved)
+    results.set(id, result)
+    return result
+  })
+}
+
+function getDelegationResult(
+  parentSessionId: string, delegationId: string, includeEvidence = false,
+  saved?: ReadonlyMap<string, AgentSessionMeta>,
+): Record<string, unknown> {
   const live = delegations.get(delegationId)
   if (live) {
     if (live.parentSessionId !== parentSessionId) {
@@ -435,7 +482,7 @@ function getDelegationResult(parentSessionId: string, delegationId: string, incl
     return getDelegationSummary(live, includeEvidence)
   }
 
-  const session = getPersistedDelegationSession(parentSessionId, delegationId)
+  const session = saved ? saved.get(delegationId) : getPersistedDelegationSession(parentSessionId, delegationId)
   if (!session) {
     throw new Error(`未找到当前会话下的委派: ${delegationId}`)
   }
@@ -522,7 +569,7 @@ function getOwnedDelegationSession(ctx: CollaborationToolContext, delegationId: 
   return { ...session, channelId, modelId }
 }
 
-function continueDelegation(ctx: CollaborationToolContext, delegationId: string, message: string): DelegationRecord {
+function continueDelegation(ctx: CollaborationToolContext, delegationId: string, message: string, toolUseId: string): DelegationRecord {
   const prompt = assertNonBlank(message, 'message')
   const parent = assertCanCreateDelegation(ctx)
   const live = delegations.get(delegationId)
@@ -539,21 +586,30 @@ function continueDelegation(ctx: CollaborationToolContext, delegationId: string,
   const thinkingLevel = resolveDelegationThinkingLevel(
     ctx.delegationPolicy?.ultraMode, session.reasoningLevel, ctx.chatMode === 'fusion' ? 'max' : undefined,
   )
+  const userMessageUuid = randomUUID()
+  const startedAt = Math.max(Date.now(), (live?.startedAt ?? state.startedAt) + 1)
+  // 保留首派与最近 31 次续跑。历史没有精确时间的派发不根据会话活跃时间猜测用时。
+  const previous = session.delegationRuns ?? []
+  const runs: AgentDelegationRun[] = [
+    ...(previous.length >= 32 ? [previous[0]!, ...previous.slice(-30)] : previous),
+    { toolUseId, userMessageUuid, startedAt, status: 'running', followUp: true },
+  ]
   const record: DelegationRecord = {
     ...state,
     channelId: session.channelId,
     modelId: session.modelId,
     thinkingLevel,
     status: 'running',
-    startedAt: Math.max(Date.now(), (live?.startedAt ?? session.createdAt) + 1),
+    startedAt,
+    runs,
     completedAt: undefined,
     listeners: new Set(),
   }
   // 验证和落盘全部成功后才替换 live 记录。旧回调仍只持有旧轮记录。
-  const userMessageUuid = randomUUID()
   updateAgentSessionMeta(session.id, {
     ...childSessionOptions(record.permissionMode, thinkingLevel),
     delegationStatus: 'running',
+    delegationRuns: runs,
     delegationUserMessageUuid: userMessageUuid,
     delegationDepth: 1,
   })
@@ -578,7 +634,7 @@ function resolveWaitTargets(
   initialRuns?: ReadonlyMap<string, DelegationRecord>,
 ): WaitResolution {
   const liveRecords: DelegationRecord[] = []
-  const settled: Array<Record<string, unknown>> = []
+  const persistedIds: string[] = []
   for (const id of new Set(ids)) {
     const record = initialRuns?.get(id) ?? delegations.get(id)
     if (record) {
@@ -588,10 +644,9 @@ function resolveWaitTargets(
       liveRecords.push(record)
       continue
     }
-    // 不在内存：回退到持久化记录；getDelegationResult 在完全找不到时抛错
-    settled.push(getDelegationResult(parentSessionId, id, includeEvidence))
+    persistedIds.push(id)
   }
-  return { liveRecords, settled }
+  return { liveRecords, settled: getDelegationResults(parentSessionId, persistedIds, includeEvidence) }
 }
 
 // completedCount 沿用原有的“终态数”语义。失败、取消和中断不能算作拿到有效答复。
@@ -750,6 +805,7 @@ function startDelegation(
   ctx: CollaborationToolContext,
   parent: AgentSessionMeta,
   args: DelegateAgentArgs,
+  toolUseId: string,
   sharedContext?: string,
 ): StartDelegationResult {
   const task = assertNonBlank(args.task, 'task')
@@ -771,6 +827,8 @@ function startDelegation(
   if (!effectiveModelId) throw new Error('未指定可用的协作子会话模型')
   if (!ctx.workspaceId) throw new Error('创建协作子会话需要绑定项目')
   const userMessageUuid = randomUUID()
+  const startedAt = Date.now()
+  const runs: AgentDelegationRun[] = [{ toolUseId, userMessageUuid, startedAt, status: 'running' }]
   const child = createDelegatedAgentSession({
     title, channelId: childChannelId, workspaceId: ctx.workspaceId, modelId: effectiveModelId,
   }, {
@@ -781,6 +839,7 @@ function startDelegation(
     sourceDelegationId: delegationId,
     sourceAutomationId: parent.sourceAutomationId,
     delegationRole: role,
+    delegationRuns: runs,
     delegationUserMessageUuid: userMessageUuid,
     delegationGoal: goal,
   })
@@ -798,7 +857,8 @@ function startDelegation(
     goal,
     permissionMode,
     status: 'running',
-    startedAt: Date.now(),
+    runs,
+    startedAt,
     listeners: new Set(),
   }
 
@@ -863,11 +923,20 @@ function definePiCollaborationTools(
   }
   // 以收取方本轮的策略为准，防止切回普通模式时从缓存的委派带出增强字段。
   const allowBatchWait = policy.ultraMode === true
+  const allowFirst = allowBatchWait && ctx.allowFirstResult === true && (!ctx.triggeredBy || ctx.triggeredBy === 'user')
+    && (!ctx.chatMode || ctx.chatMode === 'build') && ctx.permissionMode !== 'plan'
   const includeEvidence = allowBatchWait || ctx.chatMode === 'fusion'
   // 本轮开始时仍在跑的委派及本轮发起的委派都可省略 ID 等待，避免错过快速完成的子任务。
   const currentIds = new Set(Array.from(delegations.values())
     .filter((item) => item.parentSessionId === ctx.sessionId && item.status === 'running')
     .map((item) => item.delegationId))
+
+  function briefAnswer(item: Record<string, unknown>) {
+    return {
+      delegationId: item.delegationId, channelId: item.channelId, modelId: item.modelId,
+      permissionMode: item.permissionMode, goal: item.goal, status: item.status, resultSummary: item.resultSummary,
+    }
+  }
 
   const permissionModeType = Type.Optional(Type.Union([Type.Literal('plan'), Type.Literal('bypassPermissions')], {
     description: '可指定 plan 限制子会话仅做计划，子会话权限不能高于父会话。',
@@ -909,10 +978,13 @@ function definePiCollaborationTools(
     permissionMode: permissionModeType,
   })
 
-  function piJsonResult(payload: unknown, compact = false) {
+  // 普通模式、Persistent、Fusion 的分步调用保留原有格式。完整回执始终交给运行时和界面。
+  const briefBatch = allowBatchWait && ctx.chatMode !== 'fusion' && !parent.persistentMode
+
+  function piJsonResult(payload: unknown, compact = false, visible: unknown = payload) {
     const keys = includeEvidence ? delegationReadbacks(payload) : undefined
     return {
-      content: [{ type: 'text' as const, text: JSON.stringify(payload, null, compact ? 0 : 2) }],
+      content: [{ type: 'text' as const, text: JSON.stringify(visible, null, compact ? 0 : 2) }],
       details: payload,
       ...(keys && { mirageReadbacks: keys }),
     }
@@ -948,7 +1020,7 @@ function definePiCollaborationTools(
         const args = params as DelegateAgentArgs
         const result = piDelegateAgentCalls.getOrCreate(ctx.sessionId, toolCallId, () => {
           const parent = assertCanCreateDelegation(ctx)
-          const created = startDelegation(ctx, parent, args)
+          const created = startDelegation(ctx, parent, args, toolCallId)
           return {
             delegationId: created.record.delegationId,
             effectivePermissionMode: created.effectivePermissionMode,
@@ -970,19 +1042,25 @@ function definePiCollaborationTools(
       name: 'mcp__collaboration__delegate_agents',
       label: '批量委派子 Agent',
       description: allowBatchWait
-        ? '立即并行。每项只填 task 和必要的模型标识。只等本批用 waitForCompletion=true 直接收取。查 allSucceeded、failures 和各项结果。blocked 看 pendingBlockedEvents，timeout 续等，不重复派发。'
+        ? '仅将值得分工的独立任务并行派发。每项只填 task 和必要的模型标识。只等本批时用 waitForCompletion=true 直接收齐。查 allSucceeded、failures 和各项结果。blocked 看 pendingBlockedEvents，timeout 续等，不重复派发。'
         : '并行派发独立子任务，检查 failures 并用 wait_for_delegations 收取成功项。思考档为请求值，实际档位按模型能力调整。',
       parameters: Type.Object({
         sharedContext: Type.Optional(Type.String({ description: '批量子任务共用背景' })),
         items: Type.Array(delegateItemType, { minItems: 1, maxItems: MAX_RUNNING_DELEGATIONS_PER_PARENT, description: '要创建的子会话列表，最多 50 个' }),
         ...(allowBatchWait && {
           waitForCompletion: Type.Optional(Type.Boolean({ description: '默认派发后立即返回。true 同次等齐本批已启动项，派发失败也计入 allSucceeded。' })),
+          ...(allowFirst && {
+            waitForFirst: Type.Optional(Type.Boolean({ description: '可先验收任一分区时填 true。首项终止就返回，partial 表示其他项还在执行。按 remainingIds 收齐。不能与 waitForCompletion 同时为 true。' })),
+          }),
           timeoutSeconds: waitType,
         }),
       }),
       async execute(toolCallId: string, params: unknown, signal?: AbortSignal) {
         const args = params as DelegateAgentsArgs
-        const wait = allowBatchWait && args.waitForCompletion === true
+        if (args.waitForFirst === true && !allowFirst) throw new Error('本轮不支持提前收取首项，请等待整批结果。')
+        const first = allowFirst && args.waitForFirst === true
+        if (first && args.waitForCompletion === true) throw new Error('批量委派请选择等待首项或等待全部，不能同时选择。')
+        const wait = first || (allowBatchWait && args.waitForCompletion === true)
         if (wait) signal?.throwIfAborted()
         const batch = piDelegateAgentsCalls.getOrCreate(ctx.sessionId, toolCallId, () => {
           if (!args.items.length) throw new Error('批量委派至少需要一个任务')
@@ -994,7 +1072,7 @@ function definePiCollaborationTools(
           const initialRuns = wait ? new Map<string, DelegationRecord>() : undefined
           args.items.forEach((item, index) => {
             try {
-              const started = startDelegation(ctx, parent, item, args.sharedContext)
+              const started = startDelegation(ctx, parent, item, toolCallId, args.sharedContext)
               initialRuns?.set(started.record.delegationId, started.record)
               created.push({
                 delegationId: started.record.delegationId,
@@ -1033,35 +1111,53 @@ function definePiCollaborationTools(
           maxRunningDelegations: MAX_RUNNING_DELEGATIONS_PER_PARENT,
         }
         if (!wait) {
-          return piJsonResult({ delegations: ids.map(id => getDelegationResult(ctx.sessionId, id, includeEvidence)), ...dispatch })
+          const rows = getDelegationResults(ctx.sessionId, ids, includeEvidence)
+          const payload = { delegations: rows, ...dispatch }
+          // 首次派发时，模型、权限与请求强度已在每行列明。重放遇到改档、受阻或终态时保留全量信息。
+          if (!briefBatch || dispatch.failedCount || !rows.length || !rows.every((row, index) => {
+            const start = batch.created[index]!
+            return row.status === 'running' && Array.isArray(row.pendingBlockedEvents) && !row.pendingBlockedEvents.length
+              && row.permissionMode === start.effectivePermissionMode && row.modelId === start.effectiveModelId
+              && row.thinkingLevel === start.configuredThinkingLevel
+          })) return piJsonResult(payload)
+          return piJsonResult(payload, true, {
+            delegations: rows, createdCount: dispatch.createdCount, maxRunningDelegations: dispatch.maxRunningDelegations,
+            failedCount: 0, failures: [],
+          })
         }
         // 只缓存派发结果。重放各自等待或取消，空批次不能回退到本轮的其他委派。
         const { liveRecords, settled } = resolveWaitTargets(ids, ctx.sessionId, includeEvidence, batch.initialRuns)
         const status = ids.length
-          ? await waitForLiveRecords(liveRecords, resolveDelegationWaitSeconds(args.timeoutSeconds), liveRecords.length, signal)
+          ? await waitForLiveRecords(liveRecords, resolveDelegationWaitSeconds(args.timeoutSeconds),
+            first ? Math.max(0, 1 - settled.length) : liveRecords.length, signal)
           : 'not_started'
         signal?.throwIfAborted()
         const results = [...liveRecords.map(item => getDelegationSummary(item, includeEvidence)), ...settled]
         // failedCount 沿用派发失败数，另列已启动后执行失败的数量。
         const { failedCount: executionFailedCount, allSucceeded, ...counts } = summarizeDelegations(results)
+        // 首项就绪即可先验收或启动依赖项。其余仍是交付义务，不沿用 mode=any 的可选候选语义。
+        if (first && counts.runningCount > 0) {
+          return piJsonResult({
+            status: status === 'completed' ? 'partial' : status, mode: 'first', allSucceeded: false,
+            ...counts, executionFailedCount, ...dispatch, delegations: results,
+            remainingIds: results.filter(item => item.status === 'running').map(item => item.delegationId),
+            note: '先检查已返回项，未完成项仍在运行。用 wait_for_delegations 的 delegationIds 收取 remainingIds，核对派发和执行失败，不要重派。',
+          }, true)
+        }
         const success = status === 'completed' && !batch.failures.length && allSucceeded
-        const receipt = piJsonResult({
+        const receipt = {
           status, mode: 'all', allSucceeded: success,
           ...counts, executionFailedCount, ...dispatch, delegations: results,
-        }, true)
+        }
         // 已完成的纯答复只给模型一份有对应关系的结果。全量回执仍留给恢复、界面和运行时。
         // 协作改过文件、有验收证据、需继续等待或部分失败时，完整转交原信息。
-        if (!success || ctx.chatMode === 'fusion' || results.some(item => item.workEvidence
-          || item.status !== 'completed' || typeof item.resultSummary !== 'string' || !item.resultSummary.trim())) return receipt
+        if (!success || ctx.chatMode === 'fusion' || results.some(item => item.workEvidence)) return piJsonResult(receipt, true)
         const brief = {
           status, mode: 'all', allSucceeded: true, createdCount: ids.length,
           succeededCount: results.length, failedCount: 0, executionFailedCount: 0, failures: [],
-          delegations: results.map(item => ({
-            delegationId: item.delegationId, channelId: item.channelId, modelId: item.modelId,
-            permissionMode: item.permissionMode, goal: item.goal, status: item.status, resultSummary: item.resultSummary,
-          })),
+          delegations: results.map(briefAnswer),
         }
-        return { ...receipt, content: [{ type: 'text' as const, text: JSON.stringify(brief) }] }
+        return piJsonResult(receipt, true, brief)
       },
     }),
     sdk.defineTool({
@@ -1092,13 +1188,19 @@ function definePiCollaborationTools(
           ? await waitForLiveRecords(liveRecords, timeoutSeconds, liveTarget, signal)
           : 'completed'
         const allDelegations = [...liveRecords.map(item => getDelegationSummary(item, includeEvidence)), ...settled]
-        return piJsonResult({
+        const receipt = {
           status: waitResult,
           mode,
           ...(mode === 'any' ? { minCompleted: targetCompleted } : {}),
           ...summarizeDelegations(allDelegations),
           delegations: allDelegations,
-        })
+        }
+        // 只精简本轮已全部成功的纯答复。历史恢复、部分收取及带验收凭据的结果保持完整。
+        if (briefBatch && mode === 'all' && waitResult === 'completed' && receipt.allSucceeded && !settled.length
+          && liveRecords.every(item => currentIds.has(item.delegationId) && !item.workEvidence)) {
+          return piJsonResult(receipt, true, { ...receipt, delegations: allDelegations.map(briefAnswer) })
+        }
+        return piJsonResult(receipt)
       },
     }),
     sdk.defineTool({
@@ -1110,10 +1212,7 @@ function definePiCollaborationTools(
       }),
       async execute(_toolCallId: string, params: unknown) {
         const args = params as { includeCompleted?: boolean }
-        const items = listKnownDelegations(ctx.sessionId, includeEvidence)
-        const delegationsResult = args.includeCompleted === false
-          ? items.filter((item) => item.status === 'running')
-          : items
+        const delegationsResult = listKnownDelegations(ctx.sessionId, includeEvidence, args.includeCompleted === false)
         return piJsonResult({
           maxRunningDelegations: MAX_RUNNING_DELEGATIONS_PER_PARENT,
           runningCount: delegationsResult.filter((item) => item.status === 'running').length,
@@ -1131,7 +1230,7 @@ function definePiCollaborationTools(
       async execute(_toolCallId: string, params: unknown) {
         const args = params as { delegationIds: string[] }
         return piJsonResult({
-          delegations: args.delegationIds.map((delegationId) => getDelegationResult(ctx.sessionId, delegationId, includeEvidence)),
+          delegations: getDelegationResults(ctx.sessionId, args.delegationIds, includeEvidence),
         })
       },
     }),
@@ -1231,7 +1330,7 @@ function definePiCollaborationTools(
         const args = params as { delegationId: string; message: string; timeoutSeconds?: number }
         // 重放复用同一轮执行，每个调用独立等待和取消。
         const record = piContinueCalls.getOrCreate(ctx.sessionId, toolCallId, () =>
-          continueDelegation(ctx, args.delegationId, args.message),
+          continueDelegation(ctx, args.delegationId, args.message, toolCallId),
         )
         currentIds.add(record.delegationId)
         const status = await waitForLiveRecords([record], resolveDelegationWaitSeconds(args.timeoutSeconds), 1, signal)

@@ -29,6 +29,19 @@ describe('授权 HTTP 网页预览', () => {
     expect(server.owns('https://example.com')).toBe(false)
     expect((await fetch(url)).headers.get('referrer-policy')).toBe('no-referrer')
   })
+  test('并发打开网页共用一个高位回环监听，关闭重开仍可在浏览器读取', async () => {
+    for (let i = 0; i < 4; i++) {
+      const urls = await Promise.all(Array.from({ length: 6 }, () => server.register(join(directory, 'index.html'))))
+      expect(new Set(urls).size).toBe(1)
+      const url = new URL(urls[0]!)
+      expect(url.hostname).toBe('127.0.0.1')
+      expect(Number(url.port)).toBeGreaterThanOrEqual(49152)
+      expect(Number(url.port)).toBeLessThan(65536)
+      expect((await fetch(url)).status).toBe(200)
+      await server.close()
+      expect(server.owns(url.href)).toBe(false)
+    }
+  })
   test('给定单文件授权，不开放同目录其他文件', async () => {
     const url = await server.register(join(directory, 'index.html'), false)
     expect((await fetch(url)).status).toBe(200)

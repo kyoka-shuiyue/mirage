@@ -61,7 +61,7 @@ afterAll(() => {
   else process.env.PROMA_DEV = originalPromaDev
 })
 
-function promptFor(chatMode: PromaChatMode, extra?: { sessionGoal?: SessionGoal; configLayersText?: string; permissionMode?: PromaPermissionMode; ultraMode?: boolean; persistentMode?: boolean; fusionWorkerLabel?: string | null; collaborationAvailable?: boolean; externalConfigDisabled?: boolean }): string {
+function promptFor(chatMode: PromaChatMode, extra?: { sessionGoal?: SessionGoal; configLayersText?: string; permissionMode?: PromaPermissionMode; ultraMode?: boolean; persistentMode?: boolean; fusionWorkerLabel?: string | null; collaborationAvailable?: boolean; allowFirstResult?: boolean; externalConfigDisabled?: boolean }): string {
   return builder.buildSystemPrompt({
     sessionId: 'session-prompt-test',
     workspaceSlug: 'default',
@@ -75,6 +75,7 @@ function promptFor(chatMode: PromaChatMode, extra?: { sessionGoal?: SessionGoal;
     persistentMode: extra?.persistentMode,
     fusionWorkerLabel: extra?.fusionWorkerLabel,
     collaborationAvailable: extra?.collaborationAvailable,
+    allowFirstResult: extra?.allowFirstResult,
     externalConfigDisabled: extra?.externalConfigDisabled,
   })
 }
@@ -186,7 +187,8 @@ describe('Ultra 模式提示词', () => {
   })
 
   test('Given Ultra 开启且可派子 Agent When 构建提示 Then 出现 Ultra 段落与派发要求', () => {
-    const text = promptFor('build', { ultraMode: true, collaborationAvailable: true })
+    expect(promptFor('build', { ultraMode: true, collaborationAvailable: true })).not.toContain('waitForFirst=true')
+    const text = promptFor('build', { ultraMode: true, collaborationAvailable: true, allowFirstResult: true })
     expect(text).toContain('## Ultra 模式')
     expect(text).not.toContain('不要节省 token')
     expect(text).not.toContain('内部测试模型')
@@ -198,6 +200,9 @@ describe('Ultra 模式提示词', () => {
     expect(text).toContain('子 Agent 不开启 Ultra')
     expect(text).toContain('保留一位主创')
     expect(text).toContain('分工明确就直接发')
+    expect(text).toContain('一次本地批处理')
+    expect(text).toContain('waitForFirst=true')
+    expect(text).toContain('remainingIds')
     expect(text).toContain('第一步直接并行派发')
     expect(text).toContain('无需重复填标题')
     expect(text).toContain('开放创作')
@@ -267,6 +272,9 @@ describe('内置模式 Skill 的组合与来源', () => {
     expect(text).toContain('别在一次推理里预演整份实现')
     expect(text).toContain('启动、主体和基本操作一起落地')
     expect(text).toContain('用相同条件比较得失')
+    expect(text).toContain('严谨、精进、探索')
+    expect(text).toContain('没有连续画面')
+    expect(text).toContain('不覆盖原稿')
     expect(text).toContain('实用内容让人能照着做')
     expect(text).not.toContain('一两千 Token')
     expect(text).not.toContain('第一次动手只做')

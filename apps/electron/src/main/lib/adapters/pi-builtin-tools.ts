@@ -101,6 +101,10 @@ import type { ProductivityToolsSettings } from '../../../types'
 // ===== 通用 =====
 
 export interface PiBuiltinToolsContext {
+  /** 仅在当前交互式会话启用成品复核时，随已请求的本地截图测量标题。 */
+  samplePreviewTitle?: boolean
+  /** 只有安装了当次委派收齐检查的交互式运行才可先收首项。 */
+  allowFirstResult?: boolean
   sessionId: string
   channelId: string
   modelId?: string
@@ -1233,7 +1237,7 @@ function buildBrowserTools(sdk: PiToolFactory, ctx: PiBuiltinToolsContext): Tool
       async execute(_id, params, signal?: AbortSignal) {
         const tabId = typeof (params as Record<string, unknown>).tabId === 'string' ? (params as Record<string, string>).tabId : undefined
         const enhanced = ctx.delegationPolicy?.ultraMode === true
-        const screenshot = await browserController.screenshot(ctx.sessionId, tabId, signal, enhanced)
+        const screenshot = await browserController.screenshot(ctx.sessionId, tabId, signal, enhanced, ctx.samplePreviewTitle)
         return {
           content: [
             { type: 'text', text: `已截取当前页面：${screenshot.url}` },
@@ -1245,6 +1249,7 @@ function buildBrowserTools(sdk: PiToolFactory, ctx: PiBuiltinToolsContext): Tool
             // 子会话不启用 Ultra，父会话仍需把子会话的截图与画布手势匹配。只放内部回执。
             tabId: screenshot.tabId, documentGeneration: screenshot.documentGeneration,
             ...(screenshot.uniformFrame && { uniformFrame: true }),
+            ...(screenshot.titleRange !== undefined && { titleRange: screenshot.titleRange }),
           },
         } as AgentToolResult<unknown>
       },
@@ -1645,7 +1650,8 @@ export async function buildPiBuiltinTools(
     chatMode: ctx.chatMode,
     delegationPolicy: ctx.delegationPolicy,
     parentRun: ctx.parentRun,
-    triggeredBy: ctx.triggeredBy === 'external' ? 'user' : ctx.triggeredBy,
+    triggeredBy: ctx.triggeredBy,
+    allowFirstResult: ctx.allowFirstResult,
   })
   tools.push(...collaborationTools as ToolDefinition[])
   const collaborationAvailable = collaborationTools.length > 0

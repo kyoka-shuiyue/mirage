@@ -1752,14 +1752,18 @@ export const currentAgentSessionDraftAtom = atom(
 
 // ===== 提示建议 Atoms =====
 
-/** Agent 提示建议 Map — 以 sessionId 为 key，存储最近一条建议 */
-export const agentPromptSuggestionsAtom = atom<Map<string, string>>(new Map())
+/** 建议与依据一起生效和撤销。同文不同轮的提示按对象身份区分，只留在内存中。 */
+export interface AgentPromptSuggestion {
+  text: string
+  evidence?: Extract<SDKMessage, { type: 'prompt_suggestion' }>['evidence']
+}
+export const agentPromptSuggestionsAtom = atom<Map<string, AgentPromptSuggestion>>(new Map())
 
 /** 当前 Agent 会话的提示建议（派生只读原子） */
 export const currentAgentSuggestionAtom = atom<string | null>((get) => {
   const currentId = get(currentAgentSessionIdAtom)
   if (!currentId) return null
-  return get(agentPromptSuggestionsAtom).get(currentId) ?? null
+  return get(agentPromptSuggestionsAtom).get(currentId)?.text ?? null
 })
 
 // ===== 用户打断状态 =====

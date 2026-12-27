@@ -6,11 +6,12 @@
  */
 
 import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import * as os from 'node:os'
 import { join } from 'node:path'
 import type { SDKResultMessage } from '@proma/shared'
 import { writeTextFileAtomic } from './safe-file'
+import { createTabUsageRecorder } from './tab-review-usage'
 
 type Store = typeof import('./session-token-usage-store')
 
@@ -89,6 +90,24 @@ function result(input: {
 }
 
 describe('单会话 token 用量', () => {
+  test('咨询请求按实际模型累计，主会话窗口与运行次数保持不变', async () => {
+    const receipt = result({ modelId: 'main', contextWindow: 32000, input: 10, output: 2 })
+    const usage = { id: 'x', modelId: 'reviewer', timestamp: Date.now(), input: 7, output: 3, cacheRead: 2, cacheWrite: 2 }
+    store.recordSessionRunUsage('s-tab', { ...receipt, _tabReviewUsage: [usage, usage, { ...usage, id: 'y', modelId: 'main' }] })
+    const view = await store.getSessionTokenUsage('s-tab', [])
+    expect(view.runs).toBe(1)
+    expect(view.contextWindow).toBe(32000)
+    expect(view.total).toEqual({ input: 24, output: 8, cacheRead: 4, cacheWrite: 4 })
+    expect(view.byModel.map(item => [item.modelId, item.used])).toEqual([['main', 26], ['reviewer', 14]])
+  })
+  test('同名的内置属性也应当作独立模型 ID，按传入的主模型与复核用量合计', async () => {
+    const main = result({ modelId: 'constructor', input: 10, output: 2 })
+    const review = { id: 'id', modelId: '__proto__', timestamp: Date.now(), input: 4, output: 1, cacheRead: 0, cacheWrite: 0 }
+    store.recordSessionRunUsage('model-names', { ...main, _tabReviewUsage: [review] })
+    const view = await store.getSessionTokenUsage('model-names', [])
+    expect(view.byModel.map(item => [item.modelId, item.used])).toEqual([['constructor', 12], ['__proto__', 5]])
+  })
+
   test('Given 全新会话 When 读取用量 Then 返回空视图而不是 undefined', async () => {
     const view = await store.getSessionTokenUsage('missing-session', [])
     expect(view.hasData).toBe(false)
@@ -142,6 +161,118 @@ describe('单会话 token 用量', () => {
     const piResult = { usage: { input_tokens: 7, output_tokens: 1 } } as unknown as SDKResultMessage
     store.recordSessionRunUsage('s-pi', piResult, 'qwen3.8-flash')
     expect((await store.getSessionTokenUsage('s-pi', [])).byModel[0]?.modelId).toBe('qwen3.8-flash')
+  })
+})
+
+describe('独立复核回执的会话持久化', () => {
+  const receipt = { id: 'r1', modelId: 'reviewer', timestamp: Date.now(), input: 7, output: 3, cacheRead: 2, cacheWrite: 2 }
+
+  async function setup() {
+    const { getAgentSessionMessagesPath, getConfigDir } = await import('./config-paths')
+    expect(getConfigDir().startsWith(tempHome)).toBe(true)
+    const manager = await import('./agent-session-manager')
+    const { getSessionContextUsageRatio } = await import('./agent-session-usage')
+    const { buildContextPrompt } = await import('./agent-session-context-prompt')
+    const meta = manager.createAgentSession('用量测试', 'test-channel', undefined, 'main')
+    const record = createTabUsageRecorder(meta.id, manager)
+    return { manager, meta, id: meta.id, record, getSessionContextUsageRatio, buildContextPrompt,
+      path: getAgentSessionMessagesPath(meta.id), configDir: getConfigDir() }
+  }
+
+  test('Given 空会话无 result When 复核已消耗但主请求停止 Then 当即记账且正文、标题和上下文仍为空', async () => {
+    const { manager, meta, id, record, path, getSessionContextUsageRatio, buildContextPrompt } = await setup()
+    expect((await store.getSessionTokenUsage(id, [meta])).hasData).toBe(false)
+    record(receipt)
+    record({ ...receipt })
+    expect(readFileSync(path, 'utf8').trim().split('\n')).toHaveLength(1)
+    expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual({
+      type: 'system', subtype: 'tab_review_usage', session_id: id, _createdAt: receipt.timestamp, _tabReviewUsage: [receipt],
+    })
+    expect(manager.getAgentSessionMeta(id)).toMatchObject({ updatedAt: meta.updatedAt, modelId: 'main' })
+    expect(manager.getAgentSessionSDKMessages(id)).toEqual([])
+    expect(manager.getAgentSessionMessages(id)).toEqual([])
+    expect(await manager.getAgentSessionTitleContext(id)).toBeNull()
+    expect(await manager.searchAgentSessionMessages(receipt.modelId)).toEqual([])
+    expect(buildContextPrompt(id, '当前输入')).toBe('当前输入')
+    expect(getSessionContextUsageRatio(id)).toBeUndefined()
+    const view = await store.getSessionTokenUsage(id, [meta])
+    expect(view.hasData).toBe(true)
+    expect(view.runs).toBe(0)
+    expect(view.contextWindow).toBeUndefined()
+    expect(view.total).toEqual({ input: 7, output: 3, cacheRead: 2, cacheWrite: 2 })
+    expect(view.byModel).toMatchObject([{ modelId: 'reviewer', used: 14, runs: 1 }])
+  })
+
+  test('Given 旧会话只有主模型运行汇总 When 收到复核回执 Then 保留主用量且多次读取均不重复累计', async () => {
+    const { meta, id, record } = await setup()
+    store.recordSessionRunUsage(id, result({ modelId: 'main', input: 10, output: 2, contextWindow: 32_000 }))
+    record({ ...receipt, id: 'review-only' })
+    for (let i = 0; i < 2; i++) {
+      const view = await store.getSessionTokenUsage(id, [meta])
+      expect(view.total).toEqual({ input: 17, output: 5, cacheRead: 2, cacheWrite: 2 })
+      expect(view.byModel.map(bucket => [bucket.modelId, bucket.used])).toEqual([['reviewer', 14], ['main', 12]])
+      expect(view.contextWindow).toBe(32_000)
+      expect(view.runs).toBe(1)
+    }
+  })
+
+  test.each([true, false])('Given 旧 result 及同 ID 的独立回执 When 旧记录在前为 %s Then 不与旧汇总重复累计', async legacyFirst => {
+    const { manager, meta, id, record } = await setup()
+    const legacy: SDKResultMessage = {
+      type: 'result', subtype: 'success', usage: { input_tokens: 10, output_tokens: 2 }, _channelModelId: 'main',
+      _tabReviewUsage: [receipt],
+    }
+    store.recordSessionRunUsage(id, legacy)
+    if (legacyFirst) manager.appendSDKMessages(id, [legacy])
+    record(receipt)
+    if (!legacyFirst) manager.appendSDKMessages(id, [legacy])
+    record({ ...receipt, id: 'next' })
+    const view = await store.getSessionTokenUsage(id, [meta])
+    expect(view.total).toEqual({ input: 24, output: 8, cacheRead: 4, cacheWrite: 4 })
+    expect(view.byModel.map(bucket => [bucket.modelId, bucket.used])).toEqual([['reviewer', 28], ['main', 12]])
+  })
+
+  test('Given 主模型已返回 When 复核跨过下一条输入才回执 Then 对话顺序、上下文和主运行次数不变', async () => {
+    const { manager, meta, id, record, getSessionContextUsageRatio, buildContextPrompt, configDir } = await setup()
+    const main: SDKResultMessage = {
+      type: 'result', subtype: 'success', _channelModelId: 'main', modelUsage: { main: { contextWindow: 32_000 } },
+      usage: { input_tokens: 12, output_tokens: 2, cache_read_input_tokens: 3, cache_creation_input_tokens: 1 },
+    }
+    record({ ...receipt, id: 'before', modelId: 'main' })
+    store.recordSessionRunUsage(id, main)
+    manager.appendSDKMessages(id, [
+      { type: 'assistant', uuid: 'a', _createdAt: receipt.timestamp, _channelModelId: 'main',
+        message: { content: [{ type: 'text', text: '上轮答案' }], usage: main.usage } },
+      main,
+      { type: 'user', uuid: 'u', message: { content: [{ type: 'text', text: '当前输入' }] } },
+    ])
+    const ratio = getSessionContextUsageRatio(id)
+    expect(ratio).toBeGreaterThan(0)
+    const prompt = buildContextPrompt(id, '当前输入')
+    expect(prompt).toContain('上轮答案')
+    record({ ...receipt, id: 'late' })
+    expect(buildContextPrompt(id, '当前输入')).toBe(prompt)
+    expect(manager.getAgentSessionSDKMessages(id).map(row => row.type)).toEqual(['assistant', 'result', 'user'])
+    expect(getSessionContextUsageRatio(id)).toBe(ratio)
+    const view = await store.getSessionTokenUsage(id, [meta])
+    expect(view.runs).toBe(1)
+    expect(view.contextWindow).toBe(32_000)
+    expect(view.total).toEqual({ input: 26, output: 8, cacheRead: 7, cacheWrite: 5 })
+    expect(view.byModel.map(bucket => [bucket.modelId, bucket.used])).toEqual([['main', 32], ['reviewer', 14]])
+    const { getTokenUsageReport } = await import('./token-usage-report')
+    const report = await getTokenUsageReport(configDir, 'all')
+    const current = report.sessions.find(row => row.sessionId === id)
+    expect(current?.total).toBe(46)
+    expect(current?.models.map(bucket => [bucket.modelId, bucket.total])).toEqual([['main', 32], ['reviewer', 14]])
+  })
+
+  test('Given 已删除会话 When 复核回执迟到 Then 不重建消息文件或会话索引项', async () => {
+    const { manager, id, record, path } = await setup()
+    manager.deleteAgentSession(id)
+    record({ ...receipt, id: 'deleted' })
+    expect(existsSync(path)).toBe(false)
+    expect(manager.getAgentSessionMeta(id)).toBeUndefined()
+    expect((await store.getSessionTokenUsage(id, [])).hasData).toBe(false)
   })
 })
 

@@ -12,8 +12,10 @@
  */
 
 import * as React from 'react'
-import { Bot, Loader2, AlertTriangle, FileText, FileImage, Download, Split, Undo2, RotateCw, Plus, Minimize2, Wrench, Settings, Cpu, ExternalLink, Quote, Clock, FolderInput, FolderPlus, ListTodo } from 'lucide-react'
-import { useAtomValue, useSetAtom, useStore } from 'jotai'
+import { Bot, Loader2, AlertTriangle, FileText, FileImage, Download, Split, Undo2, RotateCw, Plus, Minimize2, Wrench, Settings, Cpu, ExternalLink, Quote, Clock, FolderInput, FolderPlus, ListTodo, GitBranch } from 'lucide-react'
+import { atom, useAtomValue, useSetAtom, useStore } from 'jotai'
+import { DelegationProgress } from './DelegationProgress'
+import { delegationBrief, delegationCallIds } from '@/lib/delegation-activity'
 import { cn } from '@/lib/utils'
 import { ImageLightbox, type LightboxImage } from '@/components/ui/image-lightbox'
 import { ContentBlock } from './ContentBlock'
@@ -568,21 +570,30 @@ export function AssistantTurnRenderer({ turn, allMessages, basePath, onFork, onR
             const groupBlocks = item.items.map((groupItem) => groupItem.block)
             const firstIndex = item.items[0]?.index ?? 0
             const groupKey = `process-${firstIndex}`
+            const callIds = delegationCallIds(groupBlocks)
             return (
-              <ProcessBlockGroup
-                key={groupKey}
-                blocks={groupBlocks}
-                toolResults={toolResults}
-                isStreaming={isStreaming}
-                stoppedByUser={stoppedByUser}
-                preparingTools={preparingTools}
-                renderChildren={() => item.items.map((groupItem) => (
-                  <React.Fragment key={groupItem.index}>
-                    {renderProcessGroupBlock(groupItem.block, groupItem.index)}
-                  </React.Fragment>
-                ))}
-                isMessageTail={itemIndex === renderItems.length - 1}
-              />
+              <React.Fragment key={groupKey}>
+                <ProcessBlockGroup
+                  blocks={groupBlocks}
+                  toolResults={toolResults}
+                  isStreaming={isStreaming}
+                  stoppedByUser={stoppedByUser}
+                  preparingTools={preparingTools}
+                  continuations={turn.turnMessages.flatMap(msg => msg.type === 'result'
+                    && Array.isArray(msg._tabContinuations) ? msg._tabContinuations : [])}
+                  reviewEntry={turn.turnMessages.findLast((msg): msg is SDKResultMessage =>
+                    msg.type === 'result' && typeof msg._tabReviewEntry === 'string')?._tabReviewEntry}
+                  reviewReport={turn.turnMessages.findLast((msg): msg is SDKResultMessage =>
+                    msg.type === 'result' && Array.isArray(msg._tabContinuations) && !!msg._tabContinuations.length)?._tabReviewReport}
+                  renderChildren={() => item.items.map((groupItem) => (
+                    <React.Fragment key={groupItem.index}>
+                      {renderProcessGroupBlock(groupItem.block, groupItem.index)}
+                    </React.Fragment>
+                  ))}
+                  isMessageTail={itemIndex === renderItems.length - 1}
+                />
+                {!!callIds.length && <DelegationProgress callIds={callIds} />}
+              </React.Fragment>
             )
           })}
         </div>
@@ -968,6 +979,12 @@ function UserInputMessage({ message, onAgentHistoryQuoteClick }: {
   const imageFiles = attachedFiles.filter((f) => isImageFile(f.filename))
   const activeSessionId = useAgentViewSessionId(activeSessionIdAtom)
   const imageSessionId = useMessagePathResolution()?.sessionId ?? activeSessionId
+  const briefAtom = React.useMemo(() => atom(get => {
+    if (!imageSessionId || !text.startsWith('你是 Mirage 协作子 Agent。')) return
+    const session = get(agentSessionsAtom).find(item => item.id === imageSessionId)
+    return delegationBrief(session, message.uuid, text)
+  }), [imageSessionId, message.uuid, text])
+  const brief = useAtomValue(briefAtom)
   const store = useStore()
   const nonImageFiles = attachedFiles.filter((f) => !isImageFile(f.filename))
   const meta = extractMeta(message as unknown as SDKMessage)
@@ -1005,9 +1022,13 @@ function UserInputMessage({ message, onAgentHistoryQuoteClick }: {
   return (
     <Message from="user">
       <div className="message-identity flex items-start gap-2.5 mb-2.5">
-        <UserAvatar avatar={userProfile.avatar} size={35} />
+        {brief ? (
+          <span className="grid size-[35px] shrink-0 place-content-center rounded-xl bg-primary/10 text-primary">
+            <GitBranch className="size-4" aria-hidden />
+          </span>
+        ) : <UserAvatar avatar={userProfile.avatar} size={35} />}
         <div className="message-byline flex flex-col justify-between h-[35px]">
-          <span className="text-sm font-semibold text-foreground/60 leading-none">{userProfile.userName}</span>
+          <span className="text-sm font-semibold text-foreground/60 leading-none">{brief ? '主会话委派' : userProfile.userName}</span>
           {(meta.createdAt || isScheduledRun) && (
             <span className="flex items-center gap-2 leading-none">
               {meta.createdAt && (
@@ -1055,8 +1076,16 @@ function UserInputMessage({ message, onAgentHistoryQuoteClick }: {
         )}
         {text && (
           <UserMessageContent onAgentHistoryQuoteClick={onAgentHistoryQuoteClick}>
-            {text}
+            {brief ?? text}
           </UserMessageContent>
+        )}
+        {brief && (
+          <details data-delegation-brief="" className="mt-1.5 text-xs leading-5 text-muted-foreground">
+            <summary className="w-fit cursor-pointer rounded-sm hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              查看委派原文
+            </summary>
+            <p className="mt-2 max-h-64 overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</p>
+          </details>
         )}
       </MessageContent>
       {/* 共享大图预览 — 单图时无翻页，行为同以前 */}

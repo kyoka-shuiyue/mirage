@@ -20,7 +20,7 @@ Freeze a combined candidate. Trace a real crossing between components, including
 
 ## Quality and alternative approaches
 
-三维网页先保存可复用的观察条件和已有好稿的恢复办法。用户限制单文件时，保留可逆的局部改动即可。分别看默认构图、转动后的新角度、放大与缩回，以及窄窗首次载入。用用户实际能做的操作，不把调试视角写进成品。某个角度更漂亮时，也要确认别的角度没有出现穿插、主体出框、叙事提前泄露或操作到头。发现退步，只撤回自己相关的改动，再重载交付版本。模型拿不到的画面不能靠推断验收。
+三维网页先保存可复用的观察条件和已有好稿的恢复办法。用户限制单文件时，保留可逆的局部改动即可。分别看默认构图、转动后的新角度、放大与缩回，以及窄窗首次载入。用用户实际能做的操作，不把调试视角写进成品。某个角度更漂亮时，也要确认别的角度没有出现穿插、主体出框、叙事提前泄露或操作到头。缩小、加厚或挪动部件后，沿接触面检查另一侧有没有穿出、悬空或漏光。把最有辨识度的原有细节放回对照条件，避免修好局部却丢掉原有优点。发现退步，只撤回自己相关的改动，再重载交付版本。模型拿不到的画面不能靠推断验收。
 
 For a visual project, look at the important viewpoints together. Locate which surfaces, distances, obstructions or lighting account for the differences. Check attainable views after each edit. If one required view improves while another suffers, keep the earlier candidate available and try a different approach. Use measurements to direct the edit and the rendered result to judge it.
 

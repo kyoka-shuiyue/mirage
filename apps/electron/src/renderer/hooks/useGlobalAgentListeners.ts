@@ -11,6 +11,8 @@ import { useEffect } from 'react'
 import { finishRuntimeFeedback } from '@/lib/agent-runtime-feedback'
 import { unstable_batchedUpdates } from 'react-dom'
 import { useStore } from 'jotai'
+import { agentTabSuggestionsEnabledAtom } from '@/atoms/ui-preferences'
+import { clearAgentPrediction, receiveAgentPrediction } from '@/lib/agent-composer-prediction'
 import {
   agentStreamingStatesAtom,
   agentSessionStreamingStateAtomFamily,
@@ -89,9 +91,11 @@ import {
   shouldRevealDelegatedSession,
 } from '@/lib/external-agent-run'
 import { upsertAgentSession, mergeFetchedAgentSessions, selectDelegatedSession } from '@/lib/agent-session-list'
+import { settleDelegatedSession } from '@/lib/delegation-activity'
 import {
   getAgentCompletionMarkers,
   getDelegatedCompletionAttention,
+  isSuccessfulAgentCompletion,
   markSessionCompletionUnviewed,
   markSessionCompletionViewed,
   notifyAgentCompletion,
@@ -566,12 +570,6 @@ function payloadToLegacyEvents(payload: AgentStreamPayload): AgentEvent[] {
       }]
     }
 
-    case 'prompt_suggestion': {
-      const psMsg = msg as { suggestion?: string }
-      if (psMsg.suggestion) return [{ type: 'prompt_suggestion', suggestion: psMsg.suggestion }]
-      return []
-    }
-
     case 'tool_use_summary': {
       const tusMsg = msg as { summary?: string; preceding_tool_use_ids?: string[] }
       if (tusMsg.summary) return [{ type: 'tool_use_summary', summary: tusMsg.summary, precedingToolUseIds: tusMsg.preceding_tool_use_ids ?? [] }]
@@ -592,8 +590,13 @@ export function useGlobalAgentListeners(): void {
       store.set(unviewedCompletedDelegatedSessionIdsAtom, (prev) => markSessionCompletionViewed(prev, sessionId))
     }
 
-    /** 新一轮启动时立即把 delegated child 提升到所属父会话的子列表首位。 */
-    const promoteDelegatedSessionForRunStart = (sessionId: string, startedAt: number): void => {
+    const unsubscribePredictions = store.sub(agentTabSuggestionsEnabledAtom, () => {
+      if (!store.get(agentTabSuggestionsEnabledAtom)) store.set(agentPromptSuggestionsAtom, new Map())
+    })
+
+    /** 仅已确认的新一轮清理上一轮建议，并把 delegated child 提升到子列表首位。 */
+    const handleAcceptedRunStart = (sessionId: string, startedAt: number): void => {
+      clearAgentPrediction(store, sessionId)
       store.set(agentSessionsAtom, (prev) => {
         const session = prev.find((item) => item.id === sessionId)
         if (!session?.parentSessionId || !session.sourceDelegationId || session.updatedAt > startedAt) return prev
@@ -635,7 +638,7 @@ export function useGlobalAgentListeners(): void {
           acceptedRunStart = true
           return map
         })
-        if (acceptedRunStart) promoteDelegatedSessionForRunStart(status.sessionId, status.startedAt)
+        if (acceptedRunStart) handleAcceptedRunStart(status.sessionId, status.startedAt)
         store.set(agentSessionMessageQueueAtom, (prev) => {
           const current = prev.get(status.sessionId) ?? []
           const next = removeQueuedMessage(current, status.messageId)
@@ -743,7 +746,7 @@ export function useGlobalAgentListeners(): void {
             ? upserted
             : { ...upserted, updatedAt: Math.max(upserted.updatedAt, event.startedAt) }))
         }
-        if (!duplicateRunStart) promoteDelegatedSessionForRunStart(event.sessionId, event.startedAt)
+        if (!duplicateRunStart) handleAcceptedRunStart(event.sessionId, event.startedAt)
         const activationModelId = activation.modelId
         if (activationModelId) {
           store.set(agentSessionModelMapAtom, (prev) => {
@@ -1194,6 +1197,19 @@ export function useGlobalAgentListeners(): void {
     const handleStreamEvent = (streamEvent: AgentStreamEvent): void => {
         const { sessionId, payload } = streamEvent
 
+        // 协作终态只更新所属子会话，不能唤醒已结束的父会话或改变当前操作对象。
+        if (payload.kind === 'proma_event' && payload.event.type === 'delegation_settled') {
+          const settled = payload.event
+          store.set(agentSessionsAtom, previous => settleDelegatedSession(previous, sessionId, settled))
+          return
+        }
+
+        // 输入建议只在内存里等待本轮完成，不进入转录、日志、工具活动或流状态。
+        if (payload.kind === 'sdk_message' && payload.message.type === 'prompt_suggestion') {
+          receiveAgentPrediction(store, sessionId, payload.message as Extract<SDKMessage, { type: 'prompt_suggestion' }>)
+          return
+        }
+
         unstable_batchedUpdates(() => {
 
         if (payload.kind === 'proma_event' && payload.event.type === 'external_run_started') {
@@ -1237,7 +1253,7 @@ export function useGlobalAgentListeners(): void {
             acceptedRunStart = true
             return map
           })
-          if (acceptedRunStart) promoteDelegatedSessionForRunStart(sessionId, runStartedEvent.startedAt)
+          if (acceptedRunStart) handleAcceptedRunStart(sessionId, runStartedEvent.startedAt)
           clearCompletionAttention(sessionId)
         }
 
@@ -1331,11 +1347,7 @@ export function useGlobalAgentListeners(): void {
             }
           }
 
-          // prompt_suggestion 不是对话转录消息，不能进入 liveMessages（会被错误渲染到最后一条助手消息中）
-          // 它通过下方 legacyEvents 分支写入 agentPromptSuggestionsAtom，显示在输入框上方
-          if (msgRecord.type === 'prompt_suggestion') {
-            // 跳过写入 liveMessages
-          } else if (msgRecord.type === 'system' && msgRecord.subtype === 'thinking_tokens') {
+          if (msgRecord.type === 'system' && msgRecord.subtype === 'thinking_tokens') {
             // thinking_tokens 是高频进度估算，只更新流式状态，不进入消息转录。
           } else if (!msgRecord.isReplay) {
             // 当前 run 的 assistant 消息沿用 run 起始时间，与首个 Delta 预览和乐观 header 保持一致。
@@ -1416,33 +1428,25 @@ export function useGlobalAgentListeners(): void {
             continue
           }
 
-          // 会话首次进入 running 时，清除旧的完成提醒状态
-          if (event.type !== 'prompt_suggestion') {
-            const prevState = store.get(agentSessionStreamingStateAtomFamily(sessionId))
-            if (!prevState || !prevState.running) {
-              clearCompletionAttention(sessionId)
-            }
-          }
+          // 会话首次进入 running 时，清除旧的完成提醒状态。
+          if (!eventStreamState?.running) clearCompletionAttention(sessionId)
 
-          // 更新流式状态（prompt_suggestion 不影响流式状态，跳过以避免在 session 结束后用默认值 running:true 重新激活）
-          if (event.type !== 'prompt_suggestion') {
-            store.set(agentSessionStreamingStateAtomFamily(sessionId), (existing) => {
-              if (event.type === 'runtime_feedback' && (!existing?.running || existing.startedAt !== event.runStartedAt)) return existing
-              // 再做一次 scope 校验，防止同一 batch 内其它回调更新流状态后旧事件落入。
-              if (isRunScopedRetryEvent(event) && event.runStartedAt != null && (
-                !existing || !isRetryEventForCurrentStream(existing, event)
-              )) {
-                return existing
-              }
-              const current: AgentStreamState = existing ?? {
-                running: true,
-                model: undefined,
-                // 无 run 标识的历史事件才允许 fallback；带标识的 retry 必须已在上方匹配。
-                startedAt: undefined,
-              }
-              return applyAgentEvent(current, event)
-            })
-          }
+          store.set(agentSessionStreamingStateAtomFamily(sessionId), (existing) => {
+            if (event.type === 'runtime_feedback' && (!existing?.running || existing.startedAt !== event.runStartedAt)) return existing
+            // 再做一次 scope 校验，防止同一 batch 内其它回调更新流状态后旧事件落入。
+            if (isRunScopedRetryEvent(event) && event.runStartedAt != null && (
+              !existing || !isRetryEventForCurrentStream(existing, event)
+            )) {
+              return existing
+            }
+            const current: AgentStreamState = existing ?? {
+              running: true,
+              model: undefined,
+              // 无 run 标识的历史事件才允许 fallback；带标识的 retry 必须已在上方匹配。
+              startedAt: undefined,
+            }
+            return applyAgentEvent(current, event)
+          })
 
           const activeRunStartedAt = store.get(agentSessionStreamingStateAtomFamily(sessionId))?.startedAt
           if (activeRunStartedAt != null) {
@@ -1569,14 +1573,6 @@ export function useGlobalAgentListeners(): void {
                 })
               })
             }
-          } else if (event.type === 'prompt_suggestion') {
-            // 存储提示建议到 atom
-            console.log(`[GlobalAgentListeners] 收到建议: sessionId=${sessionId}, suggestion="${event.suggestion.slice(0, 50)}..."`)
-            store.set(agentPromptSuggestionsAtom, (prev) => {
-              const map = new Map(prev)
-              map.set(sessionId, event.suggestion)
-              return map
-            })
           } else if (event.type === 'permission_request') {
             // 权限请求入队（统一通道，不区分当前/后台会话）
             store.set(allPendingPermissionRequestsAtom, (prev) => {
@@ -1665,6 +1661,7 @@ export function useGlobalAgentListeners(): void {
             console.log(`[GlobalAgentListeners] 权限模式变更: ${event.mode}`)
             applyPermissionChange(store, sessionId, event.mode, event.chatMode)
           } else if (event.type === 'run_resumed') {
+            clearAgentPrediction(store, sessionId)
             // 后台任务完成自动唤醒：从"空闲可输入"恢复到"运行中"。
             store.set(agentSessionStreamingStateAtomFamily(sessionId), (current) => {
               if (!current || current.running) return current
@@ -1700,6 +1697,9 @@ export function useGlobalAgentListeners(): void {
           }
         }
         const hasStreamError = store.get(agentStreamErrorsAtom).has(data.sessionId)
+        if (backgroundTasksPending || currentRun?.stopping || !isSuccessfulAgentCompletion(data, hasStreamError)) {
+          clearAgentPrediction(store, data.sessionId)
+        }
 
         // 主进程随完成事件携带刚落盘的单条 meta；不要为此重新拉取整个会话索引。
         // 后台任务的轻量完成并未更新会话新鲜度，保留现有列表顺序。
@@ -1968,6 +1968,7 @@ export function useGlobalAgentListeners(): void {
         if (!isTerminalEventForCurrentRun(currentRun, data)) return
         unstable_batchedUpdates(() => {
         console.error('[GlobalAgentListeners] 流式错误:', data.error)
+        clearAgentPrediction(store, data.sessionId)
 
         // 存储错误消息
         store.set(agentStreamErrorsAtom, (prev) => {
@@ -2130,6 +2131,7 @@ export function useGlobalAgentListeners(): void {
       cleanupEvent()
       streamEventBatcher.dispose()
       unsubscribeVisibleSession()
+      unsubscribePredictions()
       cleanupComplete()
       cleanupError()
       cleanupTitleUpdated()

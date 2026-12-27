@@ -132,6 +132,8 @@ export function interpolateThinkingColor(levels: readonly ThinkingNotch[], posit
 
 export interface ThinkingLevelHint {
   text: string
+  /** 完整的边界说明不挤占两行滑块提示。 */
+  detail?: string
   /** 为 true 时按「成本提示」展示（警示色 + 图标） */
   warning: boolean
 }
@@ -145,7 +147,11 @@ const LEVEL_HINTS: Partial<Record<ThinkingNotch, ThinkingLevelHint>> = {
   xhigh: { text: '消耗明显更多 token，耗时更长', warning: true },
   max: { text: '单次推理使用最高档，耗时和 Token 用量较高。', warning: true },
   ultra: { text: '探索不同方案，按需派子 Agent 复核。\n可能消耗更多 Token。', warning: true },
-  persistent: { text: '复杂任务按 2 倍起步，目标约 3 倍 Max。\n实测择优，可早停。用量因任务而异。', warning: true },
+  persistent: {
+    text: '创作时实测择优，按需自动接续，可早停。\n复杂任务 2 倍起步，目标约 3 倍 Max。',
+    detail: '只复核当前任务，达标或需授权即停。用量因任务而异。',
+    warning: true,
+  },
 }
 
 /** 滑块下方的说明与用量提示。 */

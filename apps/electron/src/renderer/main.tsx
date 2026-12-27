@@ -48,13 +48,7 @@ import {
   notificationSoundsAtom,
   initializeNotifications,
 } from './atoms/notifications'
-import {
-  longTextPasteAsAttachmentEnabledAtom,
-  richTextRenderingEnabledAtom,
-  sessionHoverPreviewEnabledAtom,
-  productivityToolsAtom,
-  initializeUiPreferences,
-} from './atoms/ui-preferences'
+import { initializeUiPreferences } from './atoms/ui-preferences'
 import {
   markdownFontSizeAtom,
   initializeMarkdownFontSize,
@@ -485,19 +479,11 @@ function DockBadgeInitializer(): null {
  * 从主进程加载 UI 偏好设置（输入框 Markdown 渲染等）。
  */
 function UiPreferencesInitializer(): null {
-  const setLongTextPasteAsAttachmentEnabled = useSetAtom(longTextPasteAsAttachmentEnabledAtom)
-  const setRichTextRenderingEnabled = useSetAtom(richTextRenderingEnabledAtom)
-  const setSessionHoverPreviewEnabled = useSetAtom(sessionHoverPreviewEnabledAtom)
-  const setProductivityTools = useSetAtom(productivityToolsAtom)
+  const store = useStore()
 
   useEffect(() => {
-    initializeUiPreferences(
-      setLongTextPasteAsAttachmentEnabled,
-      setRichTextRenderingEnabled,
-      setSessionHoverPreviewEnabled,
-      setProductivityTools,
-    )
-  }, [setLongTextPasteAsAttachmentEnabled, setProductivityTools, setRichTextRenderingEnabled, setSessionHoverPreviewEnabled])
+    void initializeUiPreferences(store.set)
+  }, [store])
 
   return null
 }

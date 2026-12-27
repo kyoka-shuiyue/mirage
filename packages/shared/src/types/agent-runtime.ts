@@ -83,6 +83,8 @@ export const AGENT_RUNTIME_METHODS = {
   CAPABILITY_CANCEL: 'agent.capability.cancel',
   CAPABILITY_CUSTOM_TOOL: 'agent.capability.customTool',
   CAPABILITY_MCP_TOOLS: 'agent.capability.mcpTools',
+  CAPABILITY_TAB_REVIEW: 'agent.capability.tab_review',
+  CAPABILITY_TAB_CAN_CONTINUE: 'agent.capability.tab_can_continue',
   EVENT_CAPABILITY_PROGRESS: 'agent.capability.progress',
   CAPABILITY_CODEX_OAUTH_REFRESHED: 'agent.capability.codex_oauth_refreshed',
   CAPABILITY_GITHUB_COPILOT_OAUTH_REFRESHED: 'agent.capability.github_copilot_oauth_refreshed',

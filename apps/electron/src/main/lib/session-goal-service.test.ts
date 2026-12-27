@@ -1,38 +1,22 @@
-/**
- * 会话目标状态机的验收测试（本地改版：目标模式）
- *
- * 这里只测状态与轮次预算；谁驱动下一轮由调用方负责，不在本模块契约内。
- * agent-session-manager 用内存替身，避免测试写真实会话索引。
- */
+/** 只测试目标状态与轮次预算。局部存储不能改变后续用量测试读取的会话模块。 */
+import { describe, expect, test } from 'bun:test'
+import type { SessionGoal } from '@proma/shared'
+import { createGoalState, DEFAULT_MAX_GOAL_ROUNDS } from './session-goal-state'
 
-import { describe, expect, mock, test } from 'bun:test'
-import type { AgentSessionMeta, SessionGoal } from '@proma/shared'
-
-const metas = new Map<string, AgentSessionMeta>()
-
-mock.module('./agent-session-manager', () => ({
-  getAgentSessionMeta: (sessionId: string): AgentSessionMeta | undefined => metas.get(sessionId),
-  updateAgentSessionMeta: (sessionId: string, patch: Partial<AgentSessionMeta>): AgentSessionMeta => {
-    const base: AgentSessionMeta = metas.get(sessionId) ?? {
-      id: sessionId,
-      title: sessionId,
-      createdAt: 0,
-      updatedAt: 0,
-    }
-    const next: AgentSessionMeta = { ...base, ...patch }
-    metas.set(sessionId, next)
-    return next
-  },
-}))
-
+const goals = new Map<string, SessionGoal>()
 const {
-  DEFAULT_MAX_GOAL_ROUNDS,
   advanceSessionGoalRound,
   clearSessionGoal,
   createSessionGoal,
   getSessionGoal,
   updateSessionGoalStatus,
-} = await import('./session-goal-service')
+} = createGoalState({
+  read: id => goals.get(id),
+  write: (id, goal) => {
+    if (goal) goals.set(id, goal)
+    else goals.delete(id)
+  },
+})
 
 /** 每个用例独立会话，避免共享内存替身互相干扰 */
 let counter = 0

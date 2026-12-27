@@ -18,7 +18,22 @@ describe('Codex 式步骤行文字', () => {
     expect(rowFor('Bash', { command: 'bun test' })).toEqual({ verb: '运行', target: 'bun test', mono: true })
   })
 
-  test('MCP 工具统一为「调用 server.tool」', () => {
+  test('内置协作说明等待策略，隐藏技术名和分工原文，其他 MCP 仍显示真实工具名', () => {
+    const batch = 'mcp__collaboration__delegate_agents'
+    const wait = 'mcp__collaboration__wait_for_delegations'
+    const items = [{ task: '独立资料' }, { task: '详细分工' }]
+    expect(rowFor(batch, { items, waitForFirst: true })).toEqual({ verb: '分派 2 个子任务，先收一项', mono: false })
+    expect(rowFor(batch, { items, waitForCompletion: true }).verb).toBe('分派 2 个子任务，等待全部返回')
+    expect(rowFor(batch, { items }).verb).toBe('分派 2 个子任务')
+    expect(rowFor(wait, { mode: 'any', timeoutSeconds: 0 }).verb).toBe('查看子任务进展')
+    expect(rowFor(wait, { mode: 'any', timeoutSeconds: 5 }).verb).toBe('等待部分结果')
+    expect(rowFor(wait, { delegationIds: ['ID'] }).verb).toBe('等待所选子任务返回')
+    expect(rowFor('mcp__collaboration__continue_delegation', { message: '内部原文' }).verb).toBe('继续原来的子任务')
+    expect(rowFor('mcp__collaboration__other', {}).target).toBe('collaboration.other')
+    expect(rowFor('mcp__external__delegate_agents', { items }).target).toBe('external.delegate_agents')
+  })
+
+  test('外部 MCP 工具统一为「调用 server.tool」', () => {
     expect(rowFor('mcp__github__create_issue', { title: 'x' })).toEqual({ verb: '调用', target: 'github.create_issue', mono: true })
   })
 

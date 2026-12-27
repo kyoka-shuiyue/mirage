@@ -13,6 +13,8 @@ import {
 } from '@proma/shared'
 import type { PermissionResult, CanUseToolOptions } from '../agent-permission-service'
 import { AgentRuntimeClient } from '../agent-runtime-client'
+import { TAB_AUTO_REVIEW_LIMIT, TAB_MANUAL_REVIEW_LIMIT } from '../agent-tab-policy'
+import { validTabReviewMaterial } from '../tab-review-material'
 import type { PiAgentQueryOptions } from './pi-agent-adapter'
 import { readMirageToolProgress, toolProgressResult } from './pi-tool-progress'
 
@@ -26,11 +28,14 @@ type PendingQuery = {
   accepted: boolean
   ended: boolean
   runtimeFailed: boolean
+  tabReviewsClosed: boolean
+  tabReviewIds: Set<string>
 }
 
 type CapabilityRequest = {
   controller: AbortController
   queryId: string
+  tabReview?: boolean
 }
 
 type QueryAbortResponse = {
@@ -67,6 +72,8 @@ export class PiUtilityAdapter {
       accepted: false,
       ended: false,
       runtimeFailed: false,
+      tabReviewsClosed: false,
+      tabReviewIds: new Set(),
     }
     this.pendingQueries.set(queryId, pending)
     client.setRequestHandler((request) => {
@@ -115,6 +122,7 @@ export class PiUtilityAdapter {
     // matching query rather than assuming the first map entry owns the session.
     for (const pending of this.pendingQueries.values()) {
       if (pending.sessionId !== sessionId) continue
+      pending.tabReviewsClosed = true
       this.abortCapabilitiesForQuery(pending.queryId)
       void pending.client.call<QueryAbortResponse>(
         AGENT_RUNTIME_METHODS.QUERY_ABORT,
@@ -142,6 +150,17 @@ export class PiUtilityAdapter {
     for (const [requestId, capability] of this.capabilityAbortControllers) {
       if (capability.queryId !== queryId) continue
       capability.controller.abort()
+      this.capabilityAbortControllers.delete(requestId)
+    }
+  }
+
+  /** 等待消费端排空已收到的消息时，复核应已停止，不影响其他服务。 */
+  private closeTabReviews(pending: PendingQuery): void {
+    pending.tabReviewsClosed = true
+    for (const requestId of pending.tabReviewIds) {
+      const active = this.capabilityAbortControllers.get(requestId)
+      if (!active?.tabReview || active.queryId !== pending.queryId) continue
+      active.controller.abort()
       this.capabilityAbortControllers.delete(requestId)
     }
   }
@@ -196,6 +215,43 @@ export class PiUtilityAdapter {
     }
 
     if (!pending) throw new Error(`No active Agent query: ${queryId ?? 'unknown'}`)
+
+    // 只确认本次运行是否仍启用自动接续，不接受由子进程指定的模型、任务或工具。
+    if (request.method === AGENT_RUNTIME_METHODS.CAPABILITY_TAB_CAN_CONTINUE) {
+      if (!pending.input.tabCompletion?.auto || !pending.input.canContinueTab || pending.ended || pending.runtimeFailed
+        || pending.tabReviewsClosed || request.sessionId !== pending.sessionId || payload?.sessionId !== pending.sessionId
+        || request.queryId !== pending.queryId) return false
+      const allowed = await pending.input.canContinueTab()
+      return allowed === true && !pending.tabReviewsClosed && !pending.ended && !pending.runtimeFailed
+    }
+
+    if (request.method === AGENT_RUNTIME_METHODS.CAPABILITY_TAB_REVIEW) {
+      const prompt = payload?.prompt
+      const material = payload?.material
+      const extended = pending.tabReviewIds.size >= TAB_MANUAL_REVIEW_LIMIT
+      if (!pending.input.tabCompletion?.consult || !pending.input.consultTab || pending.ended || pending.runtimeFailed || pending.tabReviewsClosed
+        || request.sessionId !== pending.sessionId || payload?.sessionId !== pending.sessionId || request.queryId !== pending.queryId
+        || typeof request.requestId !== 'string' || !request.requestId.trim() || this.capabilityAbortControllers.has(request.requestId)
+        || pending.input.abortSignal?.aborted || pending.tabReviewIds.has(request.requestId) || pending.tabReviewIds.size >= TAB_AUTO_REVIEW_LIMIT
+        || (extended && (!pending.input.tabCompletion.auto || !pending.input.canContinueTab))
+        || (material !== undefined && (pending.input.tabCompletion.shareArtifacts !== true || !validTabReviewMaterial(material)))
+        || typeof prompt !== 'string' || !prompt.trim() || prompt.length > 6000) return null
+      const controller = new AbortController()
+      pending.tabReviewIds.add(request.requestId)
+      this.capabilityAbortControllers.set(request.requestId, { controller, queryId: pending.queryId, tabReview: true })
+      try {
+        const signal = pending.input.abortSignal ? AbortSignal.any([controller.signal, pending.input.abortSignal]) : controller.signal
+        const active = (): boolean => !signal.aborted && !pending.ended && !pending.runtimeFailed && !pending.tabReviewsClosed
+        // 先占用请求编号再等待授权，避免并发请求重复使用同一额度。额外咨询仅限仍获准自动接续的运行。
+        if (extended && (await pending.input.canContinueTab?.(signal) !== true || !active())) return null
+        const answer = await pending.input.consultTab(prompt, signal, material)
+        return active() ? answer : null
+      } finally {
+        if (this.capabilityAbortControllers.get(request.requestId)?.controller === controller) {
+          this.capabilityAbortControllers.delete(request.requestId)
+        }
+      }
+    }
 
     if (request.method === AGENT_RUNTIME_METHODS.CAPABILITY_CAN_USE_TOOL) {
       if (!pending.input.canUseTool) throw new Error(`No canUseTool handler: ${pending.sessionId}`)
@@ -318,10 +374,12 @@ export class PiUtilityAdapter {
       return
     }
     if (event.method === AGENT_RUNTIME_METHODS.EVENT_QUERY_END) {
+      this.closeTabReviews(pending)
       pending.queue.end()
       return
     }
     if (event.method === AGENT_RUNTIME_METHODS.EVENT_QUERY_ERROR) {
+      this.closeTabReviews(pending)
       pending.queue.fail(toRuntimeError(payload?.error))
       return
     }
@@ -367,6 +425,8 @@ function serializeQueryInput(input: PiAgentQueryOptions): Record<string, unknown
   const {
     abortSignal: _abortSignal,
     canUseTool: _canUseTool,
+    consultTab: _consultTab,
+    canContinueTab: _canContinueTab,
     customTools,
     mcpSource,
     onSessionId: _onSessionId,

@@ -102,6 +102,7 @@ export class CreativeReview {
   private firstEntry?: string
   private frameDigest?: string
   private differentView = false
+  private newPerspective = false
   private viewedEntry?: string
   private comparedAt = 0
   private refreshHinted = false
@@ -149,6 +150,7 @@ export class CreativeReview {
   }
 
   record(result: WorkResult, args: Record<string, unknown>, inspection?: Inspection, page?: string): void {
+    this.newPerspective = false
     if (this.phase === 'done') return
     const { toolName, content } = result
     const shell = toolName === 'bash' || toolName === 'powershell'
@@ -303,6 +305,8 @@ export class CreativeReview {
           const digest = createHash('sha256').update(image.data).digest('hex')
           this.frameDigest ??= digest
           this.differentView = this.frameDigest !== digest
+          // 首次出现可对比的画面时就给主创留出改稿时间。图像差异也可能来自动画，不能当作交互通过。
+          this.newPerspective = this.differentView
           if (this.differentView && this.challenge === 'page' && this.firstEntry === page) this.challenge = undefined
         }
       }
@@ -322,6 +326,8 @@ export class CreativeReview {
 
   next(atStop: boolean, hasOpenTasks: boolean, stalePreview = false): string | undefined {
     this.reviewingDraft = false
+    const newPerspective = this.newPerspective
+    this.newPerspective = false
     if (this.phase === 'done') return
     const handoff = atStop || (this.completed && !hasOpenTasks)
     this.completed = false
@@ -404,7 +410,7 @@ export class CreativeReview {
       if (!seen) return '当前图片未能作为可见画面核对。可在授权内检查渲染和交互数据，交代视觉未测范围，不能凭抓图成功宣称看过。'
       if (!handoff && this.persistent) {
         if (this.previewRelayed) return '本次拿到的是视觉转述。只按转述能确认的内容复核，说明仍看不清的地方，不宣称亲自看过画面。'
-        const firstView = '先看画面，若只有报错或占位就修好再重载。撇开实现说明，默认视角第一眼能认出什么？操作后呢？在实际显示大小和窄屏看，哪些地方得预先知道答案才看得懂？优先改最易误认的地方。先记下当前强项和可逆改法。3D 若工具支持，用 BrowserDrag 的 canvasDirection 和 BrowserScroll 的 canvasWheel 操作画布，截图确认效果，别把临时视角写回成品。'
+        const firstView = '先看画面，报错或占位先修好再重载。撇开实现说明，默认视角第一眼能认出什么？操作后呢？在实际显示大小和窄窗锁定最易误认或最值得加强的一处。保留原稿的强项和恢复办法。3D 可用时用 BrowserDrag 的 canvasDirection 或 BrowserScroll 的 canvasWheel 配合截图，别把临时视角写回成品。'
         return this.canReviewIndependently
           ? firstView + '拿不准且时间允许，可请 role=review 只看获准查看的成品，先说看到了什么、凭什么判断。交代必要约束，不透露预期答案。'
           : firstView
@@ -413,11 +419,17 @@ export class CreativeReview {
         return '先看刚才的画面。若只看到报错或占位，先修复第一个错误并重载核对。默认视角先看到什么？操作后有什么新发现？关键细节在实际显示大小下能认出来吗？照顾窄屏时也要实看。根据效果改最重要的一处。'
       }
     }
+    // 借现有请求提醒一次，不启动新请求或把重复预览当成第二稿。明确的阶段和时限优先。
+    if (newPerspective && this.persistent && this.phase === 'initial' && !handoff && !explicit && !stalePreview
+      && visualFeedback && seen && this.firstEntry && this.firstEntry === this.viewedEntry
+      && this.revision === this.firstRevision && this.firstPass >= planningOutput && this.generated < effortStart * this.firstPass) {
+      return '已有不同画面。按实际使用条件确定最影响体验的一处。已有充分证据或来不及复验就保留好稿，只有改进空间明显时才在可还原的副本上挑战原构思。改动保持可逆，同条件复看。'
+    }
     // 两次预览须来自同一入口的不同修订。比较是可选反馈，首张图可能只是草图。
     if (this.persistent && this.phase === 'initial' && !handoff && !explicit && !this.comparedAt
       && visualFeedback && seen && this.firstEntry && this.firstEntry === this.viewedEntry && this.revision > this.firstRevision) {
       this.comparedAt = this.revision
-      return '对照同一入口的两次画面。用户最在意的一处改善了什么，又失去了什么？换个角度或尺寸看，关键线索会不会被挡住、裁掉或小到认不出？保留有用的变化，退步的部分恢复。若差异只在装饰，尝试改变主体轮廓、构图或动作联系。用初始视角和同一动作复看，注意临时视角、交互方向和范围。'
+      return '对照同一入口的两次画面。用户最在意的地方改善了吗？沿改动边缘查相邻部分，换角度或尺寸看有无露缝、穿插、遮挡、裁切，线索会不会小到认不出？保留有用的变化，退步的部分恢复。若只改了装饰，可重做主体关系或操作路径。再用初始视角和同一动作复看。'
     }
     // 第一次要求独立复核后若只收到又一条结束语，给一次针对性的实测机会。
     // 只关心是否拿到新证据，绝不把耗量下限变成反复唤醒的条件。
@@ -449,7 +461,7 @@ export class CreativeReview {
         if (verifiedFile && !explicit) {
           return '成品已读回。投入再独立做一次的精力，从源材料重算或逐项对账，别顺着现有答案检查。重点查容易一起错的条件和例外。发现差异才修，修后对照原文与成品，证据充分就交付。'
         }
-        return '首版已经可以作为参照。保留可还原的原稿，投入再做一版的精力，实际试一种有机会明显胜出的处理。可以重构关键部分。用相同条件看两版差异，首稿胜出就恢复它。已做充分对照、无法安全改动或时间不足则择优交付。'
+        return '首版已经可以作为参照。先检查最影响结果的一处。有确切问题就局部改进。只有预期能明显胜出、可以恢复且有预算复验时，才保留首稿并单独试另一版。用相同条件看两版差异。没有值得改变之处就交付，不为凑版本重做。'
       }
     } else {
       if (this.phase !== 'exploring' || (this.revision <= this.firstRevision && !scriptedStage)) return

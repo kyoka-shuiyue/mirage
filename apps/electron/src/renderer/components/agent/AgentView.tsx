@@ -19,8 +19,9 @@ import { unstable_batchedUpdates } from 'react-dom'
 import { atom, useAtom, useAtomValue, useSetAtom, useStore } from 'jotai'
 import { AgentViewContext, WorkspacePaneContext } from '@/contexts/workspace-pane'
 import { flushPendingDraftSync, registerPendingDraftSync } from '@/lib/agent-draft-sync'
+import { canSuggestAgentDraft, clearAgentPrediction, takeAgentPrediction } from '@/lib/agent-composer-prediction'
 import { toast } from 'sonner'
-import { ArrowUp, CornerDownLeft, Square, Settings, X, Copy, Check, Sparkles, ListTodo, Paperclip } from 'lucide-react'
+import { ArrowUp, CornerDownLeft, Square, Settings, Copy, Check, ListTodo, Paperclip } from 'lucide-react'
 import { WelcomeEmptyState } from '../welcome/WelcomeEmptyState'
 import { WelcomeUsagePanel } from '../welcome/WelcomeUsagePanel'
 import { useWelcomeHome } from '../welcome/useWelcomeHome'
@@ -183,9 +184,10 @@ interface PreparedAgentAttachment {
 
 type AgentScopedRichTextInputProps = Omit<
   React.ComponentProps<typeof RichTextInput>,
-  'value' | 'onChange' | 'draftScopeKey' | 'draftSyncVersion' | 'htmlValue' | 'onHtmlChange' | 'sessionId'
+  'value' | 'onChange' | 'draftScopeKey' | 'draftSyncVersion' | 'htmlValue' | 'onHtmlChange' | 'sessionId' | 'prediction'
 > & {
   sessionId: string
+  predictionsReady: boolean
 }
 
 /**
@@ -195,12 +197,34 @@ type AgentScopedRichTextInputProps = Omit<
  * 连同消息历史和输入工具栏一起重新执行。外部清空/队列回填仍通过版本号强制覆盖编辑器。
  */
 const AgentScopedRichTextInput = React.forwardRef<RichTextInputHandle, AgentScopedRichTextInputProps>(
-  function AgentScopedRichTextInput({ sessionId, ...props }, ref): React.ReactElement {
+  function AgentScopedRichTextInput({ sessionId, predictionsReady, ...props }, ref): React.ReactElement {
+    const store = useStore()
+    const { active } = React.useContext(WorkspacePaneContext)
     const value = useAtomValue(agentSessionDraftAtomFamily(sessionId))
     const htmlValue = useAtomValue(agentSessionDraftHtmlAtomFamily(sessionId))
     const draftSyncVersion = useAtomValue(agentSessionDraftSyncVersionAtomFamily(sessionId))
     const setDraftsMap = useSetAtom(agentSessionDraftsAtom)
     const setDraftHtmlMap = useSetAtom(agentSessionDraftHtmlAtom)
+    const suggestion = useAtomValue(React.useMemo(() => atom(get =>
+      get(agentPromptSuggestionsAtom).get(sessionId),
+    ), [sessionId]))
+    const available = useAtomValue(React.useMemo(() => atom(get =>
+      !get(agentPromptSuggestionsAtom).has(sessionId) || canSuggestAgentDraft(get, sessionId),
+    ), [sessionId]))
+    React.useEffect(() => {
+      // 用户输入、批注、引用、附件或队列已经占用草稿，清空后也不复活旧建议。
+      if (suggestion && !available) clearAgentPrediction(store, sessionId, suggestion)
+    }, [available, sessionId, store, suggestion])
+    const prediction = React.useMemo(() => {
+      if (!suggestion?.text.trim() || !predictionsReady || !available) return undefined
+      return {
+        text: suggestion.text,
+        evidence: suggestion.evidence,
+        allowUnfocused: active,
+        take: () => takeAgentPrediction(store, sessionId, suggestion),
+        dismiss: () => clearAgentPrediction(store, sessionId, suggestion),
+      }
+    }, [active, available, predictionsReady, sessionId, store, suggestion])
 
     const handleChange = React.useCallback((nextValue: string): void => {
       setDraftsMap((previous) => {
@@ -237,6 +261,7 @@ const AgentScopedRichTextInput = React.forwardRef<RichTextInputHandle, AgentScop
         htmlValue={htmlValue}
         onHtmlChange={handleHtmlChange}
         sessionId={sessionId}
+        prediction={prediction}
       />
     )
   },
@@ -486,9 +511,6 @@ function AgentViewInner({ sessionId, embedded = false }: AgentViewProps): React.
     return quotedSelection
   }, [sessionId, store])
 
-  const suggestionsMap = useAtomValue(agentPromptSuggestionsAtom)
-  const suggestion = suggestionsMap.get(sessionId) ?? null
-  const setPromptSuggestions = useSetAtom(agentPromptSuggestionsAtom)
   const setAgentSessions = useSetAtom(agentSessionsAtom)
   const setSidePanelTabMap = useSetAtom(agentDiffPanelTabAtom)
   const setSidePanelOpen = useSetAtom(agentSidePanelOpenAtomFamily(sessionId))
@@ -1835,9 +1857,7 @@ function AgentViewInner({ sessionId, embedded = false }: AgentViewProps): React.
   /** 发送消息 */
   const handleSend = React.useCallback(async (overrideText?: string, fromEditor = false): Promise<void> => {
     const currentDraft = store.get(agentSessionDraftsAtom).get(sessionId) ?? ''
-    const text = (overrideText ?? currentDraft).trim()
-    // 如果输入为空但有建议，使用建议内容
-    const effectiveText = text || suggestion || ''
+    const effectiveText = (overrideText ?? currentDraft).trim()
     const pendingFilesSnapshot = pendingFilesRef.current
     if (!messagesLoaded || (!effectiveText && pendingFilesSnapshot.length === 0) || !agentChannelId || !hasAvailableModel) return
     if (isStopping) {
@@ -1917,12 +1937,7 @@ function AgentViewInner({ sessionId, embedded = false }: AgentViewProps): React.
         setInputContent('')
         setInputHtmlContent('')
       }
-      setPromptSuggestions((prev) => {
-        if (!prev.has(sessionId)) return prev
-        const map = new Map(prev)
-        map.delete(sessionId)
-        return map
-      })
+      clearAgentPrediction(store, sessionId)
 
       return
     }
@@ -1946,27 +1961,13 @@ function AgentViewInner({ sessionId, embedded = false }: AgentViewProps): React.
         setInputContent('')
         setInputHtmlContent('')
       }
-      setPromptSuggestions((prev) => {
-        if (!prev.has(sessionId)) return prev
-        const map = new Map(prev)
-        map.delete(sessionId)
-        return map
-      })
+      clearAgentPrediction(store, sessionId)
       sendPlainTextAgentMessage(message).catch((error) => {
         console.error('[AgentView] 追加消息失败:', error)
         toast.error('追加消息失败', { description: String(error) })
-        // 回滚：恢复输入框内容和建议，避免用户输入丢失
+        // 仅恢复用户已提交的草稿，不能复活已接受或已拒绝的建议。
         setInputContent(effectiveText)
         setInputHtmlContent('')
-        setPromptSuggestions((prev) => {
-          const map = new Map(prev)
-          if (suggestion) {
-            map.set(sessionId, suggestion)
-          } else {
-            map.delete(sessionId)
-          }
-          return map
-        })
         const failedQuotedSelection = message.quotedSelection
         if (failedQuotedSelection) {
           setQuotedSelectionMap((prev) => {
@@ -1989,12 +1990,7 @@ function AgentViewInner({ sessionId, embedded = false }: AgentViewProps): React.
     })
 
     // 清除当前会话的提示建议
-    setPromptSuggestions((prev) => {
-      if (!prev.has(sessionId)) return prev
-      const map = new Map(prev)
-      map.delete(sessionId)
-      return map
-    })
+    clearAgentPrediction(store, sessionId)
 
     // 1. 如果有 pending 文件，先保存到 session 目录
     const attachmentContext = pendingFilesSnapshot.length > 0
@@ -2095,7 +2091,7 @@ function AgentViewInner({ sessionId, embedded = false }: AgentViewProps): React.
         return map
       })
     })
-  }, [createBaseAdditionalDirectories, preparePendingFilesForSend, restoreQueuedAttachmentsToPending, sessionId, agentChannelId, agentModelId, agentChannelProvider, currentWorkspaceId, streaming, backgroundWaiting, suggestion, hasAvailableModel, store, consumeQuotedSelection, setStreamingStates, setAgentStreamErrors, setPromptSuggestions, setInputContent, setLiveMessagesMap, setDraftSessionIds, setAgentSessions, messagesLoaded, setQueuedMessages, setQuotedSelectionMap, sendPlainTextAgentMessage, isLegacyTranscript, isStopping])
+  }, [createBaseAdditionalDirectories, preparePendingFilesForSend, restoreQueuedAttachmentsToPending, sessionId, agentChannelId, agentModelId, agentChannelProvider, currentWorkspaceId, streaming, backgroundWaiting, hasAvailableModel, store, consumeQuotedSelection, setStreamingStates, setAgentStreamErrors, setInputContent, setInputHtmlContent, setLiveMessagesMap, setDraftSessionIds, setAgentSessions, messagesLoaded, setQueuedMessages, setQuotedSelectionMap, sendPlainTextAgentMessage, isLegacyTranscript, isStopping])
 
   /** 停止生成。异常流未发出终态时，允许再次下发幂等的 abort 请求。 */
   const handleStop = React.useCallback((): void => {
@@ -2388,6 +2384,7 @@ function AgentViewInner({ sessionId, embedded = false }: AgentViewProps): React.
         sessionId,
         assistantMessageUuid: targetUuid,
       })
+      clearAgentPrediction(store, sessionId)
 
       // 刷新消息列表
       store.set(agentMessageRefreshAtom, (prev) => {
@@ -2604,11 +2601,13 @@ function AgentViewInner({ sessionId, embedded = false }: AgentViewProps): React.
   inputHasContentRef.current = inputHasContent
   const handleInputActivity = React.useCallback((hasContent: boolean): void => {
     if (inputHasContentRef.current === hasContent) return
+    // 收尾刷新期间即使预览尚未显示，用户自己的第一笔编辑也优先。
+    if (hasContent) clearAgentPrediction(store, sessionId)
     inputHasContentRef.current = hasContent
     setInputHasContent(hasContent)
-  }, [])
+  }, [sessionId, store])
   const hasTextInput = inputHasContent
-  const canSend = !isStopping && messagesLoaded && (streaming || !messagesRefreshing) && (hasTextInput || pendingFiles.length > 0 || !!suggestion) && agentChannelId !== null && hasAvailableModel && (!streaming || hasTextInput)
+  const canSend = !isStopping && messagesLoaded && (streaming || !messagesRefreshing) && (hasTextInput || pendingFiles.length > 0) && agentChannelId !== null && hasAvailableModel && (!streaming || hasTextInput)
 
   const inputToolbarItems = React.useMemo<ToolbarItem[]>(() => [
     { key: 'chat-mode', placement: 'pinned', node: <ChatModeSelector sessionId={sessionId} /> },
@@ -2893,36 +2892,12 @@ function AgentViewInner({ sessionId, embedded = false }: AgentViewProps): React.
               onMove={handleMoveQueuedMessage}
             />
 
-            {/* Agent 建议提示 */}
-            {suggestion && !streaming && (
-              <div className="px-3 pt-2.5 pb-1.5">
-                <button
-                  type="button"
-                  className="group flex items-start gap-2 w-full rounded-lg border border-dashed border-primary/30 bg-primary/[0.03] px-3 py-2.5 text-left text-sm transition-colors hover:border-primary/50 hover:bg-primary/[0.06]"
-                  onClick={() => handleSend(suggestion)}
-                >
-                  <Sparkles className="size-4 shrink-0 mt-0.5 text-primary/60 group-hover:text-primary/80" />
-                  <span className="flex-1 min-w-0 text-foreground/80 group-hover:text-foreground line-clamp-3">{suggestion}</span>
-                  <X
-                    className="size-3.5 shrink-0 mt-0.5 text-muted-foreground/40 hover:text-foreground transition-colors"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setPromptSuggestions((prev) => {
-                        if (!prev.has(sessionId)) return prev
-                        const map = new Map(prev)
-                        map.delete(sessionId)
-                        return map
-                      })
-                    }}
-                  />
-                </button>
-              </div>
-            )}
-
             <BrowserDraftReferences sessionId={sessionId} />
             <AgentScopedRichTextInput
               ref={richTextInputRef}
               sessionId={sessionId}
+              predictionsReady={messagesLoaded && !messagesRefreshing && !streaming && !backgroundWaiting
+                && !isStopping && !isComposerDisabled && !hasBlockingRequests && !isDragOver && !hasTextInput}
               onInputActivity={handleInputActivity}
               draftSyncDelayMs={300}
               onSubmit={handleSend}

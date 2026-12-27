@@ -11,6 +11,8 @@ import { Collapsible, CollapsibleTrigger, CollapsibleContent } from '../ui/colla
 import { Popover, PopoverTrigger, PopoverContent } from '../ui/popover'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select'
 import { UserAvatar } from '../chat/UserAvatar'
+import { buildModelOptions } from '../chat/ModelSelector'
+import { channelsAtom, channelsLoadedAtom } from '@/atoms/chat-atoms'
 import { userProfileAtom } from '@/atoms/user-profile'
 import { resolvedThemeAtom } from '@/atoms/theme'
 import {
@@ -25,6 +27,14 @@ import {
   DEFAULT_NOTIFICATION_SOUNDS,
 } from '@/atoms/notifications'
 import {
+  agentTabReviewerAtom,
+  agentTabShareArtifactsAtom,
+  agentTabSuggestionsEnabledAtom,
+  persistentAutoTabEnabledAtom,
+  updateAgentTabReviewer,
+  updateAgentTabShareArtifacts,
+  updateAgentTabSuggestionsEnabled,
+  updatePersistentAutoTabEnabled,
   longTextPasteAsAttachmentEnabledAtom,
   richTextRenderingEnabledAtom,
   sessionHoverPreviewEnabledAtom,
@@ -37,7 +47,7 @@ import {
 import { cn } from '@/lib/utils'
 import { detectIsMac, detectIsWindows } from '@/lib/platform'
 import { getEffectiveSoundPackId } from '@/lib/notification-sound-selection'
-import type { NotificationSoundId, ProductivityToolsSettings } from '@/types/settings'
+import type { AgentTabReviewer, NotificationSoundId, ProductivityToolsSettings } from '@/types/settings'
 
 const TOOLS = [
   { key: 'todosEnabled', label: 'Todo', description: '显示 Todo 入口，允许 Agent 使用 Todo 工具' },
@@ -147,6 +157,8 @@ export function GeneralSettings(): React.ReactElement {
         </SettingsCard>
       </SettingsSection>
 
+      <AgentTabSettings />
+
       <SettingsSection title="通知与声音">
         <SettingsCard>
           <SettingsToggle label="桌面通知" description="Agent 完成任务或需要你操作时发送通知" {...notifications} />
@@ -193,6 +205,91 @@ export function GeneralSettings(): React.ReactElement {
         </SettingsCard>
       </SettingsSection>
     </div>
+  )
+}
+
+function reviewerKey(reviewer: AgentTabReviewer): string {
+  return typeof reviewer === 'string' ? reviewer : JSON.stringify([reviewer.channelId, reviewer.modelId])
+}
+
+function AgentTabSettings(): React.ReactElement {
+  const suggestions = usePreferenceToggle(agentTabSuggestionsEnabledAtom, updateAgentTabSuggestionsEnabled)
+  const autoTab = usePreferenceToggle(persistentAutoTabEnabledAtom, updatePersistentAutoTabEnabled)
+  const [reviewer, setReviewer] = useAtom(agentTabReviewerAtom)
+  const [share, setShare] = useAtom(agentTabShareArtifactsAtom)
+  const [saving, setSaving] = React.useState(false)
+  const channels = useAtomValue(channelsAtom)
+  const loaded = useAtomValue(channelsLoadedAtom)
+  const models = React.useMemo(() => buildModelOptions(channels), [channels])
+  const key = reviewerKey(reviewer)
+  const selected = models.find((model) => reviewerKey(model) === key)
+  const label = reviewer === 'local' ? '本地检查' : reviewer === 'follow' ? '跟随主模型'
+    : selected ? `${selected.channelName} · ${selected.modelName}`
+      : loaded ? `不可用 · ${reviewer.modelId || '请重新选择'}` : '正在读取模型…'
+
+  function selectReviewer(value: string) {
+    const model = models.find((option) => reviewerKey(option) === value)
+    const next = value === 'local' || value === 'follow' ? value
+      : model && { channelId: model.channelId, modelId: model.modelId }
+    if (!next || saving || value === key) return
+    setSaving(true)
+    void updateAgentTabReviewer(next).then(() => {
+      setReviewer(next)
+      setShare(false)
+    }).catch(showSaveError).finally(() => setSaving(false))
+  }
+
+  function changeSharing(enabled: boolean) {
+    if (saving || reviewer === 'local' || (enabled && reviewer !== 'follow' && !selected)) return
+    setSaving(true)
+    void updateAgentTabShareArtifacts(enabled, reviewer).then(() => setShare(enabled))
+      .catch(showSaveError).finally(() => setSaving(false))
+  }
+
+  return (
+    <SettingsSection title="Agent 续接">
+      <SettingsCard>
+        <SettingsToggle
+          label="Tab 建议"
+          description="按 Tab 把建议填入草稿，修改后再发送。悬停灰字或在输入框按 F2 查看依据，按 Esc 忽略建议。"
+          {...suggestions}
+        />
+        <SettingsToggle
+          label="Persistent 自动接续"
+          description="仅在 Persistent 模式下，模型按任务难度选择 5～20 轮复核上限。只继续已授权的工作，达标、没有新进展或需要确认时提前停止。"
+          {...autoTab}
+        />
+        <SettingsRow
+          label="复核模型"
+          description="本地检查无需调用模型。选择模型复核会将本轮任务、结果和相关摘要发给所选模型，可能消耗额外额度。"
+        >
+          <Select value={key} onValueChange={selectReviewer} disabled={saving}>
+            <SelectTrigger aria-label="复核模型" title={label} className="h-8 w-[clamp(8rem,24vw,14rem)] text-sm">
+              <SelectValue><span className="block truncate">{label}</span></SelectValue>
+            </SelectTrigger>
+            <SelectContent align="end" className="max-h-80 max-w-[min(24rem,calc(100vw-2rem))]">
+              <SelectItem value="local">本地检查</SelectItem>
+              <SelectItem value="follow">跟随主模型</SelectItem>
+              {models.map((model) => (
+                <SelectItem key={reviewerKey(model)} value={reviewerKey(model)} className="break-all" title={model.modelId}>
+                  {model.channelName} · {model.modelName}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </SettingsRow>
+        <SettingsToggle
+          label="分享成品片段"
+          description={reviewer === 'local'
+            ? '先选择复核模型。开启后可将本轮在本机查验过的成品节选或画面发给该模型，可能消耗额外额度。'
+            : '允许把本轮在本机查验过的成品节选或画面发给复核模型，每次最多 4000 字、3 张图，可能消耗额外额度。'
+              + (reviewer === 'follow' ? '接收模型会随会话的主模型改变。' : '') + '更换复核选项后需重新开启。'}
+          checked={reviewer !== 'local' && share}
+          disabled={saving || reviewer === 'local' || (!share && reviewer !== 'follow' && !selected)}
+          onCheckedChange={changeSharing}
+        />
+      </SettingsCard>
+    </SettingsSection>
   )
 }
 

@@ -37,6 +37,7 @@ import {
 } from '@proma/shared'
 import type { PromaPermissionMode, AskUserRequest, ExitPlanModeRequest, SDKSystemMessage } from '@proma/shared'
 import type { PiAgentQueryOptions } from './adapters/pi-agent-adapter'
+import { cleanSuggestionEvidence } from './adapters/tab-suggestion-evidence'
 import { getMainRepoRoot } from './git-diff-service'
 import { getPiAssistantErrorDetails, hasPiAssistantTextContent, stripPiAssistantError } from './adapters/pi-message-adapter'
 import { friendlyErrorMessage, isPromptTooLongError, isThinkingSignatureError, mapAgentErrorToTypedError } from './agent-error-utils'
@@ -58,7 +59,7 @@ import { getLocalProjectRootStatus } from './project-root-health'
 import { getMcpApiKeyEnvironment, getMcpOAuthHeaders } from './mcp-oauth-service'
 import { getAgentWorkspacePath, getAgentSessionWorkspacePath, getSdkConfigDir, getWorkspaceSkillsDir } from './config-paths'
 import { getRuntimeStatus } from './runtime-init'
-import { getSettings } from './settings-service'
+import { getSettings, getTabArtifactConsentSignal } from './settings-service'
 import { buildSystemPrompt, buildDynamicContext } from './agent-prompt-builder'
 import type { AgentModelRef } from '@proma/shared'
 
@@ -91,6 +92,10 @@ import { buildAgentRuntimeEnv, type AgentRuntimeEnv } from './agent-runtime-env'
 import { isVisibleRunMessage } from './agent-run-message-visibility'
 import { resolvePiThinkingLevel } from './agent-thinking-level'
 import { approvedChatMode, resolveRunModes } from './agent-session-modes'
+import { agentTabPolicy, sameTabReviewer, TAB_AUTO_REVIEW_LIMIT, TAB_MANUAL_REVIEW_LIMIT, TAB_SUGGESTION_MAX_LENGTH } from './agent-tab-policy'
+import type { TabReviewMaterial } from './tab-review-material'
+import { runTabReviewer } from './tab-reviewer-provider'
+import { createTabUsageRecorder } from './tab-review-usage'
 import { resolvePiReasoningCapability } from './adapters/pi-model-registry'
 import { generateCodexTitle } from './adapters/pi-codex-title-generator'
 import { createFallbackTitle, sanitizeGeneratedTitle } from './title-generation'
@@ -929,6 +934,10 @@ export class AgentOrchestrator {
     }
 
     const appSettings = getSettings()
+    const consent = getTabArtifactConsentSignal()
+    const initialRecipient = appSettings.agentTabReviewer
+    const artifactChannel = appSettings.agentTabShareArtifacts === true && initialRecipient && initialRecipient !== 'local'
+      ? getChannelById(initialRecipient === 'follow' ? channelId : initialRecipient.channelId) : undefined
 
     if (sessionMeta?.legacyTranscript?.continuationRequired) {
       reportPreflightError({
@@ -1118,6 +1127,9 @@ export class AgentOrchestrator {
         : undefined
       const followWork = modes.interactive && !modes.child && (ultraMode || chatMode === 'fusion')
         && sessionGoal?.status !== 'blocked' && sessionGoal?.status !== 'complete'
+      const isCompactCommand = userMessage.trim() === '/compact'
+      const allowFirstResult = followWork && !isCompactCommand && ultraMode && chatMode === 'build'
+        && modes.permissionMode !== 'plan'
       // 仅当前工作区显式绑定且真实存在的项目自动参与 Skills/MCP。
       // 不扫描 cwd 或父目录；同名依然由全局优先。
       const currentProjectRoot = isUsableProjectRoot(workspace?.projectRootPath)
@@ -1145,6 +1157,9 @@ export class AgentOrchestrator {
         permissionMode: this.sessionPermissionModes.get(sessionId) ?? modes.permissionMode,
         chatMode,
         delegationPolicy: { ultraMode, fusionWorker },
+        allowFirstResult,
+        samplePreviewTitle: modes.interactive && !modes.child && chatMode !== 'goal' && modes.permissionMode !== 'plan'
+          && (appSettings.agentTabSuggestionsEnabled !== false || (persistentMode && appSettings.persistentAutoTabEnabled !== false)),
         parentRun: {
           generation: runGeneration,
           permissionMode: () => this.activeSessions.get(sessionId) === runGeneration
@@ -1202,7 +1217,6 @@ export class AgentOrchestrator {
 
       const contextualMessage = [dynamicCtx, enrichedMessage].filter(Boolean).join('\n\n')
 
-      const isCompactCommand = userMessage.trim() === '/compact'
       const finalPrompt = isCompactCommand
         ? '/compact'
         : existingSdkSessionId
@@ -1654,6 +1668,7 @@ export class AgentOrchestrator {
         configLayersText: externalConfigDisabled ? undefined : buildConfigLayersText(skillRoots, currentProjectRoot),
         permissionMode: initialPermissionMode,
         collaborationAvailable,
+        allowFirstResult,
         currentModelId: selectedModelId,
         projectInstructions,
         projectKnowledgeMaintenanceApproved,
@@ -1715,6 +1730,34 @@ export class AgentOrchestrator {
       }
       const piCustomTools = [...piBuiltinTools, ...(extensions.piCustomTools ?? [])]
       let githubCopilotCredentialsSnapshot = githubCopilotOAuthCredentials
+      const tabPolicy = agentTabPolicy(modes, appSettings, isCompactCommand, fusionWorkerLabel !== null)
+      const reviewer = tabPolicy.reviewer
+      const recordTabUsage = createTabUsageRecorder(sessionId, { getAgentSessionMeta, appendSDKMessages })
+      const canReview = (): boolean => this.activeSessions.get(sessionId) === runGeneration
+        && this.stoppedBySessions.get(sessionId) !== runGeneration && getPermissionMode() !== 'plan' && !planModeEntered
+      // 配置或会话可能在主模型回复、复核模型准备和回包之间改变。旧请求不能沿用旧选择。
+      const currentTabPolicy = () => {
+        if (!canReview()) return
+        const latest = getAgentSessionMeta(sessionId)
+        if (!latest || latest.channelId !== sessionMeta?.channelId || latest.modelId !== sessionMeta?.modelId
+          || latest.workspaceId !== sessionMeta?.workspaceId || latest.legacyTranscript?.continuationRequired) return
+        const current = resolveRunModes(latest, input)
+        if (current.persistentMode !== persistentMode || current.ultraMode !== ultraMode || current.chatMode !== chatMode
+          || current.child || !current.interactive || current.permissionMode === 'plan') return
+        const policy = agentTabPolicy(current, getSettings(), isCompactCommand, fusionWorkerLabel !== null)
+        if (sameTabReviewer(reviewer, policy.reviewer)) return policy
+      }
+      let tabConsultations = 0
+      const mayConsultTab = (requiresAuto: boolean, sharing: boolean): boolean => {
+        const latest = currentTabPolicy()
+        if (!latest || !((!requiresAuto && tabPolicy.suggest && latest.suggest) || (tabPolicy.auto && latest.auto))) return false
+        if (!sharing) return true
+        if (!tabPolicy.shareArtifacts || !latest.shareArtifacts || consent.aborted || !artifactChannel?.enabled) return false
+        // 复核前主模型可能已运行了数分钟，不能把旧轮次材料交给中途改绑的账号或地址。
+        const current = getChannelById(artifactChannel.id)
+        return current?.enabled === true && current.provider === artifactChannel.provider
+          && current.apiKey === artifactChannel.apiKey && current.baseUrl === artifactChannel.baseUrl
+      }
       const queryOptions: PiAgentQueryOptions = {
         sessionId,
         prompt: finalPrompt,
@@ -1733,6 +1776,33 @@ export class AgentOrchestrator {
         ...(maxTurns != null && { maxTurns }),
         permissionMode: initialPermissionMode,
         canUseTool,
+        ...(initialPermissionMode !== 'plan' && (tabPolicy.suggest || tabPolicy.auto || (persistentMode && chatMode !== 'goal' && !isCompactCommand)) && {
+          tabCompletion: {
+            task: rawUserMessage ?? userMessage, suggest: tabPolicy.suggest, auto: tabPolicy.auto, consult: reviewer !== 'local',
+            ...(tabPolicy.shareArtifacts && artifactChannel?.enabled && !consent.aborted && { shareArtifacts: true }),
+          },
+          ...(tabPolicy.auto && {
+            canContinueTab: () => mayConsultTab(true, !!tabPolicy.shareArtifacts),
+          }),
+          ...(reviewer !== 'local' && {
+            consultTab: async (prompt: string, incoming: AbortSignal, material?: TabReviewMaterial) => {
+              const sharing = material !== undefined
+              const signal = sharing ? AbortSignal.any([incoming, consent]) : incoming
+              const requiresAuto = tabConsultations >= TAB_MANUAL_REVIEW_LIMIT
+              const reviewModel = resolvedModel
+              const isStillAllowed = (): boolean => !signal.aborted && reviewModel === resolvedModel
+                && mayConsultTab(requiresAuto, sharing)
+              if (!prompt.trim() || prompt.length > 6000 || tabConsultations >= TAB_AUTO_REVIEW_LIMIT || !isStillAllowed()) return null
+              tabConsultations++
+              const answer = await runTabReviewer({
+                reviewer, channelId, modelId: reviewModel, sessionId, prompt, signal, isStillAllowed,
+                ...(sharing && { shareArtifacts: tabPolicy.shareArtifacts, material }),
+                onUsage: recordTabUsage,
+              })
+              return isStillAllowed() ? answer : null
+            },
+          }),
+        }),
         ...(followWork && {
           workMode: {
             persistent: persistentMode, fusion: chatMode === 'fusion', collaboration: collaborationAvailable, enhanced: ultraMode,
@@ -1851,6 +1921,7 @@ export class AgentOrchestrator {
           let pendingNext: Promise<IteratorResult<SDKMessage>> | null = null
           // 捕获 result.subtype 以传递给前端（用于区分 success/error_max_turns/error_max_budget_usd）
           let capturedResultSubtype: string | undefined
+          let tabSuggestion: Extract<SDKMessage, { type: 'prompt_suggestion' }> | undefined
           // 捕获 result.errors[] 错误详情：SDK 在 error_during_execution 等场景下会把真实错误原因
           // 放进 errors[]，透传到前端用于展示具体错误（而非泛泛的"任务执行过程中发生错误"）。
           let capturedResultErrors: string[] | undefined
@@ -1891,6 +1962,15 @@ export class AgentOrchestrator {
 
             pendingNext = null
             let msg = iterResult.value
+            if (msg.type === 'prompt_suggestion') {
+              if (msg.session_id === sessionId && typeof msg.suggestion === 'string' && msg.suggestion.length <= TAB_SUGGESTION_MAX_LENGTH) {
+                tabSuggestion = {
+                  type: 'prompt_suggestion', suggestion: msg.suggestion.trim(), evidence: cleanSuggestionEvidence(msg.evidence),
+                }
+              }
+              continue
+            }
+            if (msg.type === 'user' || msg.type === 'assistant') tabSuggestion = undefined
             if (isAssistantDeltaSDKMessage(msg)) {
               if (deliverTitleReply && this.activeSessions.get(sessionId) === runGeneration) {
                 const { delta } = msg
@@ -2227,14 +2307,18 @@ export class AgentOrchestrator {
             return
           }
 
-          // Plan 模式：仅本地会话在规划完成后注入“接受计划”建议。
-          // 外部 Bridge（例如 Slack）已在其所属渠道提供审批交互，不能在桌面输入框留下残留草稿。
-          if (input.triggeredBy !== 'external' && initialPermissionMode === 'plan' && planModeEntered && this.activeSessions.has(sessionId)) {
-            this.eventBus.emit(sessionId, {
+          // 与完成信号共用同一个运行身份。草稿仅到当前输入框，不写入会话、队列或外部渠道。
+          if (!wasStoppedByUser && tabPolicy.suggest && capturedResultSubtype === 'success' && !capturedResultErrors?.length
+            && this.activeSessions.get(sessionId) === runGeneration && getSettings().agentTabSuggestionsEnabled !== false) {
+            const fromPlan = initialPermissionMode === 'plan' && planModeEntered
+            const suggestion = fromPlan ? '请执行该计划' : currentTabPolicy()?.suggest ? tabSuggestion?.suggestion : undefined
+            if (suggestion) this.eventBus.emit(sessionId, {
               kind: 'sdk_message',
-              message: { type: 'prompt_suggestion', suggestion: '请执行该计划' } as unknown as SDKMessage,
+              message: {
+                type: 'prompt_suggestion', suggestion, session_id: sessionId, runStartedAt: streamStartedAt, runGeneration,
+                ...(!fromPlan && tabSuggestion?.evidence && { evidence: tabSuggestion.evidence }),
+              },
             })
-            console.log(`[Agent 编排] Plan 模式：已注入计划确认建议`)
           }
 
           // 发送完成信号
@@ -2619,6 +2703,7 @@ export class AgentOrchestrator {
 
     try {
       await this.adapter.sendQueuedMessage(sessionId, sdkMessage, {
+        tabTask: rawText ?? text,
         ...(opts?.interrupt ? { interrupt: true } : {}),
         ...(mentionedSkills?.length ? { skillMentions: mentionedSkills } : {}),
       })

@@ -43,8 +43,14 @@ export interface PiWorkMode {
 }
 
 const collaborationPrefix = 'mcp__collaboration__'
-const initialChecks = 4
-const maxVerifiedExtensions = 8
+const standardChecks = 4
+export const minReviewRounds = 5
+export const maxReviewRounds = 20
+
+/** 仅接受工具参数或选定复核模型的结构化整数。原始对话和文件内容都不能提高轮数。 */
+export function validReviewRounds(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= minReviewRounds && value <= maxReviewRounds
+}
 
 /** 只在当前请求内记录事实，工具文本、文件名、委派目标均不拼入系统指令。 */
 export class WorkModeCheck {
@@ -68,8 +74,11 @@ export class WorkModeCheck {
   private awaitingUser = false
   private goalCompleted = false
   private checks = 0
+  private creativeOnlyChecks = 0
+  private chosenRounds?: number
   private recoveredOutput = false
   private withdrawRecovery?: () => void
+  private tabInstruction?: string
   instruction?: string
   incomplete?: RuntimeGuardResultOverride
 
@@ -87,6 +96,52 @@ export class WorkModeCheck {
   }
 
   get verifier() { return this.delivery?.verifier }
+  get deliveryEvidence() { return this.delivery }
+
+  reviewedGap(key: string): boolean { return this.reviewed.has(key) }
+
+  /** 仅本轮生效。主模型可在规划任务时选择，没指定时由复核模型在首次核实时选择。 */
+  get reviewRounds(): number | undefined { return this.chosenRounds }
+  get remainingReviews(): number { return Math.max(0, this.checkLimit - this.checks) }
+  get reachedChosenLimit(): boolean { return this.chosenRounds !== undefined && this.checks >= this.chosenRounds }
+
+  chooseReviewRounds(value: unknown): void {
+    if (!this.acceptsCreativeStage || this.chosenRounds !== undefined || this.paused || !validReviewRounds(value)) return
+    this.chosenRounds = value
+  }
+
+  get permitsTabContinuation(): boolean {
+    return this.mode.persistent && this.mode.enhanced && this.mode.allowCreative !== false
+      && !(this.mode.fusion && !this.mode.collaboration)
+      && !this.creativeDisabled && !this.creativePaused && !this.paused && !this.closing()
+      && !this.atCheckLimit && !this.incomplete && !this.hasUnfinishedAssignments && !this.instruction
+  }
+
+  continueFromTab(check: string, gapKeys: string[]): void {
+    this.checks++
+    for (const key of gapKeys) this.reviewed.add(key)
+    this.tabInstruction = this.instruction = [
+      'Persistent 自动接续。依据本轮操作回执，只复核原任务里这一项。',
+      this.roundNote(),
+      check,
+      this.mode.fusion && '沿用 Fusion 分工，主模型负责判断和验收，返工交给已选执行者。',
+      '以用户最新要求为准。先确认问题确实存在，已满足就结束。不得扩大范围、绕过确认、外发、额外付费或重复产生副作用。遇到授权、选择或阻塞就停下说明。',
+    ].filter(Boolean).join('\n')
+  }
+
+  /** 取消还没有交给模型的自动复核，不影响其它任务与验收提示。 */
+  withdrawTab(): void {
+    if (this.tabInstruction && this.instruction === this.tabInstruction) this.instruction = undefined
+    this.tabInstruction = undefined
+  }
+
+  pauseForUser(): void {
+    if (!this.mode.persistent) return
+    this.awaitingUser = true
+    this.cancelQueuedRecovery()
+    this.withdrawTab()
+  }
+
   get reviewingDraft(): boolean { return !!this.creative?.reviewingDraft && !this.mode.fusion }
   get acceptsCreativeStage(): boolean { return this.mode.persistent && !!this.creative }
 
@@ -98,6 +153,7 @@ export class WorkModeCheck {
   /** 运行中切计划也要撤掉待发送的创作提示。新一次 query 再按当时的权限开启。 */
   disableCreative(): void {
     this.cancelQueuedRecovery()
+    this.withdrawTab()
     this.creativeDisabled = true
     this.creative = undefined
     if (this.instruction && this.lastCreativeHint && this.instruction.includes(this.lastCreativeHint)) {
@@ -130,8 +186,11 @@ export class WorkModeCheck {
     this.lastCreativeHint = undefined
     this.creativePaused = false
     this.checks = 0
+    this.creativeOnlyChecks = 0
+    this.chosenRounds = undefined
     this.recoveredOutput = false
     this.completedTask = this.awaitingUser = this.goalCompleted = false
+    this.withdrawTab()
     this.instruction = undefined
     this.incomplete = undefined
   }
@@ -204,7 +263,8 @@ export class WorkModeCheck {
 
   record(result: WorkResult, args: Record<string, unknown> = {}): void {
     const { toolName } = result
-    const mayExtend = this.mode.persistent && this.checks > this.extendedAt && this.resolved.size < maxVerifiedExtensions
+    // 即使只选了 5 轮，也需要跟踪每批剩余的交付物，不能提前丢掉第 2～5 轮。
+    const mayExtend = this.mode.persistent && this.checks > this.extendedAt && this.resolved.size < maxReviewRounds
     const before = mayExtend && this.reviewed.size
       ? this.gaps().filter(gap => this.reviewed.has(gap.key)) : []
     const inspection = this.delivery?.record(result, args)
@@ -245,6 +305,10 @@ export class WorkModeCheck {
     if (this.mode.enhanced && (toolName === 'TaskCreate' || toolName === 'TaskUpdate')) {
       const task = asRecord(details?.task)
       if (typeof task?.id !== 'string' || typeof task.status !== 'string') return
+      if ((toolName === 'TaskCreate' || task.id === args.taskId)
+        && (task.status === 'pending' || task.status === 'in_progress' || task.status === 'completed')) {
+        this.chooseReviewRounds(args.reviewRounds)
+      }
       const key = 'task-' + task.id
       if (toolName === 'TaskUpdate' && task.id === args.taskId && (
         args.creativeStage === 'selected' || task.status === 'cancelled' || task.status === 'deleted'
@@ -267,19 +331,35 @@ export class WorkModeCheck {
   get paused(): boolean {
     return this.goalCompleted || this.blockedOrWaiting
   }
+  get waitingForInput(): boolean { return this.awaitingUser }
 
   private get blockedOrWaiting(): boolean {
     return this.awaitingUser || this.delegations.paused || this.blocked.size > 0
   }
 
   /** 缺少通用回读或运行记录只供提醒。专用验收可能已覆盖它们，不能据此判定失败。 */
-  get hasOutstandingWork(): boolean {
-    return this.blockedOrWaiting || this.openTasks.size > 0 || this.delegations.pending.size > 0
-      || this.delegations.hasFailures || !!this.delivery?.hasFailures
+  get hasUnfinishedAssignments(): boolean {
+    return this.blockedOrWaiting || this.openTasks.size > 0 || this.delegations.pending.size > 0 || this.delegations.hasFailures
   }
 
-  private get atCheckLimit(): boolean {
-    return this.checks >= initialChecks + this.resolved.size
+  get hasOutstandingWork(): boolean {
+    return this.hasUnfinishedAssignments || !!this.delivery?.hasFailures
+  }
+
+  private get atCheckLimit(): boolean { return this.checks >= this.checkLimit }
+
+  private get checkLimit(): number {
+    if (!this.mode.persistent) return standardChecks
+    // 纯创作比较有实际预览作为依据。保留原有四次交付验收机会，且仍服从模型所选总上限。
+    // 再往后只有实测解决了不同的缺口，才能继续使用剩余的轮数。
+    const initial = Math.max(minReviewRounds, standardChecks + this.creativeOnlyChecks)
+    return Math.min(this.chosenRounds ?? maxReviewRounds, initial + this.resolved.size)
+  }
+
+  private roundNote(): string | undefined {
+    if (!this.mode.persistent) return
+    const limit = this.chosenRounds ? '，本次上限 ' + this.chosenRounds + ' 轮' : ''
+    return '这是第 ' + this.checks + ' 轮复核' + limit + '。已满足目标就结束，不为凑轮次重复工作。'
   }
 
   /** 时限由用户或运行环境给出。只提供当前执行的耗时，不推断截止时间。 */
@@ -328,8 +408,8 @@ export class WorkModeCheck {
       : '开放创作尽早看成品，让效果决定下一步。对错明确的部分用一个具体样例核实关键要求。无需为此新增计划或播报。'
   }
 
-  private gaps(): WorkGap[] {
-    const gaps = [...this.delegations.gaps(), ...(this.delivery?.gaps() ?? [])]
+  private gaps(deferDelivery = false): WorkGap[] {
+    const gaps = [...this.delegations.gaps(), ...(deferDelivery ? [] : this.delivery?.gaps() ?? [])]
     if (this.delegations.needsMerge && !gaps.some(gap => gap.key === 'integration')) gaps.push({
       key: 'merge',
       message: '多项委派写入后还没看到合并检查。用一个跨模块样例核对实际交付，已有证据可复用。',
@@ -337,12 +417,21 @@ export class WorkModeCheck {
     return gaps
   }
 
-  check(): string | undefined {
-    if (this.paused) return
+  check(deferDelivery = false, deferCreative = false): string | undefined {
+    if (this.paused) {
+      // 首项已交付、余项正在等确认时暂停续做，但不能把部分交付标成全部完成。
+      if (this.delegations.requiredCount) this.incomplete = {
+        subtype: 'error_during_execution', terminalReason: 'unfinished_work',
+        errors: ['仍有 ' + this.delegations.requiredCount + ' 个委派未收齐。请先处理暂停或待确认事项。'],
+      }
+      return
+    }
     const tasks = this.mode.persistent || this.completedTask ? this.openTasks.size : 0
     const pending = this.delegations.pending.size || tasks
-    const fresh = this.gaps().filter(gap => !this.reviewed.has(gap.key))
-    const creative = !pending ? this.creativeHint(true) : undefined
+    // 任务和委派始终优先。Persistent 有 Tab 时，成品复核由同一组证据统一决定，避免两套机制重复续做。
+    const fresh = this.gaps(deferDelivery && this.mode.persistent && !pending).filter(gap => !this.reviewed.has(gap.key))
+    // 深度复核会按同一份可核实的成品择优。避免在它审阅之前再强制发一次“重做一版”。
+    const creative = !pending && !deferCreative ? this.creativeHint(true) : undefined
     const key = JSON.stringify([tasks && [...this.openTasks].sort(), [...this.delegations.pending].sort()])
     // 已到留给最终答复的轮次时，不再把这份答复送回模型。未收齐的任务仍按未完成处理。
     if (this.closing()?.lastReply || this.atCheckLimit || (!creative && !fresh.length && (!pending || this.checked.has(key)))) {
@@ -359,13 +448,15 @@ export class WorkModeCheck {
       }
       return
     }
-    // 自愿探索由创作阶段控制，不挤占纠错与收取委派的检查。
-    if (pending || fresh.length) this.checks++
+    // 同一次自动返回模型只计一轮。原有工具回合中的顺带提示不消耗接续轮数。
+    if (pending || fresh.length || this.mode.persistent) this.checks++
+    if (creative && this.mode.persistent && !pending && !fresh.length) this.creativeOnlyChecks++
     this.checked.add(key)
     for (const gap of fresh) this.reviewed.add(gap.key)
     const messages = [...new Set(fresh.map(gap => gap.message))]
     return [
       this.mode.persistent ? '持久模式检查' : this.mode.fusion ? 'Fusion 协作检查' : 'Ultra 验收检查',
+      this.roundNote(),
       this.delegations.pending.size && '本轮还有 ' + this.delegations.pending.size + ' 个委派未收齐。用 mcp__collaboration__wait_for_delegations 收取并核验结果，不要重复派发。',
       tasks && 'TaskList 仍有 ' + tasks + ' 项未收尾。核对最新要求，继续可执行部分，按事实用 TaskUpdate 标记完成、取消或受阻。',
       ...messages,
@@ -406,7 +497,10 @@ export function freshDraftView(messages: AgentMessage[]): AgentMessage[] {
 }
 
 /** 将检查作为一次请求的临时系统上下文，绝不伪造用户消息、重投原始输入或另开后台任务。 */
-export function installWorkModeCheck(session: AgentSession, check: WorkModeCheck, stopped: () => boolean): void {
+export function installWorkModeCheck(
+  session: AgentSession, check: WorkModeCheck, stopped: () => boolean,
+  deferDelivery = false, sharedReview?: () => boolean,
+): void {
   const { agent } = session
   const previousFinish = agent.finishTurn
   const previousTransform = agent.transformContext
@@ -446,7 +540,7 @@ export function installWorkModeCheck(session: AgentSession, check: WorkModeCheck
       return
     }
     if (turn.message.stopReason !== 'stop') return
-    check.instruction = check.check()
+    check.instruction = check.check(deferDelivery, sharedReview?.())
     return check.instruction ? { action: 'continue' } : undefined
   }
 }

@@ -1,0 +1,3 @@
+[test]
+# work/ 中有历次打包源码和失败复现用例，根目录的 bun test 只验收当前工程。
+pathIgnorePatterns = ["work/**"]

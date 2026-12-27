@@ -40,32 +40,45 @@
   --heat-empty: #242a32;
   --heat-stroke: #ffffff0e;
 }
+/* 两条轴共用按可用宽度取整的边长。小数余量只进入列距，13 周与全年都不拉伸。 */
+.usage-grid, .usage-months, .usage-weekdays {
+  --heat-side: min(var(--heat-limit, 29px), round(down, (100cqi - var(--heat-gutter) + var(--heat-gap)) / var(--weeks) - var(--heat-gap), 1px));
+}
 .usage-months, .usage-grid {
   display: grid;
   grid-column: 2;
-  grid-template-columns: repeat(var(--weeks), minmax(0, 1fr));
+  grid-template-columns: repeat(var(--weeks), var(--heat-side));
+  justify-content: space-between;
   gap: var(--heat-gap);
 }
 .usage-months { white-space: nowrap; span { width: max-content; } }
 .usage-weekdays, .usage-grid {
   grid-row: 2;
   display: grid;
-  grid-template-rows: repeat(7,minmax(0,1fr));
+  grid-template-rows: repeat(7, var(--heat-side));
+  align-content: start;
   gap: var(--heat-gap);
 }
 .usage-weekdays { line-height: 1; align-items: center; font-size: 10px; }
 .usage-grid {
   isolation: isolate;
   grid-auto-flow: column;
-  /* 间距不进入方格的宽高比。首尾不完整周留空，不画出可点击的未来日期。 */
-  height: calc((100cqi - var(--heat-gutter) + var(--heat-gap)) / var(--weeks) * 7 - var(--heat-gap));
 }
 .usage-grid button, .usage-heat-scale i {
   background: var(--heat);
-  border-radius: 26%;
+  /* 保留正方形边界，连续曲率让四角平缓接入直边。图例与日期共用同一轮廓。 */
+  border-radius: 34%;
+  @supports (corner-shape: superellipse(1.38)) {
+    border-radius: 44%;
+    corner-shape: superellipse(1.38);
+  }
 }
 .usage-grid button {
   position: relative;
+  width: var(--heat-side);
+  height: var(--heat-side);
+  aspect-ratio: 1;
+  padding: 0;
   min-width: 0;
   min-height: 0;
   cursor: pointer;
@@ -94,11 +107,12 @@
   i:first-child { margin-left: 3px; }
   i:last-child { margin-right: 3px; }
 }
-/* 首页保留完整周数。扩大日期色块，少量阴影区分空白日与最低用量。 */
 .usage-heatmap.welcome-calendar {
-  --heat-gap: 1.55px;
-  .usage-heat-footer { margin-top: 7px; }
-  .usage-grid button, .usage-heat-scale i { border-radius: 25%; }
+  --heat-limit: var(--calendar-limit, 17px);
+  --heat-gap: 3px;
+  --heat-gutter: 20px;
+  grid-template-rows: 18px auto;
+  .usage-grid button[aria-pressed=true] { outline: 2px solid var(--heat-ink); outline-offset: 1px; }
 }
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
   .welcome-calendar {
@@ -106,12 +120,17 @@
     --day-empty: color-mix(in srgb, hsl(var(--foreground)) 6%, hsl(var(--card)));
     [data-level="0"] {
       background-color: var(--day-empty);
-      box-shadow: inset 0 0 0 .65px var(--day-rim);
+      box-shadow: inset 0 .65px 1px var(--day-rim), inset 0 0 0 .55px var(--day-rim);
     }
     :is(.usage-grid button, .usage-heat-scale i):not([data-level="0"]) {
-      background-image: linear-gradient(164deg, #fff2, #fff0 45%, #1016200d);
-      box-shadow: inset 0 1px 0 #ffffff29, inset 0 -.7px 0 #08141c18;
+      background-image: linear-gradient(165deg, #ffffff29, #ffffff03 48%, #0a1d3410);
+      box-shadow: inset 0 1px 1px #ffffff30, inset 0 -1px 1px #0c1c3020, 0 1px 1px #0e1d3010;
     }
+  }
+  /* 选中环在行距内留半像素，方向键移动时另保留原生焦点框。 */
+  .usage-heatmap.welcome-calendar .usage-grid button[aria-pressed="true"]:not(:focus-visible) {
+    outline: none;
+    box-shadow: 0 0 0 1px var(--heat-base), 0 0 0 2.5px var(--heat-ink);
   }
   :root.proma-wallpaper-active:not(.dark) .welcome-calendar {
     --day-empty: color-mix(in srgb, hsl(var(--primary)) 4%, rgb(249 252 255 / .86));
@@ -131,9 +150,9 @@
   }
 }
 @media (prefers-reduced-motion:no-preference) {
-  .usage-grid button { transition: scale 115ms ease-out, background-color 160ms ease-out; }
+  .usage-grid button { transition: scale 145ms cubic-bezier(.2,.75,.25,1), background-color 160ms ease-out; }
   @media (hover:hover) and (pointer:fine) {
-    .usage-grid button:hover { scale: 1.075; }
+    .usage-grid button:hover { scale: 1.045; }
   }
   .usage-grid button:active { scale: .96; }
 }

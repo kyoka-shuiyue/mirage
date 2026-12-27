@@ -1,10 +1,11 @@
 import { expect, test } from 'bun:test'
 import { join } from 'node:path'
 
-// 其他测试会模拟 Pi SDK。这两组通过本地 SSE 服务验证真实 SDK，在独立进程运行。
+// 其他测试会模拟 Pi SDK。通过本地 SSE 服务验证真实 SDK 的场景都在独立进程运行。
 test.each([
   ['pi-feedback.integration.ts', 21],
   ['pi-creative-review.integration.ts', 33],
+  ['pi-tab-review.integration.ts', 14],
 ] as const)('使用真实 Pi 隔离验证 %s 的反馈、停止与恢复', async (file, minimum) => {
   const child = Bun.spawn([process.execPath, 'test', join(import.meta.dir, file)], {
     stdout: 'pipe',

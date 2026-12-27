@@ -19,7 +19,11 @@ export interface RuntimeGuardResultOverride {
   errors: string[]
 }
 
+export type ReviewCapacity = 'finish' | 'focus' | 'explore'
+
 export interface AgentRuntimeGuard {
+  /** 可选打磨与正式工具共用本轮的剩余轮次与费用，不另起预算。 */
+  reviewCapacity?(): ReviewCapacity
   recordMessage(message: AgentMessage): void
   closingNotice(): { lastReply: boolean; message: string } | undefined
   shouldStopBeforeNextTurn(): boolean
@@ -83,6 +87,17 @@ export function createAgentRuntimeGuard(options: AgentRuntimeGuardOptions): Agen
           state.budgetReached = true
         }
       }
+    },
+
+    reviewCapacity() {
+      const remaining = maxTurns == null ? Infinity : maxTurns - state.assistantTurns
+      // 打磨后须留出实际操作、验证和最终答复。费用只有已知回执，不能用猜测的单价扩张授权。
+      if (state.stopReason || remaining < 3 || state.budgetReached) return 'finish'
+      if (maxBudgetUsd != null) {
+        if (state.knownCostUsd <= 0 || state.knownCostUsd >= maxBudgetUsd * 0.8) return 'finish'
+        if (state.knownCostUsd >= maxBudgetUsd * 0.5) return 'focus'
+      }
+      return remaining >= 7 ? 'explore' : 'focus'
     },
 
     closingNotice() {

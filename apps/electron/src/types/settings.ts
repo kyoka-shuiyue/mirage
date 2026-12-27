@@ -4,7 +4,7 @@
  * 主题模式、IPC 通道等设置相关定义。
  */
 
-import type { EnvironmentCheckResult, ThinkingConfig, AgentEffort, AgentThinkingLevel, FeishuSessionMirrorSettings, TerminalProfile, WindowsShellPreference } from '@proma/shared'
+import type { EnvironmentCheckResult, ThinkingConfig, AgentEffort, AgentModelRef, AgentThinkingLevel, FeishuSessionMirrorSettings, TerminalProfile, WindowsShellPreference } from '@proma/shared'
 
 /** 通知音场景类型 */
 export type NotificationSoundType = 'taskComplete' | 'permissionRequest' | 'exitPlanMode' | 'planningReminder'
@@ -164,6 +164,9 @@ export interface WallpaperSettings {
   revealRight?: number
 }
 
+/** 仅用于复核本轮任务，不改变默认模型和会话模型。 */
+export type AgentTabReviewer = 'local' | 'follow' | AgentModelRef
+
 /** 应用设置 */
 export interface AppSettings {
   /** 只从 Mirage 的公开正式发行版检查并下载更新，安装需要用户主动确认。 */
@@ -176,6 +179,14 @@ export interface AppSettings {
   agentChannelId?: string
   /** Agent 默认模型 ID */
   agentModelId?: string
+  /** 在 Agent 输入框中显示可按 Tab 采纳的草稿建议，默认开启。 */
+  agentTabSuggestionsEnabled?: boolean
+  /** 仅在 Persistent 模式内自动接续，独立于手动建议，默认开启。 */
+  persistentAutoTabEnabled?: boolean
+  /** 缺省仅在本地检查。 */
+  agentTabReviewer?: AgentTabReviewer
+  /** 仅允许当前选择的复核模型接收本轮已在本机查验的成品节选或画面，默认关闭。 */
+  agentTabShareArtifacts?: boolean
   /** Agent 当前工作区 ID */
   agentWorkspaceId?: string
   /** Windows 上用户最近一次明确选择的 Agent 终端 Shell；未设置时使用系统默认。 */

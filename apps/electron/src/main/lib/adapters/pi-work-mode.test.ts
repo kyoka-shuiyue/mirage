@@ -5,6 +5,7 @@ import type { AgentSession } from '@earendil-works/pi-coding-agent'
 import { createAgentRuntimeGuard } from '../agent-runtime-guards'
 import { installRuntimeGuardHooks, previousPendingTasks, PI_COMPACTION_CONTINUATION_PROMPT } from './pi-agent-adapter'
 import { freshDraftView, installWorkModeCheck, WorkModeCheck } from './pi-work-mode'
+import { convertResultMessage } from './pi-message-adapter'
 
 const persistent = { persistent: true, enhanced: true, fusion: false, collaboration: true }
 const ultra = { ...persistent, persistent: false }
@@ -206,13 +207,14 @@ describe('Pi 增强模式的结束检查', () => {
     expect(check.incomplete).toBeUndefined()
   })
 
-  test('不同任务反复出现也只允许四次自动检查，已完成或撤销不重启', () => {
+  test('模型选到 20 轮也不能靠新建待办刷进度，未实际解决缺口最多复核 5 轮', () => {
     const check = new WorkModeCheck(persistent)
-    for (let i = 1; i <= 5; i++) {
-      check.record(task(String(i), 'pending'))
-      expect(Boolean(check.check())).toBe(i < 5)
+    for (let i = 1; i <= 6; i++) {
+      check.record(task(String(i), 'pending'), { taskId: String(i), reviewRounds: 20 })
+      expect(Boolean(check.check())).toBe(i <= 5)
     }
-    expect(check.incomplete?.errors[0]).toContain('5 项进度')
+    expect(check.reviewRounds).toBe(20)
+    expect(check.incomplete?.errors[0]).toContain('6 项进度')
     for (const status of ['completed', 'cancelled', 'deleted', 'error', 'blocked']) {
       check.reset()
       check.record(task('a', 'pending'))
@@ -221,10 +223,32 @@ describe('Pi 增强模式的结束检查', () => {
     }
   })
 
-  test('长任务每轮有新的验收进展时可延长到十二次，插话后清空，Ultra 仍只检查四次', () => {
+  test('只采纳本轮成功的主模型规划，越界、改错任务、重复提额和非 Persistent 均无效', () => {
+    const check = new WorkModeCheck(persistent)
+    for (const reviewRounds of [4, 21, -1, 7.25, '18', undefined, NaN, true]) {
+      check.record(task('a', 'pending'), { taskId: 'a', reviewRounds })
+      expect(check.reviewRounds).toBeUndefined()
+    }
+    check.record(task('a', 'pending'), { taskId: 'b', reviewRounds: 15 })
+    check.record({ ...task('a', 'pending'), isError: true }, { taskId: 'a', reviewRounds: 15 })
+    expect(check.reviewRounds).toBeUndefined()
+    check.record(task('a', 'in_progress'), { taskId: 'a', reviewRounds: 11 })
+    check.record(task('a', 'in_progress'), { taskId: 'a', reviewRounds: 20 })
+    expect(check.reviewRounds).toBe(11)
+    expect(check.check()).toContain('本次上限 11 轮')
+    check.reset()
+    expect(check.reviewRounds).toBeUndefined()
+    for (const mode of [ultra, fusion, { ...persistent, allowCreative: false }]) {
+      const disabled = new WorkModeCheck(mode)
+      disabled.record(task('a', 'pending'), { taskId: 'a', reviewRounds: 12 })
+      expect(disabled.reviewRounds).toBeUndefined()
+    }
+  })
+
+  test('长任务每轮有新的验收进展时可延长到二十次，插话后清空，Ultra 仍只检查四次', () => {
     for (const mode of [persistent, ultra]) {
       const check = new WorkModeCheck(mode)
-      const limit = mode.persistent ? 12 : 4
+      const limit = mode.persistent ? 20 : 4
       check.record(task('main', 'in_progress'))
       for (let i = 0; i < limit; i++) {
         const path = 'out/batch-' + i + '.csv'
@@ -236,10 +260,10 @@ describe('Pi 增强模式的结束检查', () => {
       expect(check.check()).toBeUndefined()
       if (mode.persistent) expect(check.incomplete?.terminalReason).toBe('unfinished_work')
       check.reset()
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < 6; i++) {
         check.record({ toolName: 'write' }, { path: 'out/extra-' + i + '.csv' })
         check.record({ toolName: 'read' }, { path: 'unrelated.csv' })
-        expect(Boolean(check.check())).toBe(i < 4)
+        expect(Boolean(check.check())).toBe(i < (mode.persistent ? 5 : 4))
       }
     }
   })
@@ -251,7 +275,7 @@ describe('Pi 增强模式的结束检查', () => {
         const path = (unique ? 'page-' + i : 'same') + '.html'
         const url = 'http://localhost:4231/' + path
         work.record({ toolName: 'write' }, { path, content: '<p>示例</p>' })
-        expect(Boolean(work.check())).toBe(unique || i < 5)
+        expect(Boolean(work.check())).toBe(unique || i < 6)
         work.record({ toolName: 'BrowserNavigate', details: { url } })
         work.record({ toolName: 'BrowserScreenshot', details: { url } })
       }
@@ -287,9 +311,9 @@ describe('Pi 增强模式的结束检查', () => {
     expect(check.check()).toContain('回读')
     check.record({ toolName: 'read' }, file)
     expect(check.check()).toContain('TaskUpdate')
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 5; i++) {
       check.record({ toolName: 'write' }, file)
-      expect(Boolean(check.check())).toBe(i < 3)
+      expect(Boolean(check.check())).toBe(i < 4)
       check.record({ toolName: 'read' }, file)
     }
     expect(check.incomplete?.terminalReason).toBe('unfinished_work')
@@ -359,6 +383,78 @@ describe('Pi 增强模式的结束检查', () => {
     expect(check.check()).toContain('Fusion 协作检查')
     check.record(collaboration('stop_delegations', { results: [{ delegation: child('b', 'cancelled') }] }))
     expect(check.check()).toBeUndefined()
+  })
+
+  test('提前返回可验收的首个分区时，剩余分区仍须收齐', () => {
+    const check = new WorkModeCheck(ultra)
+    check.record(collaboration('delegate_agents', {
+      status: 'partial', mode: 'first', succeededCount: 1, delegations: [child('a', 'completed'), child('b')],
+    }))
+    expect(check.check()).toContain('1 个委派未收齐')
+    check.record(collaboration('wait_for_delegations', { status: 'completed', delegations: [child('b', 'completed')] }))
+    expect(check.hasUnfinishedAssignments).toBe(false)
+    expect(check.check()).toBeUndefined()
+  })
+
+  test.each(['any', '插话', '先插话再 any', '用户停止', '过期回执', '部分失败'] as const)(
+    '首批其余分区必须等到自己的终态，场景 %s', scenario => {
+      const check = new WorkModeCheck(ultra)
+      const first = child('done', 'completed')
+      const running = { ...child('pending'), startedAt: 10 }
+      check.record(collaboration('delegate_agents', {
+        status: 'partial', mode: 'first', delegations: [first, running],
+      }))
+      if (scenario.includes('插话')) {
+        check.record(collaboration('delegate_agent', { delegation: child('optional') }))
+        check.reset()
+      }
+      if (scenario.includes('any') || scenario === '部分失败') {
+        check.record(collaboration('wait_for_delegations', {
+          status: 'completed', mode: 'any', succeededCount: 1, delegations: [
+            first, scenario === '部分失败' ? { ...running, status: 'failed' } : running,
+          ],
+        }))
+      }
+      if (scenario === '过期回执') check.record(collaboration('get_delegation_results', {
+        delegations: [{ ...running, startedAt: 9, status: 'completed' }],
+      }))
+      if (scenario === '部分失败') {
+        expect(check.hasUnfinishedAssignments).toBe(true)
+        expect(check.check()).toContain('委派失败')
+        return
+      }
+      expect(check.check()).toContain('1 个委派未收齐')
+      if (scenario === '用户停止') {
+        check.record(collaboration('stop_delegation', { delegation: child('pending', 'cancelled') }))
+      } else {
+        check.record(collaboration('wait_for_delegations', {
+          status: 'completed', delegations: [{ ...running, status: 'completed' }],
+        }))
+      }
+      expect(check.hasUnfinishedAssignments).toBe(false)
+      expect(check.check()).toBeUndefined()
+    },
+  )
+
+  test('先收一份而必收项仍在等待许可，普通 stop 也不得报告完成，不能自行继续', () => {
+    const check = new WorkModeCheck(ultra)
+    check.record(collaboration('delegate_agents', {
+      status: 'partial', mode: 'first', delegations: [
+        child('done', 'completed'), { ...child('left'), pendingBlockedEvents: [{ type: 'permission_request' }] },
+      ],
+    }))
+    expect(check.paused).toBe(true)
+    expect(check.check()).toBeUndefined()
+    expect(check.hasOutstandingWork).toBe(true)
+    expect(convertResultMessage([], 'session', check.incomplete)).toMatchObject({
+      type: 'result', subtype: 'error_during_execution', terminal_reason: 'unfinished_work',
+    })
+    expect(check.incomplete?.errors[0]).toContain('1 个委派未收齐')
+    check.reset()
+    check.record(collaboration('wait_for_delegations', { status: 'completed', delegations: [child('left', 'completed')] }))
+    expect(check.check()).toBeUndefined()
+    expect(check.incomplete).toBeUndefined()
+    expect(check.hasOutstandingWork).toBe(false)
   })
 
   test('只等一部分结果、停止某个子任务均不掩盖后续委派', () => {

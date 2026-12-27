@@ -1,6 +1,7 @@
 import { extname, resolve } from 'node:path'
 import { Type, type Static } from 'typebox'
 import type { createReadToolDefinition, ToolDefinition } from '@earendil-works/pi-coding-agent'
+import { columnDifference, parseTable, type ColumnDifference } from './review-table'
 
 const names = Type.Array(Type.String({ minLength: 1, maxLength: 256 }), { minItems: 1, maxItems: 32 })
 const verifySchema = Type.Object({
@@ -25,6 +26,7 @@ interface ArtifactCheck {
   status: 'matched' | 'mismatch' | 'incomplete'
   rows?: number
   issues: string[]
+  columnDifference?: ColumnDifference
 }
 
 /** 用于比对实际工具参数，不访问文件系统，也不作为授权依据。 */
@@ -32,38 +34,6 @@ export function evidencePath(cwd: string, raw: unknown): string {
   if (typeof raw !== 'string' || !raw.trim()) return ''
   const path = resolve(cwd, raw)
   return process.platform === 'win32' ? path.toLowerCase() : path
-}
-
-// 仅处理 Pi 已返回的有限文本。CSV 中带分隔符、引号、换行的字段仍是一格。
-function parseTable(text: string, delimiter: string): string[][] | undefined {
-  const rows: string[][] = []
-  let record: string[] = []
-  let value = ''
-  let quoted = false
-  let closed = false
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i]
-    if (quoted) {
-      if (ch !== '"') value += ch
-      else if (text[i + 1] === '"') { value += '"'; i++ }
-      else { quoted = false; closed = true }
-    } else if (ch === delimiter || ch === '\r' || ch === '\n') {
-      record.push(value)
-      value = ''
-      closed = false
-      if (ch !== delimiter) {
-        rows.push(record)
-        record = []
-        if (ch === '\r' && text[i + 1] === '\n') i++
-      }
-    } else if (closed) return
-    else if (ch === '"' && !value) quoted = true
-    else if (ch === '"') return
-    else value += ch
-  }
-  if (quoted) return
-  if (record.length || value || closed) rows.push([...record, value])
-  return rows
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -112,16 +82,22 @@ export function checkArtifact(
   let rows: unknown[] | undefined
   let header: string[] | undefined
   if (extension === '.csv' || extension === '.tsv') {
-    const table = parseTable(source, extension === '.csv' ? ',' : '\t')
+    const table = parseTable(source, extension === '.csv' ? ',' : '\t', !checkRows)
     if (!table) return mismatch('分隔文本的引号不成对或位置错误')
-    const labels = table.shift()
+    const labels = table.shift()?.cells
     if (!labels?.length || labels.some(blank)) return mismatch('缺少表头或列名为空')
     if (new Set(labels).size !== labels.length) return mismatch('表头列名重复')
     header = labels
     const width = labels.length
-    const ragged = table.findIndex(row => row.length !== width)
-    if (ragged >= 0) return mismatch('第 ' + (ragged + 1) + ' 条数据的列数与表头不符')
-    rows = table.map(row => Object.fromEntries(row.map((item, i) => [labels[i], item])))
+    const ragged = table.findIndex(row => row.cells.length !== width)
+    if (ragged >= 0) {
+      const difference = columnDifference(table[ragged]!, width)
+      return {
+        ...mismatch('第 ' + (ragged + 1) + ' 条数据的列数与表头不符（文件第 ' + difference.line + ' 行）'),
+        columnDifference: difference,
+      }
+    }
+    rows = table.map(({ cells }) => Object.fromEntries(cells.map((item, i) => [labels[i], item])))
   } else if (structured.has(extension)) {
     try {
       if (extension === '.json') {

@@ -9,9 +9,16 @@ import { readFileSync, existsSync } from 'node:fs'
 import { writeJsonFileAtomic } from './safe-file'
 import { getSettingsPath } from './config-paths'
 import { isGitAttributionEnabled } from './agent-git-attribution'
+import { normalizeTabReviewer, sameTabReviewer } from './agent-tab-policy'
 import { DEFAULT_THEME_MODE, normalizeProductivityToolsSettings } from '../../types'
 import type { AgentIslandSettings, AppSettings } from '../../types'
 import { getTerminalProfilesForPlatform, isTerminalProfile } from '@proma/shared'
+
+// 关闭后再开启也不能恢复旧轮次尚未发送的成品，信号只存在于本次主进程中。
+let shareConsent = new AbortController()
+export function getTabArtifactConsentSignal(): AbortSignal {
+  return shareConsent.signal
+}
 
 function sanitizeAgentIslandSettings(input: unknown): AgentIslandSettings | undefined {
   if (!input || typeof input !== 'object') return undefined
@@ -85,8 +92,11 @@ function readStoredSettings(): AppSettings {
       lastTerminalProfile: legacyLastTerminalProfile,
       ...settings
     } = data
+    const reviewer = normalizeTabReviewer(settings.agentTabReviewer)
     return {
       ...settings,
+      ...(settings.agentTabReviewer !== undefined && { agentTabReviewer: reviewer }),
+      agentTabShareArtifacts: reviewer !== 'local' && settings.agentTabShareArtifacts === true,
       themeMode: data.themeMode || DEFAULT_THEME_MODE,
       onboardingCompleted: data.onboardingCompleted ?? false,
       environmentCheckSkipped: data.environmentCheckSkipped ?? false,
@@ -119,9 +129,18 @@ function readStoredSettings(): AppSettings {
  */
 export function updateSettings(updates: Partial<AppSettings>): AppSettings {
   const current = readStoredSettings()
+  const previous = normalizeTabReviewer(current.agentTabReviewer)
+  const reviewer = Object.hasOwn(updates, 'agentTabReviewer') ? normalizeTabReviewer(updates.agentTabReviewer) : previous
+  const changed = !sameTabReviewer(previous, reviewer)
+  if (updates.agentTabShareArtifacts === true && (changed || reviewer === 'local')) {
+    throw new Error('请先选择复核模型，再单独开启成品分享')
+  }
   const updated: AppSettings = {
     ...current,
     ...activeSettings(updates),
+    ...(Object.hasOwn(updates, 'agentTabReviewer') && { agentTabReviewer: reviewer }),
+    agentTabShareArtifacts: !changed && reviewer !== 'local'
+      && (Object.hasOwn(updates, 'agentTabShareArtifacts') ? updates.agentTabShareArtifacts : current.agentTabShareArtifacts) === true,
     // 仅保留 macOS 原生 Island 开关，避免旧非原生 surface 字段被继续回写。
     agentIsland: updates.agentIsland === undefined
       ? sanitizeAgentIslandSettings(current.agentIsland)
@@ -138,6 +157,11 @@ export function updateSettings(updates: Partial<AppSettings>): AppSettings {
 
   try {
     writeJsonFileAtomic(filePath, updated)
+    if (changed || (current.agentTabShareArtifacts === true && (!updated.agentTabShareArtifacts
+      || Number(updated.agentMaxBudgetUsd) > 0))) {
+      shareConsent.abort()
+      shareConsent = new AbortController()
+    }
     console.log('[设置] 已更新 keys:', Object.keys(updates).join(', '))
   } catch (error) {
     console.error('[设置] 写入失败:', error)

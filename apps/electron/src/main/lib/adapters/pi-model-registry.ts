@@ -5,6 +5,7 @@
  * ProviderType 到 Pi API 协议、baseUrl、认证头和模型 catalog 默认值的映射。
  */
 
+import { loadPiAiCompat } from './pi-sdk'
 import {
   CODEX_GPT_54_55_CONTEXT_WINDOW,
   CODEX_GPT_54_MINI_CONTEXT_WINDOW,
@@ -37,8 +38,7 @@ import { rememberXaiOAuthCredentials, refreshXaiOAuthCredentialsSerial } from '.
 import { supportsPiDeveloperRole } from './pi-provider-compat'
 import { localPersistentLimits } from './pi-local-output-limit'
 
-type PiSdk = typeof import('@earendil-works/pi-coding-agent')
-type PiAiCompat = typeof import('@earendil-works/pi-ai/compat')
+type PiSdk = Pick<typeof import('@earendil-works/pi-coding-agent'), 'ModelRuntime'>
 type PiCatalogModel = Model<Api>
 type PiModelCost = PiCatalogModel['cost']
 type PiRequestHeaders = Record<string, string>
@@ -458,13 +458,6 @@ const CODEX_MODEL_PATCHES: PiCatalogModelPatch[] = [
     maxTokens: CODEX_MAX_TOKENS,
   },
 ]
-
-let piAiCompatPromise: Promise<PiAiCompat> | undefined
-
-function loadPiAiCompat(): Promise<PiAiCompat> {
-  piAiCompatPromise ??= import('@earendil-works/pi-ai/compat')
-  return piAiCompatPromise
-}
 
 function normalizePiApi(provider: ProviderType): Api {
   switch (provider) {

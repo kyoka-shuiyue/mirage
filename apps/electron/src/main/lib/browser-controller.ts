@@ -8,6 +8,7 @@ import { createAuthorizedPreviewUrl, isAuthorizedPreviewProtocol } from './brows
 import { browserPreviewHttpServer } from './browser-preview-http'
 import { dispatchCanvasGesture, isCanvasFileAllowed, type BrowserCanvasGesture } from './browser-canvas-gesture'
 import { uniformPreviewFrame } from './browser-preview-frame'
+import { previewTitleRange } from './browser-preview-heading'
 import { BrowserCdpTimeoutError, BrowserOperationAbortedError, BROWSER_OBSERVE_TIMEOUT_MS, resolveBrowserObserveAxDepth, throwIfBrowserOperationAborted, withBrowserCdpTimeout } from './browser-cdp'
 import { parseBrowserPressAction } from './browser-key-policy'
 import { browserObservationNameLimit, prioritizeBrowserObservationCandidates, resolveBrowserObserveMaxElements } from './browser-observation-policy'
@@ -2014,8 +2015,9 @@ export class BrowserController {
     })
   }
 
-  async screenshot(sessionId: string, tabId?: string, signal?: AbortSignal, checkPreview = false): Promise<{
+  async screenshot(sessionId: string, tabId?: string, signal?: AbortSignal, checkPreview = false, sampleTitle = false): Promise<{
     tabId: string; url: string; documentGeneration: number; mimeType: string; base64: string; uniformFrame?: boolean
+    titleRange?: number
   }> {
     const browserSession = this.getOrCreateSession(sessionId)
     this.assertRiskDisclaimerAcknowledged()
@@ -2046,11 +2048,30 @@ export class BrowserController {
         throw new Error('截图 PNG 数据无效，请稍后重试或改用 BrowserObserve。')
       }
       if (buffer.byteLength > MAX_SCREENSHOT_BYTES) throw new Error('截图过大，请缩小页面或改用 browser_observe。')
-      this.trace(browserSession, tab, 'screenshot', '截取当前页面', 'verified')
       const uniformFrame = checkPreview && tab.isLocalPreview && uniformPreviewFrame(image)
+      const { localPreviewPath: file, localPreviewUrl: url } = tab
+      let titleRange: number | undefined
+      if (sampleTitle && !uniformFrame && tab.isLocalPreview && file && url && tab.state.url === url
+        && tab.view.webContents.getURL() === url && browserPreviewHttpServer.matchesPreviewFile(url, file)) {
+        const timeout = AbortSignal.timeout(480)
+        const sample = operationSignal ? AbortSignal.any([operationSignal, timeout]) : timeout
+        // 辅助观察超时或当前页面没有完整标题时，正常截图仍可使用。不能为了测量重连或改变页面。
+        titleRange = await previewTitleRange(async (method, params) => {
+          checkDocument()
+          if (tab.view.webContents.getURL() !== url || sample.aborted) throw new Error('本次页面测量已失效')
+          return withBrowserCdpTimeout(
+            () => tab.view.webContents.debugger.sendCommand(method, params) as Promise<CdpResponse>,
+            method, 480, sample,
+          )
+        }, image).catch(() => undefined)
+        checkDocument()
+        if (tab.view.webContents.getURL() !== url) titleRange = undefined
+      }
+      this.trace(browserSession, tab, 'screenshot', '截取当前页面', 'verified')
       return {
         tabId: tab.tabId, url: tab.state.url, documentGeneration, mimeType: 'image/png', base64: buffer.toString('base64'),
         ...(uniformFrame && { uniformFrame: true }),
+        ...(titleRange !== undefined && { titleRange }),
       }
     })
   }

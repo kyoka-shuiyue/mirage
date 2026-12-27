@@ -1,5 +1,6 @@
 import type { AgentSessionMeta, AgentWorkspace } from '@proma/shared'
 import type { SessionIndicatorStatus } from '@/atoms/agent-atoms'
+import { delegationCounts } from './delegation-activity'
 
 interface AgentSessionTreeLike {
   session: Pick<AgentSessionMeta, 'id'>
@@ -305,16 +306,15 @@ export function getAgentSessionTreeIndicatorStatus(
   return 'idle'
 }
 
-/**
- * Count direct children whose current sidebar state has settled. This must use
- * the same status source as child rows so parent progress cannot disagree.
- */
-export function countSettledDelegatedChildren(
+/** 左栏按每个直属子会话的最新一轮计数。运行或等用户的会话不沿用旧的成功状态。 */
+export function delegatedChildProgress(
   childSessions: readonly AgentSessionMeta[],
   agentIndicatorMap: ReadonlyMap<string, SessionIndicatorStatus>,
-): number {
-  return childSessions.filter((session) => {
-    const status = getDelegatedChildSessionStatus(session, agentIndicatorMap)
-    return status !== 'running' && status !== 'blocked'
-  }).length
+) {
+  return delegationCounts(childSessions.map(session => {
+    const live = agentIndicatorMap.get(session.id)
+    if (live === 'running' || live === 'blocked') return live
+    // “已查看”和“已结束”都不等于成功返回。优先用同轮落盘的委派结果。
+    return session.delegationStatus ?? (live === 'completed' ? 'completed' : 'unknown')
+  }))
 }

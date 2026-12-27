@@ -22,6 +22,8 @@ function dispatchKey(item: unknown): string | undefined {
 /** 只跟踪本请求主动派发的工作，旧会话的列表与缓存重放不重开新工作。 */
 export class DelegationCheck {
   readonly pending = new Map<string, number>()
+  // 提前返回首项只为了提前验收。其它分区仍是本次运行必须收取的工作。
+  private readonly required = new Set<string>()
   private readonly latest = new Map<string, number>()
   private readonly blocked = new Set<string>()
   private readonly failedStarts = new Map<string, number>()
@@ -31,13 +33,18 @@ export class DelegationCheck {
   constructor(private readonly delivery?: DeliveryCheck, private readonly onWrite?: () => void) {}
 
   get paused(): boolean { return this.blocked.size > 0 }
+  get requiredCount(): number { return this.required.size }
   get hasFailures(): boolean { return this.failures.size > 0 || this.failedStarts.size > 0 }
   get needsMerge(): boolean { return this.reviews.size > 1 }
 
   reset(): void {
-    this.pending.clear()
-    this.latest.clear()
-    this.blocked.clear()
+    // 普通插话不会终止子任务。只保留尚在运行的必收 ID 与代次，不沿用旧任务正文或验收意见。
+    for (const id of this.latest.keys()) {
+      if (this.required.has(id)) continue
+      this.latest.delete(id)
+      this.pending.delete(id)
+      this.blocked.delete(id)
+    }
     this.failedStarts.clear()
     this.reviews.clear()
     this.failures.clear()
@@ -87,7 +94,9 @@ export class DelegationCheck {
         this.failures.delete(id)
       }
       const stopped = action.startsWith('stop_delegation')
-      if (child.status === 'running' && !partial && !stopped) {
+      if (dispatched && details.mode === 'first' && child.status === 'running') this.required.add(id)
+      const optional = partial && !this.required.has(id)
+      if (child.status === 'running' && !optional && !stopped) {
         this.pending.set(id, at)
         if (Array.isArray(child.pendingBlockedEvents) && child.pendingBlockedEvents.length) this.blocked.add(id)
         else this.blocked.delete(id)
@@ -95,11 +104,12 @@ export class DelegationCheck {
       }
       this.pending.delete(id)
       this.blocked.delete(id)
+      this.required.delete(id)
       if (stopped) continue
       if (child.status === 'completed') {
         const evidence = asRecord(child.workEvidence)
         if (this.delivery && evidence) this.review(id, at, evidence, readbacks?.[id])
-      } else if (!partial && (child.status === 'failed' || child.status === 'interrupted')) {
+      } else if (!optional && (child.status === 'failed' || child.status === 'interrupted')) {
         this.failures.set(id, {
           key: 'failed-' + id + '-' + at,
           message: '有委派失败或中断。核对哪些工作已生效，区分可修复项和外部阻塞，不要重复已完成的操作。',

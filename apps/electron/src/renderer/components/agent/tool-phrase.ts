@@ -104,6 +104,8 @@ function truncate(text: string, max: number): string {
  * 返回的 label 应读起来像一个完整动宾短语，无冗余信息。
  */
 export function getToolPhrase(toolName: string, input: Record<string, unknown>): ToolPhrase {
+  const collaboration = collaborationLabel(toolName, input)
+  if (collaboration) return phrase(collaboration)
   const explicitIntent = getExplicitToolIntent(toolName, input)
   if (explicitIntent && toolName !== 'Edit' && toolName !== 'Write') {
     return phrase(explicitIntent)
@@ -497,6 +499,32 @@ export function getToolPhrase(toolName: string, input: Record<string, unknown>):
   }
 }
 
+/** Mirage 内置协作只概述动作，不把委派原文、模型通道或 ID 当作工具摘要。 */
+function collaborationLabel(name: string, input: Record<string, unknown>): string | undefined {
+  switch (name) {
+    case 'mcp__collaboration__delegate_agents': {
+      const count = Array.isArray(input.items) ? input.items.length : 0
+      const action = count ? '分派 ' + count + ' 个子任务' : '分派子任务'
+      if (input.waitForFirst === true && input.waitForCompletion !== true) return action + '，先收一项'
+      if (input.waitForCompletion === true && input.waitForFirst !== true) return action + '，等待全部返回'
+      return action
+    }
+    case 'mcp__collaboration__delegate_agent': return '分派子任务'
+    case 'mcp__collaboration__continue_delegation': return '继续原来的子任务'
+    case 'mcp__collaboration__wait_for_delegations':
+      if (input.timeoutSeconds === 0) return '查看子任务进展'
+      return input.mode === 'any' ? '等待部分结果' : '等待所选子任务返回'
+    case 'mcp__collaboration__get_delegation_results': return '读取子任务结果'
+    case 'mcp__collaboration__list_delegations': return '查看分工'
+    case 'mcp__collaboration__list_available_agent_models': return '查看可用协作模型'
+    case 'mcp__collaboration__set_delegation_thinking_level': return '调整子任务思考强度'
+    case 'mcp__collaboration__stop_delegation':
+    case 'mcp__collaboration__stop_delegations': return '停止所选子任务'
+    case 'mcp__collaboration__answer_delegation_question': return '答复子任务提问'
+    default: return undefined
+  }
+}
+
 /** 构造短语对 */
 function phrase(label: string): ToolPhrase {
   return {
@@ -541,9 +569,10 @@ const SHORT_VERB_RE = /^[\u4e00-\u9fa5]{1,6}$/
 
 /**
  * Codex 式步骤行：一行只说「做了什么 + 对谁」，不再重复英文工具名。
- * Bash 有意图时意图做主信息、命令做等宽对象；MCP 统一为「调用 server.tool」。
+ * Bash 有意图时意图做主信息、命令做等宽对象；外部 MCP 统一为「调用 server.tool」。
  */
 export function getToolRowText(toolName: string, input: Record<string, unknown>, label: string): ToolRowText {
+  if (collaborationLabel(toolName, input)) return { verb: label, mono: false }
   const mcpParts = toolName.split('__')
   if (mcpParts[0] === 'mcp' && mcpParts.length >= 3 && mcpParts[1]) {
     return { verb: '调用', target: `${mcpParts[1]}.${mcpParts.slice(2).join('_')}`, mono: true }

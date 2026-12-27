@@ -5,6 +5,8 @@ import { buildWelcomeUsage, type WelcomeUsage, type WelcomeUsageSource } from '.
 
 interface WelcomeUsageState {
   data: WelcomeUsage | null
+  /** 换日重读时的上一份已完成统计，单独按日期展示，不参与当天缓存。 */
+  previousDay: WelcomeUsage | undefined
   loading: boolean
   error: string | null
 }
@@ -18,7 +20,9 @@ type RefreshReason = 'focus' | 'mount' | 'complete' | 'refresh'
 
 /** 同一窗口的分屏共享一次扫描。只缓存欢迎页摘要，不持有会话排行和标题。 */
 export function createWelcomeUsageAtom(read: (range: '7d') => Promise<WelcomeUsageSource>, now = Date.now) {
-  const snapshot = atom<UsageSnapshot>({ data: null, loading: true, error: null, day: '', updatedAt: 0 })
+  const snapshot = atom<UsageSnapshot>({
+    data: null, previousDay: undefined, loading: true, error: null, day: '', updatedAt: 0,
+  })
   const queued = atom(false)
   return atom(
     get => get(snapshot),
@@ -33,7 +37,11 @@ export function createWelcomeUsageAtom(read: (range: '7d') => Promise<WelcomeUsa
         return
       }
       if (sameDay && reason === 'focus' && current.data && time - current.updatedAt < 10_000) return
-      const pending = { data: sameDay ? current.data : null, loading: true, error: null, day, updatedAt: 0 }
+      const pending: UsageSnapshot = {
+        data: sameDay ? current.data : null,
+        previousDay: sameDay ? undefined : current.data ?? current.previousDay,
+        loading: true, error: null, day, updatedAt: 0,
+      }
       set(queued, false)
       set(snapshot, pending)
       try {
@@ -41,10 +49,10 @@ export function createWelcomeUsageAtom(read: (range: '7d') => Promise<WelcomeUsa
         const report = await read('7d')
         if (get(snapshot) !== pending) return
         const data = buildWelcomeUsage(report)
-        set(snapshot, { data, day: data.today.date, updatedAt: now(), error: null, loading: false })
+        set(snapshot, { data, previousDay: undefined, day: data.today.date, updatedAt: now(), error: null, loading: false })
       } catch {
         if (get(snapshot) !== pending) return
-        set(snapshot, { ...pending, loading: false, error: '暂时无法读取本机用量' })
+        set(snapshot, { ...pending, previousDay: undefined, loading: false, error: '暂时无法读取本机用量' })
       }
       if (get(queued)) await load(get, set, 'complete')
     },
@@ -93,7 +101,7 @@ usageAtom.onMount = load => {
 }
 
 export function useWelcomeUsage(): WelcomeUsageState & { refresh: () => void } {
-  const [{ data, loading, error }, load] = useAtom(usageAtom)
+  const [{ data, previousDay, loading, error }, load] = useAtom(usageAtom)
   const refresh = useCallback(() => { void load('refresh') }, [load])
-  return { data, loading, error, refresh }
+  return { data, previousDay, loading, error, refresh }
 }

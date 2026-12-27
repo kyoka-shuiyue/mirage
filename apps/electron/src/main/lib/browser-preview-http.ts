@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { randomInt, randomUUID } from 'node:crypto'
 import { createServer, type Server, type IncomingMessage, type ServerResponse } from 'node:http'
 import { readFile, realpath, stat } from 'node:fs/promises'
 import { basename, dirname, extname, resolve, sep } from 'node:path'
@@ -35,22 +35,36 @@ export class BrowserPreviewHttpServer {
     if (this.origin) return this.origin
     if (this.starting) return this.starting
     this.starting = new Promise<string>((resolveStart, reject) => {
-      const server = createServer((request, response) => {
-        void this.serve(request, response).catch(() => {
-          if (!response.headersSent) response.writeHead(404)
-          response.end()
+      // 部分 Windows 环境的动态端口包含浏览器禁用的 6665–6669 等端口。
+      // 从高位动态端口直接绑定，遇到占用或系统保留再重试，避免探测与真正绑定之间的竞争。
+      const listen = (attemptsLeft: number): void => {
+        const server = createServer((request, response) => {
+          void this.serve(request, response).catch(() => {
+            if (!response.headersSent) response.writeHead(404)
+            response.end()
+          })
         })
-      })
-      server.once('error', reject)
-      server.listen(0, '127.0.0.1', () => {
-        server.removeListener('error', reject)
-        const address = server.address()
-        if (!address || typeof address === 'string') { reject(new Error('无法启动本地网页预览')); return }
-        this.server = server
-        this.origin = `http://127.0.0.1:${address.port}`
-        server.unref()
-        resolveStart(this.origin)
-      })
+        const onError = (error: NodeJS.ErrnoException): void => {
+          if (attemptsLeft > 1 && (error.code === 'EADDRINUSE' || error.code === 'EACCES')) {
+            listen(attemptsLeft - 1)
+          } else reject(error)
+        }
+        server.once('error', onError)
+        server.listen(randomInt(49152, 65536), '127.0.0.1', () => {
+          server.removeListener('error', onError)
+          const address = server.address()
+          if (!address || typeof address === 'string') {
+            server.close()
+            reject(new Error('无法启动本地网页预览'))
+            return
+          }
+          this.server = server
+          this.origin = `http://127.0.0.1:${address.port}`
+          server.unref()
+          resolveStart(this.origin)
+        })
+      }
+      listen(6)
     }).finally(() => { this.starting = null })
     return this.starting
   }

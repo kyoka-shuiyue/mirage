@@ -102,7 +102,9 @@
   .welcome-usage::before {
     content: "";
     position: absolute;
-    inset: -52px clamp(-96px, 350px - 50cqi, -16px) clamp(-65px, 367px - 50cqh, -10px);
+    /* 100% 是卡片内宽，100cqi 是首页可用宽度。柔化层两侧最多伸到首页边缘。 */
+    --wash-inline: max(calc((100% - 100cqi) / 2), clamp(-96px, 350px - 50cqi, -16px));
+    inset: -52px var(--wash-inline) clamp(-65px, 367px - 50cqh, -10px);
     z-index: -1;
     pointer-events: none;
     background: rgb(242 250 255 / var(--wp-usage-wash));

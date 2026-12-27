@@ -61,9 +61,10 @@
     font-variant-numeric: tabular-nums;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    /* 将从卡片内部收回的纵向空间放在卡片上方。标题与输入框保持原位。 */
+    --calendar-limit: clamp(15px, round(nearest, 2.1vh, 1px), 19px);
     gap: 10px;
-    margin: calc(clamp(26px, 5.2cqh, 54px) + 24px) var(--home-inset) auto;
+    /* 七行新增的高度由卡片上方的留白吸收，输入框位置不随选中日期变化。 */
+    margin: max(18px, calc(clamp(26px, 5.2cqh, 54px) + 118px - 7 * var(--calendar-limit))) var(--home-inset) auto;
     padding: 14px 18px;
     border-radius: 18px;
     border: 1px solid hsl(var(--foreground) / .095);
@@ -116,16 +117,115 @@
     > div { background: var(--workbench-control); border-radius: 4px; height: 4px; grid-column: 1 / -1; }
     i { display: block; border-radius: inherit; height: 100%; transform-origin: left; }
   }
-  @container home (width >= 496px) {
+  .welcome-dates {
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(152px, 36%);
+    column-gap: clamp(16px, 2.25cqi, 26px);
+  }
+  .welcome-heat {
+    color: var(--home-muted);
+    header { color: hsl(var(--foreground)); margin-bottom: 5px; }
+    header .welcome-range {
+      width: auto;
+      height: 26px;
+      padding: 0 8px;
+      margin-right: 0;
+      gap: 6px;
+      font-size: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--home-line);
+      background: var(--workbench-control);
+      box-shadow: none;
+      color: hsl(var(--foreground));
+      &:hover, &[data-state="open"] { background: var(--workbench-control-hover); }
+    }
+  }
+  .welcome-inspection {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6px;
+    padding-left: clamp(16px, 2.25cqi, 26px);
+    border-left: 1px solid var(--home-line);
+    font-size: 12px;
+  }
+  .welcome-active-days, .welcome-day-trend span, .welcome-day-readout span {
+    font-size: 11px;
+    color: var(--home-muted);
+  }
+  .welcome-day-readout {
+    time { display: block; font-size: 14px; line-height: 1.35; font-weight: 500; }
+    strong {
+      display: block;
+      margin-block: 4px 2px;
+      font-weight: 580;
+      font-size: clamp(26px, 3.4cqi, 35px);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+  }
+  .welcome-day-caption {
+    min-height: 24px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    line-height: 1.5;
+  }
+  .welcome-return-today {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    min-height: 24px;
+    padding-inline: 5px;
+    border-radius: 6px;
+    font-weight: 500;
+    color: hsl(var(--primary));
+    white-space: nowrap;
+    &:hover { background: var(--workbench-control-hover); }
+    &:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 1px; }
+  }
+  .welcome-day-trend {
+    display: grid;
+    gap: 3px;
+    .welcome-trend { display: block; width: 100%; max-width: 178px; color: hsl(var(--primary)); }
+  }
+  @container home (width >= 778px) {
     .welcome-usage:has(.welcome-models) {
-      grid-template-columns: minmax(0,1fr) clamp(176px,23.5%,197px);
-      column-gap: 14px;
+      grid-template-columns: minmax(0, 1fr) clamp(200px, 28%, 244px);
+      column-gap: clamp(16px, 2.25cqi, 26px);
       .welcome-models {
-        grid-area: 1 / 2 / 3 / 3;
         border-left: 1px solid var(--home-line);
-        padding-left: clamp(12px, 1.4cqi, 14px);
+        padding-left: clamp(16px, 2.25cqi, 26px);
+        gap: 15px;
+        [aria-live] { gap: 15px; }
       }
     }
+  }
+  @container home (width < 778px) {
+    .welcome-models {
+      border-top: 1px solid var(--home-line);
+      padding-top: 9px;
+      gap: 7px;
+      [aria-live] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      p { grid-column: 1 / -1; }
+    }
+    .welcome-model { gap: 3px; }
+  }
+  @container home (width < 520px) {
+    .welcome-dates { grid-template-columns: minmax(0, 1fr); row-gap: 12px; }
+    .welcome-inspection {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+      padding-left: 0;
+      border-left: 0;
+      border-top: 1px solid var(--home-line);
+      padding-top: 7px;
+      header { grid-column: 1 / -1; }
+    }
+    .welcome-day-trend { align-self: end; }
+    .welcome-models [aria-live] { grid-template-columns: 1fr; gap: 9px; }
   }
   .welcome-usage[aria-busy="true"]:not(:has(.welcome-calendar)) { min-height: 264px; }
   .welcome-load-state {
@@ -162,21 +262,6 @@
     dd { margin-top: 3px; font-size: clamp(20px, 3.2cqi, 23px); font-weight: 520; line-height: 1.2; letter-spacing: -.035em; }
     small { margin-left: 5px; font-weight: 450; font-size: 13px; color: var(--home-muted); }
   }
-  .welcome-heat { color: var(--home-muted); }
-  /* 用日历本身的可用宽度判断。两列并排时，日历可能比窄窗里的单列还窄。 */
-  @container (width < 285px) {
-    .welcome-calendar .usage-heat-footer { gap: 5px; flex-wrap: wrap; }
-    .welcome-calendar .welcome-usage-detail:not([data-inspecting="true"]) { white-space: nowrap; }
-    .welcome-calendar .usage-heat-scale {
-      gap: 2px;
-      margin-left: auto;
-      i { width: 8px; height: 8px; margin: 0; }
-    }
-  }
-  @container (width < 350px) {
-    .welcome-usage-detail[data-inspecting="true"] + .usage-heat-scale { display: none; }
-  }
-  .welcome-usage-detail[data-inspecting="true"] { color: hsl(var(--foreground)); }
   .welcome-metrics .welcome-week-hint { font-size: 10px; margin-left: 6px; }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -203,16 +288,12 @@
     .welcome-empty-state .welcome-moon { width: 53px; }
     > [data-input-mode] .input-toolbar-row { padding-bottom: 10px; }
     .welcome-usage { margin-top: 33px; padding: 10px 15px; }
-    .welcome-calendar .usage-heat-footer { margin-top: 5px; }
     .welcome-metrics { padding-top: 10px; }
     .welcome-metrics dd { font-size: 21px; }
   }
   @container home (width < 710px) {
     .welcome-usage { padding: 11px 15px; }
     .welcome-empty-state .welcome-moon { width: 53px; }
-  }
-  @container home (width < 496px) {
-    .welcome-models { border-top: 1px solid var(--home-line); padding-top: 12px; }
   }
   @container home (width < 635px) {
     .welcome-week-hint { display: none; }

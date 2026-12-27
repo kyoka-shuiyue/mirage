@@ -50,6 +50,37 @@ function renderTurn(
 }
 
 describe('缺少公开说明时的执行过程概述', () => {
+  test('自动接续按实际开启的轮次展示，只渲染固定的复核分类，不展示原始指令', () => {
+    const blocks = [tool('Read', 'r'), answer]
+    const record: SDKMessage = { type: 'result', _tabContinuations: ['json', 'private-input', 'testing', '__proto__'] }
+    const html = renderTurn(blocks, [result('r'), record], { isStreaming: false })
+    expect(html).toContain('自动接续 2 次')
+    expect(html).toContain('核对 JSON 格式、复验测试结果')
+    expect(html).not.toContain('private-input')
+    expect(renderTurn(blocks, [result('r')])).not.toContain('自动接续')
+  })
+  test('复核过程只显示实际结果的固定标签，历史中的异常字段与原文不能显示', () => {
+    for (const [entry, label] of [
+      ['original', '已从交付入口复核原稿'], ['candidate', '已从交付入口复核改稿'], ['unverified', '交付入口尚未核实'],
+      ['__proto__', ''], ['private-name', ''],
+    ] as const) {
+      const record: SDKMessage = { type: 'result', _tabContinuations: ['inspect', 'explore', 'compare'], _tabReviewEntry: entry }
+      const html = renderTurn([tool('Read', 'r'), answer], [result('r'), record], { isStreaming: false })
+      expect(html).toContain('自动接续 3 次')
+      expect(html).toContain('补充核验、尝试另一版、对照择优')
+      if (label) expect(html).toContain(label)
+      else expect(html).not.toContain('交付入口')
+      expect(html).not.toContain('private-name')
+    }
+  })
+
+  test('长程回读只合并相邻同类步骤，经过其他检查后保留再次回读的位置', () => {
+    const record: SDKMessage = { type: 'result', _tabContinuations: ['file', 'file', 'file', 'json', 'file', 'file'] }
+    const html = renderTurn([tool('Read', 'r'), answer], [result('r'), record], { isStreaming: false })
+    expect(html).toContain('自动接续 6 次')
+    expect(html).toContain('核对交付文件 × 3、核对 JSON 格式、核对交付文件 × 2')
+  })
+
   test('模型只给工具调用时，准备、执行、回执都在同一处显示，不引入模型消息', () => {
     const blocks = [hidden, tool('Read', 'r')]
     const original = structuredClone(blocks)
@@ -83,6 +114,30 @@ describe('缺少公开说明时的执行过程概述', () => {
     expect(html.match(/data-process-note/g)).toHaveLength(1)
     expect(html.match(/data-process-row/g)).toHaveLength(3)
     expect(html).not.toContain('通过验收')
+  })
+
+  test('画布手势和紧随的截图合为一次操作，保留各条工具，不替模型判断画面', () => {
+    const drag = { ...tool('BrowserDrag', 'a'), input: { canvasDirection: 'right', tabId: 'private-id' } }
+    const wheel = { ...tool('BrowserScroll', 'c'), input: { canvasWheel: true, deltaY: -120 } }
+    const blocks = [drag, tool('BrowserScreenshot', 'b'), wheel, tool('BrowserScreenshot', 'd')]
+    const ok = new Map(blocks.map(block => [block.id, false]))
+    expect([...buildProcessNotes([drag], ok)]).toEqual([[0, '已向画布发送拖动手势。']])
+    expect([...buildProcessNotes([wheel], new Map(), { isStreaming: true })]).toEqual([[0, '正在向画布发送滚轮操作。']])
+    expect([...buildProcessNotes(blocks, ok)]).toEqual([[0, '已操作画布并截图。']])
+    expect([...buildProcessNotes(blocks, new Map(ok).set('b', true))]).toEqual([[0, '操作画布并截图时遇到错误。']])
+    const html = renderTurn(blocks, blocks.map(block => result(block.id)))
+    expect(html.match(/data-process-note/g)).toHaveLength(1)
+    expect(html.match(/data-process-row/g)).toHaveLength(4)
+    expect(html).not.toContain('private-id')
+    expect(html).not.toContain('已缩放')
+  })
+
+  test('普通滚动、元素拖动和错误参数不能伪装成画布说明，工具输入不能混入文字', () => {
+    for (const block of [tool('BrowserDrag', 'a'), tool('BrowserScroll', 'a'),
+      { ...tool('BrowserDrag', 'a'), input: { canvasDirection: 'private-input' } },
+      { ...tool('BrowserScroll', 'a'), input: { canvasWheel: true, deltaY: 'private-input' } }]) {
+      expect([...buildProcessNotes([block], new Map([['a', false]]))]).toEqual([[0, '浏览器已返回结果。']])
+    }
   })
 
   test('同一文件反复写读仅留一句，六个工具行仍在，前后其他操作保持顺序', () => {

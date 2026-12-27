@@ -152,7 +152,7 @@ import {
 } from '@/lib/collapsed-agent-rail'
 import {
   collectAgentSessionTreeIds,
-  countSettledDelegatedChildren,
+  delegatedChildProgress,
   getAgentSessionTreeIndicatorStatus,
   getDelegatedChildSessionStatus,
   getDelegationStatusIconClass,
@@ -2640,8 +2640,7 @@ export function LeftSidebar({ width, noTransition }: LeftSidebarProps): React.Re
                 disableMiniMap={!sessionHoverPreviewEnabled}
                 delegationSummary={childCount > 0
                   ? {
-                    total: childCount,
-                    settled: countSettledDelegatedChildren(item.childSessions, agentIndicatorMap),
+                    progress: delegatedChildProgress(item.childSessions, agentIndicatorMap),
                     expanded: expandedChildren,
                     onToggle: () => handleToggleDelegationParent(item.session.id, expandedChildren),
                   }
@@ -2732,8 +2731,7 @@ export function LeftSidebar({ width, noTransition }: LeftSidebarProps): React.Re
               suppressAutomationIcon={isAutomationGroup}
               delegationSummary={childCount > 0
                 ? {
-                  total: childCount,
-                  settled: countSettledDelegatedChildren(item.childSessions, agentIndicatorMap),
+                  progress: delegatedChildProgress(item.childSessions, agentIndicatorMap),
                   expanded: expandedChildren,
                   onToggle: () => handleToggleDelegationParent(item.session.id, expandedChildren),
                 }
@@ -4053,8 +4051,7 @@ interface AgentSessionItemProps {
   indicatorStatus: SessionIndicatorStatus
   showPinIcon?: boolean
   delegationSummary?: {
-    total: number
-    settled: number
+    progress: ReturnType<typeof delegatedChildProgress>
     expanded: boolean
     onToggle: () => void
   }
@@ -4162,7 +4159,7 @@ const AgentSessionItem = React.memo(function AgentSessionItem({
 
   const canMove = indicatorStatus === 'idle' || indicatorStatus === 'completed'
 
-  const childCount = delegationSummary?.total ?? 0
+  const childCount = delegationSummary?.progress.total ?? 0
   const hasChildren = childCount > 0
   const pinLabel = session.pinned ? '取消置顶' : '置顶会话'
   const cascadePinLabel = session.pinned
@@ -4377,11 +4374,14 @@ const AgentSessionItem = React.memo(function AgentSessionItem({
               {delegationSummary && (
                 <div
                   className="flex shrink-0 items-center justify-end gap-1 text-[11px] leading-4 text-foreground/55"
-                  aria-label={`子会话：${delegationSummary.settled}/${delegationSummary.total}`}
+                  aria-label={'子会话，' + delegationSummary.progress.summary}
                 >
-                  <span className="shrink-0 tabular-nums">
-                    {delegationSummary.settled}/{delegationSummary.total}
-                  </span>
+                  <SafeTooltip content={delegationSummary.progress.summary} side="top">
+                    <span data-delegation-count="" className={cn('shrink-0 tabular-nums',
+                      delegationSummary.progress.attention && 'text-amber-700 dark:text-amber-300')}>
+                      {delegationSummary.progress.completed}/{delegationSummary.progress.total}
+                    </span>
+                  </SafeTooltip>
                   <SafeTooltip content={delegationSummary.expanded ? '收起子会话' : '展开子会话'} side="top">
                     <button
                       type="button"
@@ -4977,8 +4977,7 @@ export const AgentProjectGroupItem = React.memo(function AgentProjectGroupItem({
                       suppressAutomationIcon={isAutomationGroup}
                       delegationSummary={childCount > 0
                         ? {
-                          total: childCount,
-                          settled: countSettledDelegatedChildren(item.childSessions, agentIndicatorMap),
+                          progress: delegatedChildProgress(item.childSessions, agentIndicatorMap),
                           expanded: expandedChildren,
                           onToggle: () => onToggleDelegationParent(item.session.id, expandedChildren),
                         }

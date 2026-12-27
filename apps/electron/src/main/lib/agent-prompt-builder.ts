@@ -34,6 +34,7 @@ interface SystemPromptContext {
   configLayersText?: string
   permissionMode: PromaPermissionMode
   collaborationAvailable?: boolean
+  allowFirstResult?: boolean
   currentModelId?: string
   projectInstructions?: ProjectInstructionManifest
   /** Only explicit guided consent enables Agent-initiated AGENTS.md maintenance. */
@@ -91,14 +92,17 @@ function buildWorkModePrompt(ctx: SystemPromptContext): string {
       ? '本轮没有可用的子 Agent。'
       : readOnly
         ? '只可派发只读调研和审查，等待结果后整理计划。'
-        : '分工明确就直接发 mcp__collaboration__delegate_agents。独立项合成一批，items 每项用一句 task 交代目标、必要材料与文件责任，按需带 modelId。共用背景只写一次 sharedContext，无需重复填标题或其他可选项。只等本批用 waitForCompletion=true 一次收齐，有自己的工作就先做完再 wait_for_delegations。创作保留一位主创，可用 role=review 独立看实物，返工用 continue_delegation。'
+        : '按最终交付用时选择路径。一次本地批处理能更快完成的小任务直接做。工作量可观且分工明确就直接发 mcp__collaboration__delegate_agents。独立项合成一批，items 每项用一句 task 交代目标、必要材料与文件责任，按需带 modelId。共用背景只写一次 sharedContext，无需重复填标题。只等本批用 waitForCompletion=true 一次收齐。'
+          + (ctx.allowFirstResult ? '能先验收任一项时改用 waitForFirst=true，先做就绪项的下游工作，再用 wait_for_delegations 收齐 remainingIds。'
+            : '异步派发后用 wait_for_delegations 收齐全部结果。')
+          + '有独立工作时不等待，先自己做。创作保留一位主创，可用 role=review 独立看实物，返工用 continue_delegation。'
   return [
     bundledModeSkill(persistentMode ? 'persistent' : 'ultra'),
     '多份成品可用 TaskCreate 的 deliverables 登记。文稿按原意通读，勿自设必含词。数据表用 read 的 verify 核对记录、字段和唯一键。跨表先以 uniqueBy 读参照表，再用 uniqueBy 和 sameKeysAs 对照。保留原件。',
     role,
     ...(collaborationAvailable ? ['子 Agent 的 thinkingLevel 固定请求 max，运行时按模型能力归一化。子 Agent 不开启 Ultra 或持久模式，不能再次派发。'] : []),
     ...(persistentMode && !readOnly && (!fusion || (collaborationAvailable && ctx.fusionWorkerLabel !== null))
-      ? ['复杂任务按普通最高档的两倍起步，争取约三倍，有实质进展可继续。首版后留足一次独立求解、实测和择优的投入。不要靠长回复或重复读取凑 Token。已有任务可用 TaskUpdate 的 creativeStage 标记首版 draft、已对照 candidate、已择优或有依据早停 selected。无需另建任务。']
+      ? ['复杂创作在收益明确且预算充足时可按普通最高档的两倍起步、约三倍作为投入参考。只按实测质量取舍，达标就停，不为耗量重做。已有任务可用 TaskUpdate 的 creativeStage 标记首版 draft、已对照 candidate、已择优或有依据早停 selected。无需另建任务。']
       : []),
     ...(persistentMode ? ['本轮按进度续做，停止或改方向时取消旧项，受阻项标 blocked。遵守用户时间、授权、费用及轮次上限。不要创建自动化代替当前任务。'] : []),
   ].join('\n')

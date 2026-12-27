@@ -99,6 +99,8 @@ export function recordSessionRunUsage(sessionId: string, result: SDKResultMessag
   addInto(record.total, usage)
   record.runs += 1
 
+  // 渠道的原始模型 ID 可以与 Object 自带的属性同名，统计只使用真实保存的记录。
+  record.byModel = Object.assign(Object.create(null), record.byModel)
   const modelId = resolveRunModelId(result, channelModelId)
   const bucket: SessionTokenUsageByModel = record.byModel[modelId] ?? {
     modelId,
@@ -116,6 +118,20 @@ export function recordSessionRunUsage(sessionId: string, result: SDKResultMessag
     bucket.contextWindow = result.modelUsage?.[modelId]?.contextWindow ?? inferContextWindow(modelId)
   }
   record.byModel[modelId] = bucket
+
+  // 复核消耗计入会话和对应模型，不能改变主对话的窗口、运行轮数或四项输入口径。
+  const reviewIds = new Set<string>()
+  for (const review of result._tabReviewUsage ?? []) {
+    if (!review?.id || !review.modelId || reviewIds.has(review.id)) continue
+    reviewIds.add(review.id)
+    const byModel = record.byModel[review.modelId] ?? {
+      modelId: review.modelId, ...emptyUsage(), runs: 0,
+    }
+    addInto(record.total, review)
+    addInto(byModel, review)
+    byModel.runs++
+    record.byModel[review.modelId] = byModel
+  }
 
   if (!record.contextWindow) {
     record.contextWindow = Object.values(record.byModel)
@@ -185,15 +201,23 @@ export async function getSessionTokenUsage(sessionId: string, sessions: readonly
   const legacy = readFile().sessions
   const storedRecord = (id: string): SessionTokenUsageRecord | undefined => Object.hasOwn(legacy, id) ? legacy[id] : undefined
   const totals = new Map<string, SessionTokenUsageRecord>()
+  const usingLegacy = new Set<string>()
   for (const source of sources) {
     if (source.records.length === 0) continue
     const stored = storedRecord(source.id)
+    // 只有复核回执时，旧会话仍需依靠运行汇总提供主模型用量。
+    if (stored && source.records.every(receipt => receipt.tabReviewSource)) {
+      usingLegacy.add(source.id)
+      totals.set(source.id, { ...stored, byModel: Object.assign(Object.create(null), stored.byModel) })
+      continue
+    }
     totals.set(source.id, { total: emptyUsage(), byModel: Object.create(null), runs: stored?.runs ?? 0,
       contextWindow: stored?.contextWindow, updatedAt: 0 })
   }
   for (const receipt of records) {
     const record = totals.get(receipt.session)
     if (!record) continue
+    if (usingLegacy.has(receipt.session) && receipt.tabReviewSource === 'result') continue
     addInto(record.total, receipt)
     const bucket = record.byModel[receipt.model] ??= {
       modelId: receipt.model, ...emptyUsage(), runs: 0, contextWindow: inferContextWindow(receipt.model),
