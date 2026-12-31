@@ -4,6 +4,8 @@ import { cacheHitRate, localDateKey, sumBuckets } from '../settings/token-usage-
 
 type CalendarDay = TokenUsageReport['calendar'][number]
 
+export type TrendDay = Pick<CalendarDay, 'date' | 'total'>
+
 export interface WelcomeUsageDay extends CalendarDay {
   level: HeatLevel
   future: boolean
@@ -20,6 +22,8 @@ export interface WelcomeUsage {
   activeDays: number
   /** 过去 52 个完整周和本周，周一到周日依次排列。 */
   days: WelcomeUsageDay[]
+  /** 只供年历最初六天回看趋势，不计入年历活跃天数、色阶或排行。 */
+  before: TrendDay[]
 }
 
 export type WelcomeUsageSource = Pick<TokenUsageReport, 'calendar' | 'daily' | 'generatedAt'>
@@ -67,38 +71,59 @@ export function buildWelcomeUsage(report: WelcomeUsageSource): WelcomeUsage {
     const record = future ? undefined : totals.get(date)
     return { ...record, date, future, total: record?.total ?? 0, level: 0 }
   })
+  const before = Array.from({ length: 6 }, (_, index): TrendDay => {
+    const date = dateAt(index - todayIndex - 6)
+    return { date, total: totals.get(date)?.total ?? 0 }
+  })
   const level = heatScale(days)
   for (const day of days) day.level = level(day.total)
   let streak = 0
   while ((totals.get(dateAt(-streak))?.total ?? 0) > 0) streak++
   return {
     today: days[todayIndex]!, todayCacheRate, weekTotal: sumBuckets(week), weekCacheRate: cacheHitRate(week) ?? null,
-    streak, activeDays: days.filter(day => day.total > 0).length, days,
+    streak, activeDays: days.filter(day => day.total > 0).length, days, before,
   }
 }
 
-const quarterDays = 13 * 7
-export const welcomeCalendarPages = [0, 1, 2, 3] as const
-
-/** 四页各 13 个完整周位。额外的一周供最早可选日回看前六天。 */
-export function welcomePeriod(data: WelcomeUsage, page: number): WelcomeUsageDay[] {
-  const end = data.days.length - quarterDays * page
-  return data.days.slice(end - quarterDays, end).filter(day => !day.future)
+/** 紧凑布局按实际可用宽度选周数。尽量保持 10–12px 方格，宽窗直接看全年。 */
+export function welcomeWeekCount(width: number): number {
+  const usable = width - 20
+  if (usable >= 575) return 53
+  if (usable >= 510) return 45
+  if (usable >= 432) return 39
+  if (usable >= 366) return 32
+  if (usable >= 294) return 26
+  if (usable >= 229) return 20
+  if (usable >= 184) return 16
+  return 13
 }
 
-/** 按原来的周位跨页。最近一周缺少未来日期时停在今天。 */
-export function adjacentWelcomeDay(
-  periods: readonly WelcomeUsageDay[][], page: number, date: string, delta: -1 | 1,
-): { page: number; date: string } | undefined {
-  const destination = periods[page + delta]
-  const index = periods[page]?.findIndex(day => day.date === date) ?? -1
-  if (index < 0 || !destination?.length) return
-  return { page: page + delta, date: destination[Math.min(index, destination.length - 1)]!.date }
+/** 按整周移动窗口。拖窄分屏时，选中的日期仍留在图里。 */
+export function welcomeWindow(data: WelcomeUsage, weeks: number, offset: number, selected?: string) {
+  const count = data.days.length / 7
+  const index = selected ? data.days.findIndex(day => day.date === selected && !day.future) : -1
+  const week = index === -1 ? 0 : count - 1 - Math.floor(index / 7)
+  const minOffset = Math.max(0, week + 1 - weeks)
+  const maxOffset = Math.min(count - weeks, index === -1 ? count : week)
+  const back = Math.max(minOffset, Math.min(maxOffset, offset))
+  const end = data.days.length - back * 7
+  const days = data.days.slice(end - weeks * 7, end).filter(day => !day.future)
+  return { days, back, oldest: back + weeks === count }
 }
 
-/** 趋势的末点一定是所选日期，不借用所选日之后的用量。 */
+/** PageUp / PageDown 移动 13 周，跨年也按同一星期几定位，到边界时停在可选日期。 */
+export function adjacentWelcomeDay(data: WelcomeUsage, date: string, delta: -1 | 1): string | undefined {
+  const index = data.days.findIndex(day => day.date === date && !day.future)
+  if (index < 0) return
+  const destination = Math.max(0, Math.min(data.days.indexOf(data.today), index - delta * 13 * 7))
+  return data.days[destination]?.date
+}
+
+/** 趋势末点就是所选日期。即使点年历首日也从本机历史取足七个自然日。 */
 export function welcomeDaySelection(data: WelcomeUsage, days: WelcomeUsageDay[], selected?: string) {
   const day = days.find(item => item.date === selected) ?? days.at(-1) ?? data.today
   const end = data.days.indexOf(day) + 1
-  return { day, trend: data.days.slice(Math.max(0, end - 7), end) }
+  const trend: TrendDay[] = data.days.slice(Math.max(0, end - 7), end)
+  if (trend.length < 7) trend.unshift(...data.before.slice(trend.length - 7))
+  return { day, trend }
 }

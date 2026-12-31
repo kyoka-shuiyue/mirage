@@ -4,15 +4,15 @@
 
 <p align="center"><b>Mirage is a local-first desktop AI agent.</b><br>Split work across models in one window.</p>
 
-<p align="center"><b><a href="https://github.com/kyoka-shuiyue/mirage/releases/tag/0.19.148-mk.148">Windows x64</a></b>  ·  <a href="https://github.com/kyoka-shuiyue/mirage/releases/download/0.19.148-mk.148/Mirage-Update-148.mp4">42s update</a>  ·  <a href="./README.md">简体中文</a></p>
+<p align="center"><b><a href="https://github.com/kyoka-shuiyue/mirage/releases/download/0.19.149-mk.149/Mirage-Setup-0.19.149-mk.149.exe">Download for Windows x64</a></b>  ·  <a href="https://github.com/kyoka-shuiyue/mirage/releases/download/0.19.149-mk.149/Mirage-Update-149.mp4">42s update</a>  ·  <a href="./README.md">简体中文</a></p>
 
 <p align="center">
-  <img src="./assets/readme/studio-day.webp" width="100%" alt="Mirage in Classic Blue with a lake wallpaper. A draft asks for a ledger check above the 13-week token calendar.">
+  <img src="./assets/readme/studio-day.webp" width="100%" alt="Mirage in Classic Blue with a lake wallpaper. Below the draft, a 53-week calendar sits beside the model shares for the last seven days.">
 </p>
 
-<p align="center">Classic Blue  ·  <a href="./assets/readme/studio-night.webp">Dark</a>  ·  <a href="./assets/readme/mirage-daybreak.png">Wallpaper</a>  ·  <a href="./assets/readme/token-day.png">Calendar</a></p>
+<p align="center">Classic Blue  ·  <a href="./assets/readme/studio-night.webp">Dark</a>  ·  <a href="./assets/readme/mirage-daybreak.png">Wallpaper</a>  ·  <a href="./assets/readme/token-overview.png">Calendar without wallpaper</a>  ·  <a href="./assets/readme/token-breakdown.png">Daily breakdown</a></p>
 
-> The source and the Windows x64 installer are both **0.19.148-mk.148**. The installer is unsigned. See the [release page](https://github.com/kyoka-shuiyue/mirage/releases/tag/0.19.148-mk.148) for its SHA-256.
+> The source and the Windows x64 installer are both **0.19.149-mk.149**. The installer is unsigned. See the [release page](https://github.com/kyoka-shuiyue/mirage/releases/tag/0.19.149-mk.149) for its SHA-256.
 
 <p align="center"><a href="#quick-start">Run from source</a>  ·  <a href="#feature-guide">Features</a>  ·  <a href="https://www.bilibili.com/video/BV1sdSJzgEXs/">Full demo</a></p>
 
@@ -29,7 +29,7 @@ Hover over the gray suggestion or press **F2** to see the evidence. **Tab** fill
 <details>
 <summary><b>Try it with the two sample files</b></summary>
 
-[Download the ZIP](https://github.com/kyoka-shuiyue/mirage/releases/download/0.19.148-mk.148/Mirage-example-day-check.zip) and open the extracted `data` folder as a new project. Choose an Agent model and send the prompt below. Keep the Chinese sentence on its own line. It tells the local checker to verify that net equals receipts minus refunds.
+[Download the ZIP](https://github.com/kyoka-shuiyue/mirage/releases/download/0.19.149-mk.149/Mirage-example-day-check.zip) and open the extracted `data` folder as a new project. Choose an Agent model and send the prompt below. Keep the Chinese sentence on its own line. It tells the local checker to verify that net equals receipts minus refunds.
 
 > Use source.csv as the reference for day.csv. Check the following rule on every row.
 >
@@ -176,9 +176,19 @@ Choose a provider, model and default size in 生图模型. Use the highest suppo
 <details>
 <summary><b>05　Tokens, cache usage and cost</b></summary>
 
-The home calendar shows the last 13 weeks. Select a square to see [that day’s usage and the seven days ending on it](./assets/readme/token-day.png). With the calendar focused, press Page Up or Page Down to browse, or choose 今天 to jump back to today.
+The home calendar works with or without a wallpaper. It shows up to **53 weeks** and fits fewer weeks in a narrow pane. Each square is one day. Darker squares mean more tokens. On the right, compare model shares over 7 or 30 days.
 
-Token usage offers today, 7-day, 30-day and all-time views, with daily breakdowns by model and session. Input, output, cache reads and cache writes are shown separately. [Daily breakdown](./assets/readme/calendar.webp)
+Pick a day to see its total and the seven-day trend ending on that date. Here, December 25 is selected.
+
+![December 25 selected with 211.2K tokens and a seven-day trend beside the calendar](./assets/readme/token-day.png)
+
+Choose **当日明细** (daily breakdown) for exact counts of input, output, cache reads and cache writes. **完整详情** (full details) opens that day’s rankings by session and model.
+
+![The same day shows 211,236 tokens across four categories, including 130,967 cache reads](./assets/readme/token-breakdown.png)
+
+With the calendar focused, use the arrow keys to move and `Enter` to select. `Page Up` and `Page Down` move 13 weeks at a time. `Esc` returns to model shares.
+
+In Settings, [Token usage](./assets/readme/calendar.webp) covers today, the last 7 or 30 days, or all time.
 
 The parent total includes its workers. Open a worker to see its own usage. Set four rates per model in USD per million tokens. Estimates use current rates. Unpriced usage is marked and excluded from cost totals. Check your provider’s bill for actual charges. [Rates by model](./assets/readme/usage.webp)
 
@@ -195,7 +205,7 @@ Open Todo, Calendar, Obsidian and scheduled tasks from 工具. Remote connection
 
 ## Quick start
 
-To run Mirage **mk.148** from source, install Git and [Bun](https://bun.sh/) 1.3 or later.
+To run Mirage **mk.149** from source, install Git and [Bun](https://bun.sh/) 1.3 or later.
 
 ```bash
 git clone https://github.com/kyoka-shuiyue/mirage.git
@@ -234,8 +244,8 @@ Mirage is derived from the [Proma community edition](https://github.com/proma-ai
 
 Released under the [GNU AGPL-3.0](./LICENSE). The original authors retain the copyright to Proma. Mirage modifications and additions are copyright [kyoka-shuiyue](https://github.com/kyoka-shuiyue). Third-party components retain their respective licenses and notices.
 
-The update video and the ledger, inventory and home screenshots use mk.148 with synthetic data. The demo uses scripted model replies and the actual app. Manual and automatic checks were recorded separately. Waits are shortened. The full demo and some gallery images use builds mk.132–135.
+The home screen and token calendar were captured in mk.149. The video reuses collaboration and review footage from mk.148, which also appears in the ledger and inventory examples. The app runs locally with synthetic data and scripted model replies. Waits have been shortened. The full demo and some gallery images use builds mk.132–135.
 
 Music in the update video is [Electric Dreams](https://www.scottbuckley.com.au/library/electric-dreams/) by Scott Buckley, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), edited and mixed for this video.
 
-<!-- README 1.0.8 · Mirage 0.19.148-mk.148 · UI previews mk.148, mk.132–135 · 2026-12-28 -->
+<!-- README 1.0.9 · Mirage 0.19.149-mk.149 · UI previews mk.149, mk.148, mk.132–135 · 2026-12-31 -->

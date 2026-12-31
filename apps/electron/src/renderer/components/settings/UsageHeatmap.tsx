@@ -19,18 +19,25 @@ interface HeatmapProps {
   onChangePage?: (date: string, delta: -1 | 1) => void
 }
 
-type HeatmapVariant = { welcome: true; colors?: never } | { welcome?: false; colors: UsageColors }
+type HeatmapVariant =
+  | { welcome: true; colors?: never; footer: React.ReactNode }
+  | { welcome?: false; colors: UsageColors; footer?: never }
 
 /** 月初对齐所在周。首尾挤不下时优先保留更新的月份。 */
-function monthLabels(days: HeatDay[], offset: number, weeks: number): React.ReactNode[] {
+function monthLabels(days: HeatDay[], offset: number, weeks: number, welcome: boolean): React.ReactNode[] {
   const labels: React.ReactNode[] = []
   let nextColumn = weeks + 1
   for (let index = days.length - 1; index >= 0; index--) {
     const { date } = days[index]!
     if (index && !date.endsWith('-01')) continue
-    const column = Math.min(weeks <= 6 ? weeks : weeks - 1, Math.floor((offset + index) / 7) + 1)
+    const week = Math.floor((offset + index) / 7) + 1
+    const column = welcome || weeks <= 6 ? week : Math.min(weeks - 1, week)
     if (nextColumn - column < (weeks <= 6 ? 1 : weeks <= 12 ? 2 : 3) && labels.length) continue
-    labels.push(<span key={date} style={{ gridColumn: column, gridRow: 1 }}>{Number(date.slice(5, 7))}月</span>)
+    // 末月可能只有一列。只把字靠右，碰撞判断仍按真实周数，避免元旦挤掉十二月。
+    const atEnd = welcome && column >= weeks - 1
+    labels.push(<span key={date} style={{
+      gridColumn: atEnd ? column + ' / -1' : column, gridRow: 1, justifySelf: atEnd ? 'end' : undefined,
+    }}>{Number(date.slice(5, 7))}月</span>)
     nextColumn = column
   }
   return labels.reverse()
@@ -50,13 +57,13 @@ export function moveUsageFocus(event: React.KeyboardEvent<HTMLDivElement>, step:
   buttons.item(Math.max(0, Math.min(next, buttons.length - 1)))?.focus()
 }
 
-export function UsageHeatmap({ days, today, colors, selected, onSelect, onChangePage, welcome = false }: HeatmapProps & HeatmapVariant): React.ReactElement {
+export function UsageHeatmap({ days, today, colors, selected, onSelect, onChangePage, footer, welcome = false }: HeatmapProps & HeatmapVariant): React.ReactElement {
   const grid = React.useRef<HTMLDivElement>(null)
   const [focus, setFocus] = React.useState<string>()
   const byDate = React.useMemo(() => new Map(days.map(day => [day.date, day])), [days])
   const offset = days.length ? mondayOffset(days[0]!.date) : 0
   const weeks = Math.ceil((offset + days.length) / 7)
-  const months = React.useMemo(() => monthLabels(days, offset, weeks), [days, offset, weeks])
+  const months = React.useMemo(() => monthLabels(days, offset, weeks, welcome), [days, offset, weeks, welcome])
   const labels = React.useMemo(() => days.map((day, index) => {
     const total = formatExactTokens(day.total) + ' Token'
     return welcome ? day.date + ' 周' + weekdays[(offset + index) % 7] + ' · ' + total : day.date + '，' + total
@@ -101,10 +108,11 @@ export function UsageHeatmap({ days, today, colors, selected, onSelect, onChange
       {cells}
     </div>
     {colors && <UsageDayPeek group={grid} days={byDate} colors={colors} />}
-    {!welcome && <div className="usage-heat-footer">
+    <div className="usage-heat-footer">
+      {footer}
       <span className="usage-heat-scale" aria-hidden="true">
         少{[0, 1, 2, 3, 4, 5].map(level => <i key={level} data-level={level} />)}多
       </span>
-    </div>}
+    </div>
   </div>
 }

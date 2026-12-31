@@ -1,6 +1,6 @@
 {
   "name": "@proma/electron",
-  "version": "0.19.148-mk.148",
+  "version": "0.19.149-mk.149",
   "description": "Mirage，为专业用户设计的 Agent",
   "main": "dist/main.cjs",
   "author": {

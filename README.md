@@ -4,15 +4,15 @@
 
 <p align="center"><b>Mirage 是本地优先的桌面 AI Agent。</b><br>让模型分工写代码、跑命令、验证网页。</p>
 
-<p align="center"><b><a href="https://github.com/kyoka-shuiyue/mirage/releases/tag/0.19.148-mk.148">下载 Windows 版</a></b>  ·  <a href="https://github.com/kyoka-shuiyue/mirage/releases/download/0.19.148-mk.148/Mirage-Update-148.mp4">42 秒看更新</a>  ·  <a href="./README.en.md">English</a></p>
+<p align="center"><b><a href="https://github.com/kyoka-shuiyue/mirage/releases/download/0.19.149-mk.149/Mirage-Setup-0.19.149-mk.149.exe">下载 Windows x64 版</a></b>  ·  <a href="https://github.com/kyoka-shuiyue/mirage/releases/download/0.19.149-mk.149/Mirage-Update-149.mp4">42 秒看更新</a>  ·  <a href="./README.en.md">English</a></p>
 
 <p align="center">
-  <img src="./assets/readme/studio-day.webp" width="100%" alt="Mirage 经典蓝壁纸实窗。输入框里正在询问日结表差额，下方是最近 13 周的 Token 用量。">
+  <img src="./assets/readme/studio-day.webp" width="100%" alt="Mirage 经典蓝壁纸实窗。输入框里正在询问日结表差额，下方并排显示 53 周用量日历和近 7 天的模型占比。">
 </p>
 
-<p align="center">经典蓝  ·  <a href="./assets/readme/studio-night.webp">深色界面</a>  ·  <a href="./assets/readme/mirage-daybreak.png">湖景壁纸</a>  ·  <a href="./assets/readme/token-day.png">用量日历</a></p>
+<p align="center">经典蓝  ·  <a href="./assets/readme/studio-night.webp">深色界面</a>  ·  <a href="./assets/readme/mirage-daybreak.png">湖景壁纸</a>  ·  <a href="./assets/readme/token-overview.png">普通版日历</a>  ·  <a href="./assets/readme/token-breakdown.png">当日明细</a></p>
 
-> 源码和 Windows x64 安装包均为 **0.19.148-mk.148**。安装包未签名，[发布页](https://github.com/kyoka-shuiyue/mirage/releases/tag/0.19.148-mk.148)提供 SHA-256。
+> 源码和 Windows x64 安装包均为 **0.19.149-mk.149**。安装包未签名，[发布页](https://github.com/kyoka-shuiyue/mirage/releases/tag/0.19.149-mk.149)提供 SHA-256。
 
 <p align="center"><a href="#快速开始">从源码启动</a>  ·  <a href="#功能图鉴">功能图鉴</a>  ·  <a href="https://www.bilibili.com/video/BV1sdSJzgEXs/">2 分半演示</a></p>
 
@@ -29,7 +29,7 @@
 <details>
 <summary><b>用这两张表自己试一次</b></summary>
 
-[下载样表（ZIP）](https://github.com/kyoka-shuiyue/mirage/releases/download/0.19.148-mk.148/Mirage-example-day-check.zip)，解压后用 `data` 文件夹新建项目。选好 Agent 模型，发出下面这段话。
+[下载样表（ZIP）](https://github.com/kyoka-shuiyue/mirage/releases/download/0.19.149-mk.149/Mirage-example-day-check.zip)，解压后用 `data` 文件夹新建项目。选好 Agent 模型，发出下面这段话。
 
 > 以 source.csv 为准，逐日核对 day.csv，检查净额等于实收减退款。金额单位是万元。保留两份原件，把修好的 31 条记录另存为 checked.csv。再打开新文件逐行复算，用元报告原表的差额和修正后的合计。
 
@@ -172,11 +172,21 @@
 <details>
 <summary><b>05　Token 用量、缓存与成本</b></summary>
 
-首页的用量日历显示近 13 周。点一个方格看[当天用量和截至当天的 7 天趋势](./assets/readme/token-day.png)。聚焦日历后可用 Page Up 和 Page Down 翻页，点「今天」回到当前日期。
+普通版和壁纸版共用一张日历。宽窗显示近 **53 周**，窄窗按可用宽度显示最近几周。一格代表一天，颜色越深，用量越多。右侧默认显示近 7 天的模型占比，也可以切到 30 天。
 
-「Token 用量」可以在今天、近 7 天、近 30 天和全部之间切换，按天查看会话和模型排行。普通输入、输出、缓存读取和缓存写入分开统计。 [按天查看用量](./assets/readme/calendar.webp)
+选一天，右侧就会显示当天的总量和截至当天的七天趋势。下图选中了 12 月 25 日。
 
-主会话汇总子 Agent 的用量，单独打开子会话可以看它自己的消耗。每个模型可分别设置四类单价，单位为美元 / 百万 Token。当前价格用于重算估值，缺少价格会标为未计价，实际费用以渠道账单为准。 [按模型设置单价](./assets/readme/usage.webp)
+![选中 12 月 25 日，右侧显示 211.2K Token 和七天趋势，日历仍留在原位](./assets/readme/token-day.png)
+
+再点「当日明细」，可以核对普通输入、输出、缓存读取和缓存写入的准确数量。点「完整详情」能查看当天的会话和模型排行。
+
+![同一天的 211,236 个 Token 按四类列出，缓存读取为 130,967](./assets/readme/token-breakdown.png)
+
+用键盘时，先聚焦日历，按方向键移动，按 `Enter` 选中。`Page Up` 和 `Page Down` 每次移动 13 周，`Esc` 回到模型占比。
+
+在设置的 [Token 用量](./assets/readme/calendar.webp) 里，可以按今天、近 7 天、近 30 天或全部查看统计。
+
+主会话汇总子 Agent 的用量，单独打开子会话可以看它自己的消耗。每个模型可分别设置四类单价，单位为美元 / 百万 Token。当前价格用于重算估值，缺少价格会标为未计价，实际费用以渠道账单为准。[按模型设置单价](./assets/readme/usage.webp)
 
 </details>
 
@@ -191,7 +201,7 @@
 
 ## 快速开始
 
-从源码启动 Mirage **mk.148**，需要 Git 和 [Bun](https://bun.sh/) 1.3 或更高版本。
+从源码启动 Mirage **mk.149**，需要 Git 和 [Bun](https://bun.sh/) 1.3 或更高版本。
 
 ```bash
 git clone https://github.com/kyoka-shuiyue/mirage.git
@@ -230,8 +240,8 @@ Mirage 从 [Proma 社区版](https://github.com/proma-ai/Proma) 衍生而来。�
 
 本项目采用 [GNU AGPL-3.0](./LICENSE)。Proma 部分版权归原作者所有。Mirage 修改与新增部分版权归 [kyoka-shuiyue](https://github.com/kyoka-shuiyue) 所有。第三方组件保留各自的许可与署名。
 
-更新短片与日结、盘点、首页实窗录自 mk.148。演示中的业务数据为合成数据，模型回复由本机脚本控制。手动和自动复核分别录制，剪辑时压缩了等待时间。完整演示及部分图鉴录自 mk.132–135。
+首页和用量日历拍自 mk.149。更新短片沿用了 mk.148 的协作与复核镜头，日结和盘点示例也录自该版。演示数据为合成数据，模型回复由本机脚本模拟，剪辑时压缩了等待时间。完整演示及部分图鉴录自 mk.132–135。
 
 更新短片配乐为 Scott Buckley 的 [Electric Dreams](https://www.scottbuckley.com.au/library/electric-dreams/)，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用，已剪辑和混音。
 
-<!-- README 1.0.8 · Mirage 0.19.148-mk.148 · UI previews mk.148, mk.132–135 · 2026-12-28 -->
+<!-- README 1.0.9 · Mirage 0.19.149-mk.149 · UI previews mk.149, mk.148, mk.132–135 · 2026-12-31 -->
